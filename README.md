@@ -140,6 +140,12 @@ electronic domain fingerprints to condition domain–substrate attention.
 geometry→electronic-state→energy→force interface; it is not a substitute for a
 force-trained potential or molecular-dynamics validation.
 
+### PESC electronic response
+
+The experimental `tope.quantum.pesc` package supports arbitrary-order molecular
+couplings, persistence filtrations, phase-resolved susceptibility, and complex
+CCANN operations. See the [PESC usage guide](docs/pesc.md) for examples.
+
 ### Relativistic Clifford holography
 
 `tope.quantum.relativistic_holography` implements the relativistic Pattern
