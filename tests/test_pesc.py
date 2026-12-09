@@ -7,6 +7,7 @@ import torch
 from tope.quantum.pesc import (
     PESC, Coupling, QCCANN, binary_couplings, coherent_power, dyson, mix_tones,
     oscillator, push_forward, walk_orders,
+    HigherOrderEmbedding, ReactiveHamiltonian,
 )
 
 
@@ -115,3 +116,17 @@ def test_nth_order_tones_merge_coherently_with_gradient(order):
     )
     response.real.sum().backward()
     assert torch.isfinite(u.grad).all()
+
+
+def test_reactive_hamiltonian_and_embedding_support_arbitrary_order():
+    torch.manual_seed(4)
+    coordinates = torch.randn(7, 3, dtype=torch.float64, requires_grad=True)
+    features = torch.randn(7, 5, dtype=torch.float64, requires_grad=True)
+    edges = [(0, 1), (0, 1, 2, 3), (1, 2, 3, 4, 5, 6)]
+    model = ReactiveHamiltonian(5, hidden_dim=8, max_order=7).double()
+    energy = model(coordinates, features, edges)
+    energy.backward()
+    assert torch.isfinite(coordinates.grad).all() and torch.isfinite(features.grad).all()
+    embedding = HigherOrderEmbedding(5, 3, max_order=7).double()
+    output = embedding(features.detach(), edges)
+    assert output.shape == (7, 3) and torch.isfinite(output).all()

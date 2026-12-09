@@ -63,6 +63,16 @@ The reference solver uses dense matrices. The implemented benchmarks cover 2-,
 the oscillator. Quantum-chemistry calibration, learned self-energies, and
 large-system solver validation remain research milestones.
 
+## Optional QM/MM integration
+
+`PySCFAdapter` and `Block2Adapter` are optional bridges; importing PESC does
+not install or require either dependency. The PySCF adapter accepts a caller
+provided molecule builder, while the block2 adapter accepts a driver exposing
+`run(hamiltonian)`. `ReactiveHamiltonian` is a differentiable reference model
+with learned one-body and arbitrary-order hyperedge terms. `HigherOrderEmbedding`
+maps the same hyperedges back to site responses. These are interfaces and
+prototypes, not validated QM/MM forces.
+
 Run `python -m pytest -o addopts='' tests/test_pesc.py`.
 
 For the underlying CCNN operations, see the TDL book's
