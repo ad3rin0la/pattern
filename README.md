@@ -265,6 +265,8 @@ and scaling benchmarks remain open. Calibration is distribution-dependent;
 neither compression quality nor empirical ensemble coverage guarantees
 physical accuracy.
 
+**Transition-metal development branch:** see [experimental d-shell chemistry and QM/MM](docs/perc_transition_metal.md) for native UHF, analytic UHF forces, generic AO Lagrangian contraction, optional correlated reference solvers, QM/MM boundary assembly and training/benchmark tools. These are staged extensions; production accuracy, general correlated response, full QM/MM integration and transferable trained weights remain to be established.
+
 The former `tope.quantum.pesc` import path and `PESC` class name remain
 available for compatibility. New code should use `tope.quantum.perc`.
 
