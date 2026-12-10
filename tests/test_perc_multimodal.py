@@ -78,3 +78,25 @@ def test_masked_training_and_leakage():
     assert r["test"]["energy_mae_per_atom"]>=0
     rows[2]["group"]="0"
     with pytest.raises(ValueError):validate_rows(rows)
+
+def test_physical_policy_matches_candidate_jet():
+    from tope.quantum.perc.multimodal_resolution import MultimodalCandidateScores,modal_candidate_jet,modal_physical_policy,calibrated_modal_margin
+    from tope.quantum.perc.compression.smooth_resolution import Resolution,torch_energy_forces
+    torch.manual_seed(3)
+    z=torch.tensor([1,1]);R=torch.tensor([[0.,0.,0.],[0.,0.,.8]])
+    cells=((0,1),);D=torch.tensor([[2,4,0,64,0,2],[3,8,1,64,1,4]])
+    m=MultimodalCandidateScores(6).eval()
+    a=lambda x:(x[0]-x[1]).square().sum()
+    b=lambda x:1.1*a(x)+.01
+    charts=[Resolution("low",2,4,0,torch_energy_forces(a)),Resolution("high",3,8,1,torch_energy_forces(b))]
+    jets=[c.energy_forces(R) for c in charts]
+    kw=dict(z=z,R=R,cells=cells,descriptors=D,energies=torch.stack([j[0] for j in jets]),forces=torch.stack([j[1] for j in jets]),costs=torch.tensor([1.,2.]),et=.1,ft=.3)
+    x=modal_candidate_jet(m,**kw)
+    y=modal_physical_policy(m,z,cells,D,charts).evaluate(R)
+    assert torch.allclose(x["weights"],y.weights)
+    assert torch.allclose(x["energy"],y.energy)
+    assert torch.allclose(x["forces"],y.forces,atol=1e-6)
+    margin=calibrated_modal_margin(m,[dict(group="heldout",**kw)])
+    assert margin==float("inf")
+    y=modal_physical_policy(m,z,cells,D,charts,margin=margin).evaluate(R)
+    assert y.active==("high",)
