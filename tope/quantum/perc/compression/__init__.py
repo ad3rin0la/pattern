@@ -36,3 +36,5 @@ from .joint_resolution import (JointRecord,JointResolutionCCANN,supervised_loss,
     local_jet_prediction,local_potential)
 from .reference_extensions import (CorrelatedReference,native_correlated,correlated_subset,
     native_fragment_energy,precision_audit,compressed_rank_reference)
+
+from .joint_resolution import JointPolicy

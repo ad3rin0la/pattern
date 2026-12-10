@@ -235,3 +235,51 @@ def evaluate_joint(models,samples,margin,et,ft,*,low=.5,high=1.):
             weights=w.detach().tolist(),cost=float(r.costs[active].sum()/r.costs[-1]),
             uncertainty=float(std.detach().mean())))
     return out
+
+
+class JointPolicy:
+    """Production adapter for FIXED, individually conservative candidate charts.
+
+    Geometry-only ensemble; no precision rounding charts or mutable rank
+    choices hidden inside callbacks. Keep models frozen during production.
+    """
+    def __init__(self,models,z,cells,descriptors,resolutions,margin,*,low=.5,high=1.,
+                 reference=None,energy_tol=0.,force_tol=0.,uncertainty_weight=1.):
+        self.models=tuple(models);self.z=z;self.cells=tuple(cells)
+        self.descriptors=descriptors.detach().clone();self.resolutions=tuple(resolutions)
+        self.margin=torch.as_tensor(margin).detach().clone()
+        self.low=low;self.high=high;self.reference=reference
+        self.energy_tol=energy_tol;self.force_tol=force_tol;self.uncertainty_weight=uncertainty_weight
+        if not self.models or len(self.resolutions)<2 or self.descriptors.shape!=(len(self.resolutions),4):
+            raise ValueError("candidate chart metadata mismatch")
+        if torch.isnan(self.margin).any() or torch.any(self.margin<0):raise ValueError("invalid margin")
+        for m in self.models:
+            if m.training:raise ValueError("put score models in eval mode before production")
+
+    def weights(self,x):
+        values=torch.stack([m(self.z,x,self.cells,self.descriptors[:-1])[0] for m in self.models])
+        mu=values.mean(0);std=((values-mu).square().mean(0)+1e-12).sqrt()
+        return candidate_weights(mu+self.uncertainty_weight*std,self.margin.to(mu),low=self.low,high=self.high)
+
+    def evaluate(self,r,*,audit=False):
+        from .smooth_resolution import AdaptiveResult,audit_result,_gradient
+        with torch.enable_grad():
+            x=r.detach().requires_grad_(True);w=self.weights(x)
+            dw=torch.stack([_gradient(v,x) for v in w]).detach();w=w.detach()
+        e=r.new_zeros(());f=torch.zeros_like(r);switch=torch.zeros_like(r);active=[]
+        for i,chart in enumerate(self.resolutions):
+            if w[i]==0 and not torch.any(dw[i]):continue
+            v,g=chart.energy_forces(r.detach())
+            v=torch.as_tensor(v,dtype=r.dtype,device=r.device);g=torch.as_tensor(g,dtype=r.dtype,device=r.device)
+            if v.ndim or g.shape!=r.shape or not torch.isfinite(v) or not torch.isfinite(g).all():
+                raise RuntimeError("invalid candidate chart")
+            e=e+w[i]*v;f=f+w[i]*g;switch=switch-v*dw[i];active.append(chart.name)
+        f=f+switch;report=None
+        if audit:
+            if self.reference is None:raise ValueError("no reference auditor")
+            report=audit_result(e,f,switch,self.reference,r,energy_tol=self.energy_tol,force_tol=self.force_tol)
+            if not report.accepted:raise RuntimeError("physical audit failed: "+str(report))
+        return AdaptiveResult(e,f,w,switch,tuple(active),report)
+
+    def energy_forces(self,r):
+        a=self.evaluate(r);return a.energy,a.forces
