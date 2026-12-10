@@ -109,3 +109,38 @@ def polarizable_periodic(R,q,alpha,cell,qm_solve,*,eta=.3,real_shell=3,
         new=torch.linalg.solve(H,(field+ef).flatten()).reshape_as(mu)
         mu=damping*mu+(1-damping)*new
     raise RuntimeError("periodic polarization failed to converge")
+
+def pyscf_periodic_qm_field(z,positions,sites,charges,cell,*,charge=0,spin=0,
+                            basis="def2-svp",method="uhf",separation=.05,
+                            field_step=1e-4,rcut_hcore=None,rcut_ewald=None):
+    """Explicit mean-field periodic QM/point-dipole adapter.
+
+    Approximate each induced dipole by six displaced charges. The QM field
+    is a central derivative of fully converged embedded energies, so this
+    is extremely expensive. MM internal interactions use the point-dipole
+    Ewald kernel, not the auxiliary charge-pair self energy. Converge both
+    separation and field_step; reject SCF failure/root changes externally.
+    """
+    import numpy as np
+    from .metal_reference import reference_energy
+    M=np.asarray(sites,dtype=float);q=np.asarray(charges,dtype=float)
+    A=np.asarray(cell,dtype=float)
+    if M.shape!=(len(q),3) or abs(q.sum()+charge)>1e-8 or min(separation,field_step)<=0:
+        raise ValueError("neutral full cell and positive difference steps required")
+    delta=.5*separation*np.eye(3)
+    plus=(M[:,None,:]+delta[None,:,:]).reshape(-1,3)
+    minus=(M[:,None,:]-delta[None,:,:]).reshape(-1,3)
+    coords=np.concatenate((M,plus,minus))
+    def energy(mu):
+        v=np.asarray(mu,dtype=float).flatten()/separation
+        return reference_energy(z,positions,charge=charge,spin=spin,basis=basis,
+                    method=method,mm_positions=coords,mm_charges=np.concatenate((q,v,-v)),
+                    cell=A,rcut_hcore=rcut_hcore,rcut_ewald=rcut_ewald,
+                    tolerance=1e-11).energy
+    def solve(mu):
+        x=mu.detach().cpu().numpy();e=energy(x);field=np.zeros_like(x)
+        for i,j in np.ndindex(x.shape):
+            d=np.zeros_like(x);d[i,j]=field_step
+            field[i,j]=-(energy(x+d)-energy(x-d))/(2*field_step)
+        return e,torch.as_tensor(field,dtype=mu.dtype)
+    return solve
