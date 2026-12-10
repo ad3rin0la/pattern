@@ -64,39 +64,57 @@ def _local_terms(tensors,terms,i):
 
 def _add(a,b): return (a[0]+b[0],a[1]+b[1])
 def _sub(a,b): return (a[0]-b[0],a[1]-b[1])
-def _occ(i,p): return (p,0) if i%2==0 else (0,p)
+def _occ(p): return (p//2,p%2)
+
+
+def _split_spin_sites(tensors):
+    """Split spatial sites into alpha/beta sites for the existing RDM API."""
+    out=[]
+    for a in tensors:
+        dl,_,dr=a.shape
+        u,s,vh=torch.linalg.svd(a.reshape(dl*2,2*dr),full_matrices=False)
+        k=len(s)
+        out.extend((u.reshape(dl,2,k),(s[:,None]*vh).reshape(k,2,dr)))
+    return out
 
 
 def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_limit=50000):
-    """Real CPU exact N_alpha,N_beta MPS sweeps, interleaved spin sites.
+    """Real CPU exact N_alpha,N_beta sweeps over spatial orbital sites.
 
-    Assumes Hamiltonian preserves both particle counts. Sector block SVD
-    retains symmetry; local matvecs do not form a dense effective matrix.
-    Product terms and dense local tensors limit scaling; not SU(2) adapted.
+    Input product terms and returned MPS use interleaved spin orbitals.
+    Spatial sites are grouped internally so number-conserving electron hops
+    across adjacent orbitals remain accessible. Assumes a sector-conserving
+    Hermitian Hamiltonian. Sector block SVD, matrix-free local solves, no
+    global dense state. Uncompressed product terms limit scaling.
     """
-    terms=tuple(terms);n=len(occupations)
-    if n<2 or not terms or any(p not in (0,1) for p in occupations) or min(bond_dim,sweeps,local_limit)<1:
+    terms=tuple(terms);m=len(occupations)
+    if m<2 or m%2 or not terms or any(p not in (0,1) for p in occupations) or min(bond_dim,sweeps,local_limit)<1:
         raise ValueError("invalid sector problem")
     ref=terms[0].operators[0]
     if ref.dtype!=torch.float64 or ref.device.type!="cpu": raise ValueError("real CPU float64 required")
-    if any(len(t.operators)!=n or any(o.shape!=(2,2) or o.dtype!=ref.dtype or o.device!=ref.device for o in t.operators) for t in terms):
+    if any(len(t.operators)!=m or any(o.shape!=(2,2) or o.dtype!=ref.dtype or o.device!=ref.device for o in t.operators) for t in terms):
         raise ValueError("inconsistent product terms")
-    bonds=[[(0,0)]];tensors=[]
-    for i,p in enumerate(occupations):
-        a=ref.new_zeros(1,2,1);a[0,p,0]=1;tensors.append(a)
-        bonds.append([_add(bonds[-1][0],_occ(i,p))])
+    grouped=tuple(ProductTerm(t.coefficient,tuple(torch.kron(t.operators[i].contiguous(),t.operators[i+1].contiguous()) for i in range(0,m,2))) for t in terms)
+    occ=[2*occupations[i]+occupations[i+1] for i in range(0,m,2)]
+    n=len(occ);bonds=[[(0,0)]];tensors=[]
+    for p in occ:
+        a=ref.new_zeros(1,4,1);a[0,p,0]=1;tensors.append(a)
+        bonds.append([_add(bonds[-1][0],_occ(p))])
+    if n==1:
+        out=_split_spin_sites(tensors);e=expectation(out,terms).real
+        return e,out,[e]
     history=[]
     for _ in range(sweeps):
         for forward in (True,False):
             for i in (range(n-1) if forward else range(n-2,-1,-1)):
                 dl=len(bonds[i]);dr=len(bonds[i+2])
-                shape=(dl,2,2,dr);size=dl*4*dr
+                shape=(dl,4,4,dr);size=dl*16*dr
                 if size>local_limit: raise ValueError("local tensor exceeds cap")
-                rows=[_add(a,_occ(i,p)) for a in bonds[i] for p in range(2)]
-                cols=[_sub(b,_occ(i+1,q)) for q in range(2) for b in bonds[i+2]]
+                rows=[_add(a,_occ(p)) for a in bonds[i] for p in range(4)]
+                cols=[_sub(b,_occ(q)) for q in range(4) for b in bonds[i+2]]
                 indices=torch.tensor([r*len(cols)+c for r,a in enumerate(rows) for c,b in enumerate(cols) if a==b],dtype=torch.long)
                 if not len(indices): raise RuntimeError("empty sector")
-                local=_local_terms(tensors,terms,i)
+                local=_local_terms(tensors,grouped,i)
                 def matvec(v):
                     x=ref.new_zeros(size);x[indices]=torch.as_tensor(v,dtype=ref.dtype)
                     x=x.reshape(shape);y=torch.zeros_like(x)
@@ -111,7 +129,7 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
                 else:
                     op=LinearOperator((len(indices),len(indices)),matvec=matvec,dtype=np.float64)
                     _,ev=eigsh(op,k=1,which="SA",tol=tolerance);vec=ev[:,0]
-                x=ref.new_zeros(size);x[indices]=torch.from_numpy(vec);x=x.reshape(dl*2,2*dr)
+                x=ref.new_zeros(size);x[indices]=torch.from_numpy(vec);x=x.reshape(dl*4,4*dr)
                 blocks=[];singular=[]
                 for charge in sorted(set(rows)&set(cols)):
                     rr=[j for j,q in enumerate(rows) if q==charge];cc=[j for j,q in enumerate(cols) if q==charge]
@@ -121,13 +139,13 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
                 keep=sorted(singular,reverse=True)[:bond_dim]
                 norm=sum(v*v for v,_,_ in keep)**.5
                 if norm==0: raise RuntimeError("zero retained norm")
-                U=ref.new_zeros(dl*2,len(keep));V=ref.new_zeros(len(keep),2*dr);charges=[]
+                U=ref.new_zeros(dl*4,len(keep));V=ref.new_zeros(len(keep),4*dr);charges=[]
                 for idx,(v,k,j) in enumerate(keep):
                     charge,rr,cc,u,s,vh=blocks[k]
                     U[rr,idx]=u[:,j]*(1 if forward else v/norm)
                     V[idx,cc]=vh[j]*(v/norm if forward else 1)
                     charges.append(charge)
-                tensors[i]=U.reshape(dl,2,len(keep));tensors[i+1]=V.reshape(len(keep),2,dr);bonds[i+1]=charges
-        e=expectation(tensors,terms).real;history.append(e)
+                tensors[i]=U.reshape(dl,4,len(keep));tensors[i+1]=V.reshape(len(keep),4,dr);bonds[i+1]=charges
+        e=expectation(tensors,grouped).real;history.append(e)
         if len(history)>1 and abs(history[-1]-history[-2])<tolerance: break
-    return history[-1],tensors,history
+    return history[-1],_split_spin_sites(tensors),history
