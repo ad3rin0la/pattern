@@ -1,3 +1,10 @@
 """Compressed PERC physical operators."""
 from .cholesky import ERIFactors,pivoted_cholesky,coulomb,coulomb_exchange
 from .thc import THCFactors,fit_thc
+from .mpo import MPO, nbody_mpo, factorized_molecular_mpo
+from .cumulants import rdm_element, observable, cumulant2, sparse_cumulant2
+from .tensor_train import TensorTrain, tt_from_products, tt_from_sparse
+from .hasse import HasseNetwork, Factor, contract_network
+from .predictive import ReuseDecision, orbital_residual, predict_density, mps_residual, predict_tensor, encode_residual
+from .adaptive import Candidate, allocate
+from .multiscale import MassHierarchy, schur_action
