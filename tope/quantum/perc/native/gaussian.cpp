@@ -37,7 +37,26 @@ double boys(int n,double t){
     return f;
 }
 
+template<int N> std::vector<double> hermite_fixed(int i,double q,double a,double b){
+    std::array<double,N+3> x{},y{};
+    const double p=a+b;
+    x[1]=std::exp(-a*b/p*q*q);
+    for(int k=0;k<N;++k){
+        const double shift=k<i?-b*q/p:a*q/p;
+        for(int t=0;t<=k+1;++t)y[t+1]=x[t]/(2*p)+shift*x[t+1]+(t+1)*x[t+2];
+        x=y;y.fill(0.);
+    }
+    return std::vector<double>(x.begin()+1,x.begin()+N+2);
+}
 std::vector<double> hermite(int i,int j,double q,double a,double b){
+    switch(i+j){
+        case 0:return hermite_fixed<0>(i,q,a,b);
+        case 1:return hermite_fixed<1>(i,q,a,b);
+        case 2:return hermite_fixed<2>(i,q,a,b);
+        case 3:return hermite_fixed<3>(i,q,a,b);
+        case 4:return hermite_fixed<4>(i,q,a,b);
+        default:break;
+    }
     const int n=i+j;const double p=a+b;
     std::vector<double> x(n+3),y(n+3);x[1]=std::exp(-a*b/p*q*q);
     for(int k=0;k<n;++k){
@@ -129,8 +148,55 @@ template<class F> double derivative(G g,int k,F f){
     int l=g.l[k];++g.l[k];double v=2*g.a*f(g);
     if(l){g.l[k]-=2;v-=l*f(g);}return v;
 }
+// Batched primitive ssss quartets: vectorize argument/prefactor and reduction.
+// Boys transcendental evaluations remain scalar (portable libm, no fast-math).
 double eri(const AP&a,const AP&b){
-    double s=0.;for(auto&p:a)for(auto&q:b)s+=p.w*q.w*repulsion(p,q);return s;
+    constexpr int B=32;
+    alignas(64) double p[B],q[B],r2[B],w[B],t[B],pref[B],f[B];
+    int count=0;double s=0.;
+    auto flush=[&](){
+        #ifdef _OPENMP
+        #pragma omp simd
+        #endif
+        for(int i=0;i<count;++i){
+            const double den=p[i]+q[i];
+            t[i]=p[i]*q[i]/den*r2[i];
+            pref[i]=w[i]/(p[i]*q[i]*std::sqrt(den));
+        }
+        for(int i=0;i<count;++i)f[i]=boys(0,t[i]);
+        double acc=0.;
+        #ifdef _OPENMP
+        #pragma omp simd reduction(+:acc)
+        #endif
+        for(int i=0;i<count;++i)acc+=pref[i]*f[i];
+        s+=2*std::pow(pi,2.5)*acc;count=0;
+    };
+    for(auto&x:a)for(auto&y:b){
+        if(x.e.size()==1 && y.e.size()==1 && degree(x.e[0].l)==0 && degree(y.e[0].l)==0){
+            p[count]=x.p;q[count]=y.p;r2[count]=norm2(sub(x.r,y.r));
+            w[count]=x.w*y.w*x.e[0].c*y.e[0].c;
+            if(++count==B)flush();
+        }else s+=x.w*y.w*repulsion(x,y);
+    }
+    if(count)flush();
+    return s;
+}
+double eri_derivative(const Context&c,int i,int j,int atom,int axis){
+    auto ab=c.ids[i],cd=c.ids[j];
+    const int ids[]={ab[0],ab[1],cd[0],cd[1]};
+    double value=0.;
+    for(auto&a:c.ao[ids[0]])for(auto&b:c.ao[ids[1]])
+    for(auto&d:c.ao[ids[2]])for(auto&e:c.ao[ids[3]]){
+        const std::array<G,4> gs={a,b,d,e};
+        const double w=a.w*b.w*d.w*e.w;
+        for(int s=0;s<4;++s)if(c.atoms[ids[s]]==atom){
+            value+=w*derivative(gs[s],axis,[&](G x){
+                auto t=gs;t[s]=x;
+                return repulsion(pair(t[0],t[1]),pair(t[2],t[3]));
+            });
+        }
+    }
+    return value;
 }
 }
 
@@ -189,7 +255,21 @@ void perc_column(void*ctx,int pivot,double*out){
     #endif
     for(int i=0;i<m;++i)out[i]=eri(c.pairs[i],c.pairs[pivot<0?i:pivot]);
 }
-void perc_gradient(void*ctx,int nq,int nc,const double*xyz,const double*z,
+void perc_column_masked(void*ctx,int pivot,const int*active,double*out){
+    auto&c=*static_cast<Context*>(ctx);int m=(int)c.pairs.size();
+    #ifdef _OPENMP
+    #pragma omp parallel for schedule(dynamic) if(m>16)
+    #endif
+    for(int i=0;i<m;++i)out[i]=active[i]&&active[pivot]?eri(c.pairs[i],c.pairs[pivot]):0.;
+}
+void perc_column_derivative(void*ctx,int pivot,int atom,int axis,double*out){
+    auto&c=*static_cast<Context*>(ctx);int m=(int)c.pairs.size();
+    #ifdef _OPENMP
+    #pragma omp parallel for schedule(dynamic) if(m>16)
+    #endif
+    for(int i=0;i<m;++i)out[i]=eri_derivative(c,i,pivot,atom,axis);
+}
+void perc_gradient(void*ctx,int nq,int nc,int include_eri,const double*xyz,const double*z,
                    const double*P,const double*W,double*out){
     auto&c=*static_cast<Context*>(ctx);int n=c.n;
     std::fill(out,out+3*nc,0.);
@@ -225,7 +305,7 @@ void perc_gradient(void*ctx,int nq,int nc,const double*xyz,const double*z,
         #ifdef _OPENMP
         #pragma omp for schedule(dynamic)
         #endif
-        for(int i=0;i<n;++i)for(int j=0;j<n;++j)for(int k=0;k<n;++k)for(int l=0;l<n;++l){
+        for(int i=0;i<(include_eri?n:0);++i)for(int j=0;j<n;++j)for(int k=0;k<n;++k)for(int l=0;l<n;++l){
             double weight=.5*P[i*n+j]*P[k*n+l]-.25*P[i*n+k]*P[j*n+l];
             if(weight==0.)continue;
             int ids[]={i,j,k,l};

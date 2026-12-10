@@ -14,11 +14,12 @@ DP=np.ctypeslib.ndpointer(dtype=np.float64,flags="C_CONTIGUOUS")
 IP=np.ctypeslib.ndpointer(dtype=np.int32,flags="C_CONTIGUOUS")
 
 
-def build(*,output=DEFAULT,cxx=None,openmp=False):
+def build(*,output=DEFAULT,cxx=None,openmp=False,vector_report=False):
     """Explicit build; GCC/Clang C++17, Linux/macOS. Never builds on import."""
     output=Path(output).resolve();output.parent.mkdir(parents=True,exist_ok=True)
     args=[cxx or os.environ.get("CXX","c++"),"-O3","-std=c++17","-fPIC","-shared"]
     if openmp:args.append("-fopenmp")
+    if vector_report:args.append("-fopt-info-vec-optimized")  # GCC diagnostic
     subprocess.run([*args,str(SOURCE),"-o",str(output)],check=True)
     return output
 
@@ -30,7 +31,9 @@ def library(path=None):
     lib.perc_destroy.argtypes=[ct.c_void_p];lib.perc_destroy.restype=None
     lib.perc_one.argtypes=[ct.c_void_p,ct.c_int,DP,DP,DP,DP,DP];lib.perc_one.restype=None
     lib.perc_column.argtypes=[ct.c_void_p,ct.c_int,DP];lib.perc_column.restype=None
-    lib.perc_gradient.argtypes=[ct.c_void_p,ct.c_int,ct.c_int,DP,DP,DP,DP,DP];lib.perc_gradient.restype=None
+    lib.perc_column_masked.argtypes=[ct.c_void_p,ct.c_int,IP,DP];lib.perc_column_masked.restype=None
+    lib.perc_column_derivative.argtypes=[ct.c_void_p,ct.c_int,ct.c_int,ct.c_int,DP];lib.perc_column_derivative.restype=None
+    lib.perc_gradient.argtypes=[ct.c_void_p,ct.c_int,ct.c_int,ct.c_int,DP,DP,DP,DP,DP];lib.perc_gradient.restype=None
     lib.perc_openmp.argtypes=[];lib.perc_openmp.restype=ct.c_int
     lib.perc_boys.argtypes=[ct.c_int,ct.c_double];lib.perc_boys.restype=ct.c_double
     return lib
@@ -82,13 +85,28 @@ class GaussianContext:
         out=np.empty(self.m,dtype=np.float64);self.lib.perc_column(self.ptr,pivot,out)
         return out
 
-    def gradient(self,centers,charges,density,weighted_density):
+    def masked_column(self,pivot,active):
+        self._check()
+        active=np.ascontiguousarray(active,dtype=np.int32)
+        if not 0<=pivot<self.m or active.shape!=(self.m,):raise ValueError("invalid pair mask")
+        out=np.empty(self.m,dtype=np.float64)
+        self.lib.perc_column_masked(self.ptr,pivot,active,out)
+        return out
+
+    def column_derivative(self,pivot,atom,axis):
+        self._check()
+        if not 0<=pivot<self.m or not 0<=atom<self.nq or not 0<=axis<3:raise ValueError("invalid derivative index")
+        out=np.empty(self.m,dtype=np.float64)
+        self.lib.perc_column_derivative(self.ptr,pivot,atom,axis,out)
+        return out
+
+    def gradient(self,centers,charges,density,weighted_density,*,include_eri=True):
         self._check();xyz,z=self._centers(centers,charges)
         p,w=_d(density),_d(weighted_density)
         if p.shape!=(self.n,self.n) or w.shape!=p.shape or not np.isfinite(p).all() or not np.isfinite(w).all():
             raise ValueError("invalid density matrices")
         out=np.empty_like(xyz)
-        self.lib.perc_gradient(self.ptr,self.nq,len(z),xyz,z,p,w,out)
+        self.lib.perc_gradient(self.ptr,self.nq,len(z),int(include_eri),xyz,z,p,w,out)
         return out
 
 
@@ -97,5 +115,6 @@ if __name__=="__main__":
     parser.add_argument("--openmp",action="store_true")
     parser.add_argument("--output",type=Path,default=DEFAULT)
     parser.add_argument("--cxx")
+    parser.add_argument("--vector-report",action="store_true")
     args=parser.parse_args()
-    print(build(output=args.output,cxx=args.cxx,openmp=args.openmp))
+    print(build(output=args.output,cxx=args.cxx,openmp=args.openmp,vector_report=args.vector_report))
