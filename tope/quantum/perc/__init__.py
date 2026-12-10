@@ -27,3 +27,13 @@ from .correlated import molecular_terms, ao_to_mo, sector_dmrg, reduced_density_
 from .embedding import polarizable_rhf, field_integrals
 from .diabatic import DiabaticCCANN
 __all__ += ["rks", "molecular_rks", "lda_xc", "box_grid", "ao_values", "rhf_analytic_forces", "molecular_terms", "ao_to_mo", "sector_dmrg", "reduced_density_matrices", "polarizable_rhf", "field_integrals", "DiabaticCCANN"]
+
+from .electronic_cochains import electronic_cochains, cell_cochains
+from .multimodal_encoder import MultimodalEncoder, candidate_cells
+from .modality_fusion import TensorModalFusion
+from .adaptive_modal_rank import ModalRankController
+from .multimodal_resolution import ModalResolution
+from .multifidelity_potential import MultimodalPERC
+from .pareto_training import train_multimodal
+__all__ += ["electronic_cochains", "cell_cochains", "MultimodalEncoder", "candidate_cells",
+            "TensorModalFusion", "ModalRankController", "ModalResolution", "MultimodalPERC", "train_multimodal"]
