@@ -45,6 +45,14 @@ def sample_losses(model,row,*,training=True,force_weight=1.,aux_weight=.1,cost_w
             t=R.new_tensor(v)
             if t.shape!=d["modalities"][k].shape:raise ValueError("modality label shape")
             aux=aux+aux_weight*(d["modalities"][k]-t).square().mean()
+        if "orbital_tensors" in row:
+            from .orbital_tensors import orbital_tensor_loss
+            t=row["orbital_tensors"]
+            # Explicit common-frame low-level inputs and high-level targets.
+            # Never feed target tensors into the model.
+            low=(R.new_tensor(t["low_one"]),R.new_tensor(t["low_two"]))
+            high=(R.new_tensor(t["target_one"]),R.new_tensor(t["target_two"]))
+            aux=aux+aux_weight*orbital_tensor_loss(model.orbital_prediction(*low),high)
     return el,fl,aux,E,F,d
 
 def validate_rows(rows):
