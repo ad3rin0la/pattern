@@ -125,3 +125,7 @@ programs, enlarge clusters/cells, converge Ewald cutoffs, check translation
 invariance and NVE energy drift. For trained models hold out metal, oxidation
 state, spin and ligand scaffold families, reporting in-domain and OOD errors
 separately. These suites are proposed evaluation targets, not completed runs.
+
+## Advanced development
+
+See [advanced metal methods](perc_metal_advanced.md) for state-specific orbital optimization, spin-targeted DMRG-SCF, adjoint response, NEVPT2, scalar X2C, Ewald polarization and adaptive training.
