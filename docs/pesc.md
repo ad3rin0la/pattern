@@ -65,9 +65,13 @@ large-system solver validation remain research milestones.
 
 ## Optional QM/MM integration
 
-`PySCFAdapter` and `Block2Adapter` are optional bridges; importing PESC does
-not install or require either dependency. The PySCF adapter accepts a caller
-provided molecule builder, while the block2 adapter accepts a driver exposing
+`ElectronicCCANNAdapter(symbols)` evaluates closed-shell RHF with native
+PennyLane Gaussian integrals and accepts a learned symmetric AO correction.
+Supply coordinates in bohr and optional (position, charge) pairs for fixed
+point-charge embedding. The numerical SCF returns energy in hartree, density,
+and orbitals. Gradients through the SCF and RKS are unsupported.
+Install `pennylane==0.45.1 block2==0.5.4` to run
+`python -m pesc_solver_validation`. The block2 adapter accepts a driver exposing
 `run(hamiltonian)`. `ReactiveHamiltonian` is a differentiable reference model
 with learned one-body and arbitrary-order hyperedge terms. `HigherOrderEmbedding`
 maps the same hyperedges back to site responses. These are interfaces and
