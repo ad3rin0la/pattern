@@ -1,12 +1,22 @@
-"""Experimental persistent complexes and phase-resolved electronic response."""
+"""Compatibility namespace for PERC with optional QM/MM integrations."""
 
-from .complex import Coupling, PESC, binary_couplings, screened_coulomb
-from .response import coherent_power, dyson, oscillator, walk_orders
-from .layers import QCCANN, mix_tones, push_forward
-from .qmmm import Block2Adapter, HigherOrderEmbedding, ElectronicCCANNAdapter, QMResult, ReactiveHamiltonian
+from ..perc import *  # noqa: F401,F403
+from ..perc import PERC as PESC
+from ..perc import __all__ as _perc_all
+from .qmmm import (
+    Block2Adapter,
+    ElectronicCCANNAdapter,
+    HigherOrderEmbedding,
+    QMResult,
+    ReactiveHamiltonian,
+)
 
 __all__ = [
-    "Coupling", "PESC", "binary_couplings", "screened_coulomb", "coherent_power",
-    "dyson", "oscillator", "walk_orders", "QCCANN", "mix_tones", "push_forward",
-    "Block2Adapter", "HigherOrderEmbedding", "ElectronicCCANNAdapter", "QMResult", "ReactiveHamiltonian",
+    *_perc_all,
+    "PESC",
+    "Block2Adapter",
+    "ElectronicCCANNAdapter",
+    "HigherOrderEmbedding",
+    "QMResult",
+    "ReactiveHamiltonian",
 ]

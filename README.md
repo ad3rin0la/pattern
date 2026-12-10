@@ -140,11 +140,14 @@ electronic domain fingerprints to condition domain–substrate attention.
 geometry→electronic-state→energy→force interface; it is not a substitute for a
 force-trained potential or molecular-dynamics validation.
 
-### PESC electronic response
+### PERC — Persistent Energetic Response Complex
 
-The experimental `tope.quantum.pesc` package supports arbitrary-order molecular
+The experimental `tope.quantum.perc` package supports arbitrary-order molecular
 couplings, persistence filtrations, phase-resolved susceptibility, and complex
-CCANN operations. See the [PESC usage guide](docs/pesc.md) for examples.
+CCANN operations. See the [PERC usage guide](docs/perc.md) for examples.
+The former `tope.quantum.pesc` import path and `PESC` class name remain
+available as compatibility aliases. The broader QM/MM and reactive simulation
+framework is a research direction, not an implemented capability of this package.
 
 ### Relativistic Clifford holography
 
