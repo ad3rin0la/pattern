@@ -26,7 +26,7 @@ class MultimodalPERC(nn.Module):
         self.resolution=ModalResolution(width)
         self.atomic_delta=nn.ModuleList(nn.Linear(width,1) for _ in fidelities)
         self.state_delta=nn.ModuleList(StateReference(width) for _ in fidelities)
-    def forward(self,z,R,*,charge=0,spin=0,fidelity=None,cells=None,provider=None,diagnostics=False):
+    def forward(self,z,R,*,charge=0,spin=0,fidelity=None,cells=None,provider=None,diagnostics=False,compact=False):
         from .foundation import PhysicalCell
         level=len(self.fidelities)-1 if fidelity is None else (self.fidelities.index(fidelity) if isinstance(fidelity,str) else fidelity)
         if not 0<=level<len(self.fidelities):raise ValueError("invalid fidelity")
@@ -40,7 +40,7 @@ class MultimodalPERC(nn.Module):
         ids=range(level+1) if self.multifidelity else [level]
         parts=[];gates=[];cost=R.sum()*0
         for i in ids:
-            v,g=self.fusion[i](x,adaptive=self.adaptive,enabled=self.multimodal)
+            v,g=self.fusion[i](x,adaptive=self.adaptive,enabled=self.multimodal,compact=compact)
             term=(cut*order_w*v).sum()+self.atomic_delta[i](h).sum()+self.state_delta[i](z,charge,spin)
             E=E+term;parts.append(term);gates.append(g)
             cost=cost+activity_proxy(order_w,g,cut)
