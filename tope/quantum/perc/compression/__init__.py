@@ -30,3 +30,9 @@ from .spectral import smooth_spectral_filter
 from .manybody_reference import ManyBodyReference,fragment_expansion,native_rhf_subset
 from .learned_resolution import (ResolutionCCANN,ResolutionRecord,normalized_errors,score_loss,
     empirical_margin,learned_transitions,adaptive_prediction,adaptive_loss,evaluate_records)
+
+from .joint_resolution import (JointRecord,JointResolutionCCANN,supervised_loss,joint_loss,
+    calibrate_ensemble,ensemble_prediction,candidate_weights,joint_prediction,evaluate_joint,
+    local_jet_prediction,local_potential)
+from .reference_extensions import (CorrelatedReference,native_correlated,correlated_subset,
+    native_fragment_energy,precision_audit,compressed_rank_reference)
