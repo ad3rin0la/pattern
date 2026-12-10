@@ -6,6 +6,7 @@ on:
     paths:
       - 'tope/quantum/perc/**'
       - 'tests/test_perc_transition_metal.py'
+      - 'tests/test_perc_metal_advanced.py'
       - 'benchmarks/perc_metal*'
       - '.github/workflows/perc-metal.yml'
   workflow_dispatch:
@@ -47,14 +48,18 @@ jobs:
           python-version: '3.11'
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install 'numpy<2' scipy pyscf
-      - run: python benchmarks/perc_metal_pilot_data.py --isolated --output pilot.jsonl
+      - run: python benchmarks/perc_metal_pilot_data.py --isolated --extended --output pilot.jsonl
       - run: python benchmarks/perc_metal_train.py pilot.jsonl --isolated --epochs 50 --checkpoint metal.pt --report metal-train.json
       - run: cat metal-train.json
+      - run: python benchmarks/perc_metal_adaptive.py pilot.jsonl --isolated --epochs 30 --checkpoint metal-adaptive.pt --report metal-adaptive.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: perc-metal-pilot
           path: |
             pilot.jsonl
+            pilot.failures.json
+            metal-adaptive.pt
+            metal-adaptive.json
             metal.pt
             metal-train.json
