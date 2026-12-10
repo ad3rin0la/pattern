@@ -49,8 +49,9 @@ def rhf_analytic_forces(atomic_numbers,positions,*,scf_options=None,**options):
     Uses dE=P dh + 1/2 PP d(ERI-exchange/2) - W dS + dE_nuc.
     Evaluates full contractions directly; deliberately small-system only.
     """
-    if options.get("eri_format","dense")!="dense":
-        raise ValueError("analytic derivatives of approximate factorization not implemented")
+    compressed=options.get("eri_format","dense")=="cholesky"
+    if compressed and (options.get("backend","python")!="cpp" or options.get("fixed_pivots") is None or options.get("screening_threshold",0.)):
+        raise ValueError("compressed analytic gradients require cpp, explicit fixed_pivots and no screening")
     if scf_options and scf_options.get("core_correction") is not None:
         raise ValueError("core correction derivatives not supplied")
     ints=molecular_integrals(atomic_numbers,positions,**options)
@@ -67,7 +68,13 @@ def rhf_analytic_forces(atomic_numbers,positions,*,scf_options=None,**options):
     if options.get("backend","python")=="cpp":
         from .native.gaussian import GaussianContext
         with GaussianContext(ints.aos,R,path=options.get("native_library")) as ctx:
-            forces=ctx.gradient(centers,z,P,W)
+            forces=ctx.gradient(centers,z,P,W,include_eri=not compressed)
+            if compressed:
+                from .compression.cholesky import differentiate_cholesky,rhf_factor_energy_derivative
+                for atom in range(len(R)):
+                    for axis in range(3):
+                        dL=differentiate_cholesky(ints.eri,lambda p:ctx.column_derivative(p,atom,axis))
+                        forces[atom,axis]-=float(rhf_factor_energy_derivative(ints.eri,dL,res.density))
         return res,torch.from_numpy(forces[:len(R)]),torch.from_numpy(forces[len(R):])
     aos=ints.aos;n=len(aos)
     primitives=[_primitive(a,R) for a in aos]

@@ -9,3 +9,5 @@ from .predictive import ReuseDecision, orbital_residual, predict_density, mps_re
 from .adaptive import Candidate, allocate
 from .multiscale import MassHierarchy, schur_action
 from .predictive import cross_ao_overlap, transported_density_guess, warm_start_rhf
+
+from .cholesky import differentiate_cholesky,rhf_factor_energy_derivative

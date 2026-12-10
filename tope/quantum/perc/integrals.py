@@ -217,7 +217,8 @@ class MolecularIntegrals:
 
 def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
                         mm_positions=None,mm_charges=None,max_ao=24,eri_format="dense",
-                        cholesky_tolerance=1e-8,max_rank=None,backend="python",native_library=None):
+                        cholesky_tolerance=1e-8,max_rank=None,backend="python",native_library=None,
+                        fixed_pivots=None,screening_threshold=0.,update_block=8192):
     """Return S, T, V, (pq|rs), nuclear and nucleus/MM constant.
 
     Coordinates in bohr; energy in hartree. Fixed MM point charges contribute
@@ -253,6 +254,10 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
     centers=list(zip(R,z))+list(zip(M,q))
     if eri_format not in ("dense","cholesky"):
         raise ValueError("unknown ERI representation")
+    if screening_threshold and eri_format!="cholesky":
+        raise ValueError("screening currently supported for PSD projected Cholesky only")
+    if fixed_pivots is not None and eri_format!="cholesky":
+        raise ValueError("fixed pivots require Cholesky")
     if backend not in ("python","cpp"):
         raise ValueError("unknown integral backend")
     if backend=="cpp":
@@ -261,8 +266,14 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
             S,T,V=ctx.one(np.concatenate((R,M)),np.asarray(z+tuple(q),dtype=float))
             if eri_format=="cholesky":
                 from .compression.cholesky import pivoted_cholesky
+                diag=ctx.column(-1)
+                root=np.sqrt(np.maximum(diag,0.))
+                active=root*root.max()>screening_threshold
+                col=ctx.column if not screening_threshold else lambda p:ctx.masked_column(p,active)
                 eri=pivoted_cholesky(n,None,tolerance=cholesky_tolerance,max_rank=max_rank,
-                                     diagonal=lambda:ctx.column(-1),column=ctx.column)
+                    diagonal=lambda:diag,column=col,fixed_pivots=fixed_pivots,
+                    require_converged=fixed_pivots is None,screening_threshold=screening_threshold,
+                    update_block=update_block)
             else:
                 G=np.empty((n,n,n,n),dtype=np.float64)
                 i,j=np.tril_indices(n)
@@ -295,7 +306,13 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
         return sum(c*d*_repulsion(p,q) for c,p in ab for d,q in cd)
     if eri_format=="cholesky":
         from .compression.cholesky import pivoted_cholesky
-        eri=pivoted_cholesky(n,element,tolerance=cholesky_tolerance,max_rank=max_rank)
+        diag=np.asarray([element(x,x) for x in range(len(pairs))])
+        root=np.sqrt(np.maximum(diag,0.));active=root*root.max()>screening_threshold
+        col=lambda p:np.asarray([element(x,p) if not screening_threshold or (active[x] and active[p]) else 0. for x in range(len(pairs))])
+        eri=pivoted_cholesky(n,element,tolerance=cholesky_tolerance,max_rank=max_rank,
+            diagonal=lambda:diag,column=col,fixed_pivots=fixed_pivots,
+            require_converged=fixed_pivots is None,screening_threshold=screening_threshold,
+            update_block=update_block)
     else:
         for x,(i,j,ab) in enumerate(pairs):
             for y,(k,l,cd) in enumerate(pairs[:x+1]):
