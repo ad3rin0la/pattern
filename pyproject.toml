@@ -115,6 +115,7 @@ tope = [
     "*.txt",
     "*.md",
     "csrc/*.cpp",
+    "quantum/perc/native/*.cpp",
 ]
 
 [tool.black]

@@ -1,0 +1,30 @@
+name: PERC joint resolution benchmark
+on:
+  push:
+    branches: [feat/pesc-operator-foundation]
+    paths:
+      - 'benchmarks/perc_joint_resolution.py'
+      - 'tope/quantum/perc/compression/joint_resolution.py'
+      - 'tope/quantum/perc/compression/reference_extensions.py'
+      - '.github/workflows/perc-joint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  joint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy scipy pytest
+      - name: Native joint calibration and extended references
+        run: python benchmarks/perc_joint_resolution.py --isolated --openmp --threads 2 --frames 4 --epochs 80 --fine-epochs 15 --ensemble 2 --output artifacts/perc_joint.json --checkpoint artifacts/perc_joint.pt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perc-joint-reference-and-checkpoints
+          path: artifacts/
