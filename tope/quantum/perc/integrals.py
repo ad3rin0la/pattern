@@ -217,7 +217,7 @@ class MolecularIntegrals:
 
 def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
                         mm_positions=None,mm_charges=None,max_ao=24,eri_format="dense",
-                        cholesky_tolerance=1e-8,max_rank=None):
+                        cholesky_tolerance=1e-8,max_rank=None,backend="python",native_library=None):
     """Return S, T, V, (pq|rs), nuclear and nucleus/MM constant.
 
     Coordinates in bohr; energy in hartree. Fixed MM point charges contribute
@@ -253,6 +253,26 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
     centers=list(zip(R,z))+list(zip(M,q))
     if eri_format not in ("dense","cholesky"):
         raise ValueError("unknown ERI representation")
+    if backend not in ("python","cpp"):
+        raise ValueError("unknown integral backend")
+    if backend=="cpp":
+        from .native.gaussian import GaussianContext
+        with GaussianContext(aos,R,path=native_library) as ctx:
+            S,T,V=ctx.one(np.concatenate((R,M)),np.asarray(z+tuple(q),dtype=float))
+            if eri_format=="cholesky":
+                from .compression.cholesky import pivoted_cholesky
+                eri=pivoted_cholesky(n,None,tolerance=cholesky_tolerance,max_rank=max_rank,
+                                     diagonal=lambda:ctx.column(-1),column=ctx.column)
+            else:
+                G=np.empty((n,n,n,n),dtype=np.float64)
+                i,j=np.tril_indices(n)
+                for x,(a,b) in enumerate(zip(i,j)):
+                    v=ctx.column(x)[:x+1];k,l=i[:x+1],j[:x+1]
+                    G[a,b,k,l]=G[b,a,k,l]=G[a,b,l,k]=G[b,a,l,k]=v
+                    G[k,l,a,b]=G[l,k,a,b]=G[k,l,b,a]=G[l,k,b,a]=v
+                eri=torch.from_numpy(G)
+        return MolecularIntegrals(*(torch.from_numpy(x) for x in (S,T,V)),eri,
+                                  torch.tensor(constant,dtype=torch.float64),aos,sum(z)-int(charge))
     S=np.zeros((n,n));T=S.copy();V=S.copy();G=np.zeros((n,n,n,n)) if eri_format=="dense" else None
     pairs=[]
     for i,A in enumerate(aos):

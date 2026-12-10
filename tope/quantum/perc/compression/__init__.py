@@ -1,6 +1,6 @@
 """Compressed PERC physical operators."""
 from .cholesky import ERIFactors,pivoted_cholesky,coulomb,coulomb_exchange
-from .thc import THCFactors,fit_thc
+from .thc import THCFactors,fit_thc,select_thc_points
 from .mpo import MPO, nbody_mpo, factorized_molecular_mpo
 from .cumulants import rdm_element, observable, cumulant2, sparse_cumulant2
 from .tensor_train import TensorTrain, tt_from_products, tt_from_sparse

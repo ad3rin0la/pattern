@@ -64,6 +64,11 @@ def rhf_analytic_forces(atomic_numbers,positions,*,scf_options=None,**options):
     P=res.density.detach().numpy()
     C=res.orbitals[:,:ints.electrons//2]
     W=(2*(C*res.orbital_energies[:ints.electrons//2])@C.T).detach().numpy()
+    if options.get("backend","python")=="cpp":
+        from .native.gaussian import GaussianContext
+        with GaussianContext(ints.aos,R,path=options.get("native_library")) as ctx:
+            forces=ctx.gradient(centers,z,P,W)
+        return res,torch.from_numpy(forces[:len(R)]),torch.from_numpy(forces[len(R):])
     aos=ints.aos;n=len(aos)
     primitives=[_primitive(a,R) for a in aos]
     # Nuclear-nuclear and QM-nuclear/MM interactions; no MM-MM.
