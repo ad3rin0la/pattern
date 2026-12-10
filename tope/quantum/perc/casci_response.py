@@ -23,7 +23,9 @@ def casci_zvector(ints,C,ncore,nactive,nocc,d,G,*,tol=1e-7,max_rotations=256):
         raise ValueError("invalid dense CASCI orbital response data")
     if not torch.allclose(C.T@S@C,torch.eye(n,dtype=h.dtype),atol=tol):
         raise ValueError("orthonormal MO basis required")
-    pairs=[(i,j) for i in range(nocc) for j in range(nocc,n)]
+    def block(i):return 0 if i<ncore else (1 if i<ncore+nactive else 2)
+    pairs=[(i,j) for i in range(n) for j in range(i+1,n)
+           if (i<nocc)!=(j<nocc) or block(i)!=block(j)]
     if len(pairs)>max_rotations:raise ValueError("orbital response cap exceeded")
     # Fix AO metric gauge via differentiable Cholesky in the reference MO frame.
     C=C.detach();d=d.detach();G=G.detach()
@@ -33,19 +35,17 @@ def casci_zvector(ints,C,ncore,nactive,nocc,d,G,*,tol=1e-7,max_rotations=256):
         L=torch.linalg.cholesky(C.T@S@C)
         Q=C@torch.linalg.solve_triangular(L.T,torch.eye(n,dtype=h.dtype),upper=True)
         return ao_to_mo(h,g,Q@rotation(n,pairs,x))
-    def hf_energy(x):
-        a,b=integrals(x);e=a.new_zeros(())
-        for i in range(nocc):
-            e=e+2*a[i,i]
-            for j in range(nocc):e=e+2*b[i,i,j,j]-b[i,j,j,i]
-        return e
+    def hf_residual(x):
+        a,b=integrals(x);F=a.clone()
+        for k in range(nocc):F=F+2*b[:,:,k,k]-b[:,k,k,:]
+        return torch.stack([F[i,j] for i,j in pairs])
     def ci_energy(x):
         a,b=integrals(x);aa,bb,ec=active_integrals(a,b,ncore,nactive)
         return ec+(d*aa).sum()+(G*bb).sum()
     E=ci_energy(x)
     if len(pairs):
-        r=torch.autograd.grad(hf_energy(x),x,create_graph=True)[0]
-        if r.norm()>tol:raise ValueError("RHF orbital residual is not stationary")
+        r=hf_residual(x)
+        if r.norm()>tol:raise ValueError("RHF canonical orbital residual is not stationary")
         A=torch.stack([torch.autograd.grad(v,x,retain_graph=True)[0] for v in r])
         b=torch.autograd.grad(E,x,retain_graph=True)[0]
         if torch.linalg.svdvals(A).min()<1e-9:raise ValueError("singular RHF response")
