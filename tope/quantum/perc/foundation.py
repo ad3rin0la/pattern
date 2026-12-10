@@ -40,7 +40,8 @@ class PhysicalCCANN(nn.Module):
         self.experts=nn.ModuleList(nn.Sequential(nn.Linear(width,width),nn.SiLU(),nn.Linear(width,1)) for _ in range(experts))
         self.atomic=nn.Linear(width,1)
 
-    def forward(self,z,positions,cells,*,fidelity=0,charge=0.,spin=0.,baseline=None):
+    def forward(self,z,positions,cells,*,fidelity=0,charge=0.,spin=0.,baseline=None,cell=None):
+        from .sparse_cells import displacement
         if z.ndim!=1 or not len(z) or positions.shape!=(len(z),3) or z.dtype!=torch.long or torch.any((z<1)|(z>118)):
             raise ValueError("expected atomic numbers and (N,3) positions")
         if not 0<=fidelity<self.fidelity.num_embeddings:
@@ -55,7 +56,7 @@ class PhysicalCCANN(nn.Module):
             seen.add((c.sites,c.kind))
             idx=list(c.sites); xyz=positions[idx]
             ij=torch.triu_indices(len(idx),len(idx),1,device=z.device)
-            r2=(xyz[ij[0]]-xyz[ij[1]]).square().sum(-1)
+            r2=displacement(xyz[ij[0]]-xyz[ij[1]],cell).square().sum(-1)
             x=((r2-self.r_on**2)/(self.r_off**2-self.r_on**2)).clamp(0,1)
             weights.append((1-x**3*(10-15*x+6*x*x)).prod().to(h.dtype))
             geo=torch.stack((r2.mean(),r2.square().mean())).to(h.dtype)
