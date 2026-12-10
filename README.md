@@ -1,10 +1,15 @@
-# ToPE: Topological Pattern Recognition for Enzymes
+# Pattern — ToPE and PERC
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 
-A deep learning architecture for enzyme function prediction using persistent homology and geometric deep learning. Bridges Ioffe's 1983 criterion-space framework with modern topological deep learning.
+Pattern is a research software repository for topological learning, molecular energetics and multiresolution physical modeling. It includes two complementary frameworks:
+
+- **ToPE — Topological Pattern Recognition for Enzymes:** structure-to-function prediction using persistent homology and geometric deep learning, bridging Ioffe's criterion-space framework with modern topological learning.
+- **[PERC — Persistent Energetic Response Complex](#perc--persistent-energetic-response-complex):** native quantum reference solvers, many-body response, compressed operators and adaptive physical resolution.
+
+Both are experimental research software. The Python distribution remains `tope` (version 0.1.0, alpha).
 
 ## Overview
 
@@ -32,7 +37,7 @@ These components are numerical tools, not validated molecular-dynamics or
 electronic-structure calculations. Physical accuracy requires reference
 force, QM/MM, and correlated-electronic benchmarks.
 
-## Architecture
+## ToPE architecture
 
 ```
 Enzyme Structure (PDB)
@@ -40,13 +45,13 @@ Enzyme Structure (PDB)
          v
 +-----------------------------+
 |   Multi-Parameter TTN       |  <- GPU-native persistent homology
-|   (Spatial + Electronic)    |     60,000x memory reduction
+|   (Spatial + Electronic)    |     tensorized representation
 +-----------------------------+
          |
          v
 +-----------------------------+
 |   TCPNet Message Passing    |  <- SE(3)-equivariant GNN
-|   (Gradient Checkpointed)   |     10x memory reduction
+|   (Gradient Checkpointed)   |     memory-aware execution
 +-----------------------------+
          |
          v
@@ -142,12 +147,126 @@ force-trained potential or molecular-dynamics validation.
 
 ### PERC — Persistent Energetic Response Complex
 
-The experimental `tope.quantum.perc` package supports arbitrary-order molecular
-couplings, persistence filtrations, phase-resolved susceptibility, and complex
-CCANN operations. See the [PERC usage guide](docs/perc.md) for examples.
+PERC (`tope.quantum.perc`) is the molecular energetics and electronic-structure
+research framework within Pattern. It represents physical interactions as
+arbitrary-order cells, resolves electronic and mechanical response, and
+combines native quantum reference solvers with compressed operators and
+learned, geometry-dependent resolution. ToPE and PERC share a compositional
+topological approach but have different objectives: structure-to-function
+prediction and physical energy/response modeling, respectively.
+
+#### Capabilities
+
+| Layer | Implemented research components |
+| --- | --- |
+| Energetic topology | Sparse many-body couplings, Möbius inversion, Hasse incidences, energetic filtrations, Hodge operators and persistence |
+| Response | Complex QCCANN, Dyson response, damped oscillators, coherent interference and nonlinear frequency mixing |
+| Electronic structure | Cartesian Gaussian integrals, closed-shell RHF, restricted Kohn–Sham LDA, analytic RHF/Pulay forces and fixed-charge embedding |
+| Correlated states | Native MPS/DMRG, alpha/beta particle-sector constraints, fermionic operators and reduced density matrices |
+| Embedding and learning | Variational induced-dipole RHF, higher-order reactive energy primitives, PhysicalCCANN and DiabaticCCANN |
+| Compression | Integral-direct Cholesky ERIs, tensor hypercontraction (THC), MPOs, tensor trains, Hasse networks, sparse RDM cumulants and gauge-aligned predictive reuse |
+| Adaptive resolution | Smooth rank, fragment-order and spatial potential charts; fixed-pivot Cholesky derivatives, transition forces, local many-body supervision, joint cost/error learning and uncertainty calibration |
+| Execution | Python/PyTorch reference implementation, optional C++17/OpenMP Gaussian-integral and RHF-force backend, reproducible benchmark scripts |
+
+The fundamental interaction coefficient for a subset $S$ is
+
+$
+J_S=\sum_{A\subseteq S}(-1)^{|S|-|A|}G(A).
+$
+
+This separates genuinely cooperative contributions from lower-order terms.
+A complete fragment expansion requires subset calculations; sparse input
+and compression do not eliminate that cost automatically.
+
+For geometry-dependent potential charts, PERC includes the conservative
+transition-force term:
+
+$
+E(R)=\sum_j w_j(R)E_j(R),\qquad
+F(R)=\sum_j w_j(R)F_j(R)-\sum_j E_j(R)\nabla_R w_j(R).
+$
+
+The joint controller uses separate energy and force error heads, local
+Möbius-coefficient targets, correlation-energy and natural-occupation
+auxiliary targets, grouped ensemble calibration, and transition-force-aware
+cost training. Candidate descriptors include fragment order, Cholesky rank,
+spatial level and numerical precision. Precision candidates are audited
+against higher-precision references; FP32 rounding is not treated as an
+exact differentiable potential chart. Fixed chart identities and energy
+references are required for conservative production trajectories.
+
+#### Quick start: native quantum reference
+
+```python
+from tope.quantum.perc import (
+    BOHR_PER_ANGSTROM,
+    molecular_rhf,
+    rhf_analytic_forces,
+)
+
+z = [1, 1]
+R = [[0., 0., 0.], [0., 0., 0.74 * BOHR_PER_ANGSTROM]]
+hf = molecular_rhf(z, R)
+print(hf.energy.item())  # hartree
+
+hf, forces, mm_forces = rhf_analytic_forces(z, R)
+```
+
+Native electronic-structure APIs use atomic units (bohr, hartree);
+PhysicalCCANN and DiabaticCCANN use angstrom/eV. Use consistent reference
+energies, charge, spin, basis and electronic fidelity when combining models.
+
+#### Benchmarks and validation
+
+```bash
+# Reference/native parity tests (isolated harness, optional OpenMP)
+python benchmarks/perc_cpu.py --isolated --tests --openmp --threads 2
+
+# Native water timing and parity
+python benchmarks/perc_cpu.py --isolated --system water --openmp --threads 2
+
+# Learned fragment-order resolution
+python benchmarks/perc_resolution.py --isolated --openmp --threads 2 --output calibration.json --checkpoint score.pt
+
+# Joint resolution training and extended reference generation
+python benchmarks/perc_joint_resolution.py --isolated --openmp --threads 2 --output joint.json --checkpoint joint.pt
+```
+
+The joint benchmark defines held-out H2-trimer geometry families, a small
+correlated H2 pilot, and extended 4–6-fragment H2, water and Li-ion reference
+cases. Extended references default to energy-only; force labels can be
+requested separately. Benchmark cost proxies are not wall-clock speedups.
+See the [GitHub Actions workflows](https://github.com/ad3rin0la/pattern/actions) for recorded runs and
+artifacts where available.
+
+#### PERC documentation
+
+| Guide | Contents |
+| --- | --- |
+| [Energetic response](docs/perc.md) | Couplings, persistence, complex response and QCCANN |
+| [Quantum foundation](docs/perc_foundation.md) | RHF, DMRG, PhysicalCCANN and training |
+| [Native integrals](docs/perc_integrals.md) | Gaussian integrals, basis input and units |
+| [Quantum extensions](docs/perc_quantum_extensions.md) | LDA, analytic forces, correlated states, embedding and diabatic models |
+| [Compressed operators](docs/perc_compression.md) | Cholesky, THC, MPO, TT, Hasse contraction and reuse |
+| [Native CPU backend](docs/perc_native_cpu.md) | C++ build, profiling and parity |
+| [Adaptive resolution](docs/perc_adaptive_resolution.md) | Smooth charts, conservative forces and spatial adaptation |
+| [Learned resolution](docs/perc_learned_resolution.md) | Spectral filtering, fragment labels and learned gates |
+| [Joint resolution](docs/perc_joint_resolution.md) | Local energy/force targets, correlation features, uncertainty and extended references |
+| [Gauge connection](docs/gauge_connection.md) | Orbital and MPS alignment, transport diagnostics |
+| [Cost-aware execution](docs/cost_aware_execution.md) | Recompute/reuse decisions and audit policy |
+
+**Research status.** PERC is an experimental reference framework, not a
+validated standalone quantum chemistry, QM/MM or reactive molecular-dynamics
+engine. Built-in STO-3G data cover H–Ne; the current extended metal-ion
+example is Li+, not transition-metal d-shell chemistry. Open-shell SCF,
+general correlated nuclear gradients, complete QM/MM boundary and long-range
+treatment, transferable trained potentials, and broad independent accuracy
+and scaling benchmarks remain open. Calibration is distribution-dependent;
+neither compression quality nor empirical ensemble coverage guarantees
+physical accuracy.
+
 The former `tope.quantum.pesc` import path and `PESC` class name remain
-available as compatibility aliases. The broader QM/MM and reactive simulation
-framework is a research direction, not an implemented capability of this package.
+available for compatibility. New code should use `tope.quantum.perc`.
 
 ### Relativistic Clifford holography
 
@@ -303,7 +422,7 @@ trainer.fit(n_epochs=100)
 ```python
 from tope.models import MemoryOptimizedToPE, MemoryOptimizedTrainer
 
-# 45x memory reduction: fits on consumer GPU
+# Memory-aware training configuration
 model = MemoryOptimizedToPE()
 trainer = MemoryOptimizedTrainer(model, train_loader)
 trainer.fit(n_epochs=100)
@@ -406,6 +525,15 @@ tope/
 │   └── cli.py               # Training CLI
 ├── attribution/             # Phase 4: Interpretability
 │   └── attribution.py       # Multi-scale attribution & OOD
+├── quantum/                 # Electronic cochains, gauge and response
+│   ├── perc/                # Native quantum and physical-cell modeling
+│   │   ├── compression/     # Compressed operators and adaptive resolution
+│   │   └── native/          # Optional C++ Gaussian backend
+│   └── pesc/                # Legacy compatibility namespace
+├── simulation/              # Tensorized dynamics and trajectory coding
+├── compression/             # Gyrotensor and other compression primitives
+├── chemistry/               # Transition-state utilities
+├── geometry/                # Grassmann pushforward
 └── utils/                   # Shared utilities
     └── mcp_adapters.py      # AlphaFold, ChEMBL, PubChem
 ```
@@ -442,8 +570,8 @@ from catalytic measurements.
 
 Replaces CPU-bound `gudhi` with GPU-accelerated Tensor Tree Networks:
 
-- **Memory**: ~50MB/batch vs ~500MB/protein (60,000x reduction)
-- **Speed**: ~50ms/batch vs ~5s/protein (100x speedup)
+- **Memory**: Tensorized representations target reduced memory usage
+- **Execution**: Device-native tensor operations; actual throughput and memory depend on workload and hardware
 - **Multi-parameter**: Simultaneous spatial + electronic filtration
 - **Differentiable**: End-to-end gradient flow
 
