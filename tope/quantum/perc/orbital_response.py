@@ -84,3 +84,35 @@ def response_gradient(energy,residual,x,R,*,singular_tol=1e-9):
     z=torch.linalg.solve(A.T,b.flatten()).reshape_as(x)
     L=energy(x,R)-(z.detach()*residual(x,R)).sum()
     return torch.autograd.grad(L,R)[0],z
+
+def state_specific_uhf(h,eri,S,C,occupations,*,constant=0.,mode="stationary",
+                       tolerance=1e-8,max_iter=100,max_variables=256,min_overlap=.5):
+    """Direct orbital optimization from a supplied spin-specific determinant.
+
+    Returns canonical occupied/virtual blocks and root overlap. For a
+    stationary excited determinant, retain the occupied subspace rather
+    than imposing Aufbau. Dense real fixed-spin reference method.
+    """
+    from .open_shell import UHFResult
+    if C.shape!=(2,len(h),len(h)) or not torch.allclose(C.mT@S@C,torch.eye(len(h),dtype=h.dtype,device=h.device),atol=1e-7):
+        raise ValueError("S-orthonormal spin orbitals required")
+    orbital,energy,x=uhf_orbital_model(h,eri,C,occupations)
+    if len(x)>max_variables:raise ValueError("orbital optimization cap exceeded")
+    y,e,spectrum=optimize_orbitals(energy,x,max_iter=max_iter,tolerance=tolerance,mode=mode)
+    c=orbital(y).detach();p=torch.stack([c[i,:,:k]@c[i,:,:k].T for i,k in enumerate(occupations)])
+    overlaps=[float(torch.linalg.svdvals(C[i,:,:k].T@S@c[i,:,:k]).min()) if k else 1. for i,k in enumerate(occupations)]
+    if min(overlaps)<min_overlap:raise RuntimeError("target occupied subspace lost")
+    ja,ka=coulomb_exchange(eri,p[0]);jb,kb=coulomb_exchange(eri,p[1])
+    f=[h+ja+jb-ka,h+ja+jb-kb]
+    eps=[]
+    for i,k in enumerate(occupations):
+        blocks=[];values=[]
+        for lo,hi in ((0,k),(k,len(h))):
+            v=c[i,:,lo:hi];a,b=torch.linalg.eigh(v.T@f[i]@v)
+            blocks.append(v@b);values.append(a)
+        c[i]=torch.cat(blocks,dim=1);eps.append(torch.cat(values))
+    ms=(occupations[0]-occupations[1])/2
+    ss=ms*ms+sum(occupations)/2-(c[0,:,:occupations[0]].T@S@c[1,:,:occupations[1]]).square().sum()
+    residual=torch.linalg.norm(torch.stack([f[i]@p[i]@S-S@p[i]@f[i] for i in range(2)]))
+    result=UHFResult(e+constant,p,c,torch.stack(eps),residual,0,ss,tuple(occupations))
+    return result,dict(root_overlap=overlaps,hessian_eigenvalues=spectrum)
