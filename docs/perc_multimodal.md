@@ -36,8 +36,12 @@ negative coordinate derivatives of the same total scalar energy.
 
 For each cell, a five-core train contracts the geometry, electronic, spin,
 correlation and polarization latent vectors. The chain represents
-nonadjacent as well as adjacent couplings, but does not independently
-identify all physical pairwise effects. Four bond-specific nested smooth
+nonadjacent as well as adjacent couplings. A typed cross-modal incidence
+layer explicitly adds six separate rank-gated low-rank message maps:
+geometry/electronic, electronic/spin, geometry/spin, electronic/correlation,
+geometry/polarization and correlation/polarization. These learned maps are
+not independently identified physical observables. Their projections are
+dense; compact contraction applies to the subsequent TT. Four bond-specific nested smooth
 rank gates control the active prefix channels; all gate derivatives enter
 the energy gradient. Fixed maximum dimensions allow ordinary training.
 Compact inference groups cells with identical exact active prefix ranks
