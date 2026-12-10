@@ -41,7 +41,7 @@ def ewald_charge_energy(R,q,cell,*,eta=.3,real_shell=3,reciprocal_shell=5):
     recip=2*math.pi/vol*(torch.exp(-g2/(4*eta**2))*rho2/g2).sum()
     return real+recip-eta/math.sqrt(math.pi)*q.square().sum()-math.pi*q.sum().square()/(2*eta**2*vol)
 
-def periodic_dipole_kernel(R,cell,*,eta=.3,real_shell=3,reciprocal_shell=5):
+def periodic_dipole_kernel(R,cell,*,eta=.3,real_shell=3,reciprocal_shell=5,create_graph=False):
     """Return Ewald Green-function gradients and Hessians for site pairs.
 
     D[i,j] = grad_{r_i-r_j} G, T[i,j] = Hessian G.
@@ -67,12 +67,12 @@ def periodic_dipole_kernel(R,cell,*,eta=.3,real_shell=3,reciprocal_shell=5):
                 r=(x+shifts).norm(dim=-1)
                 return (torch.special.erfc(eta*r)/r).sum()+(w*torch.cos(G@x)).sum()
             if i!=j and (d+shifts).norm(dim=-1).min()<1e-12:raise ValueError("coincident periodic sites")
-            grad=torch.autograd.functional.jacobian(green,d)
-            hess=torch.autograd.functional.hessian(green,d)
+            grad=torch.autograd.functional.jacobian(green,d,create_graph=create_graph)
+            hess=torch.autograd.functional.hessian(green,d,create_graph=create_graph)
             if i==j:
                 # erfc(eta*r)/r - 1/r = -2eta/sqrt(pi)+2eta^3*r^2/(3sqrt(pi))
-                hess+=4*eta**3/(3*math.sqrt(math.pi))*eye
-                grad.zero_()
+                hess=hess+4*eta**3/(3*math.sqrt(math.pi))*eye
+                grad=torch.zeros_like(grad)
             D[i,j]=grad;D[j,i]=-grad;T[i,j]=T[j,i]=hess
     return D,T
 
@@ -144,3 +144,33 @@ def pyscf_periodic_qm_field(z,positions,sites,charges,cell,*,charge=0,spin=0,
             field[i,j]=-(energy(x+d)-energy(x-d))/(2*field_step)
         return e,torch.as_tensor(field,dtype=mu.dtype)
     return solve
+
+def periodic_variational_forces(R,q,alpha,cell,qm_energy,*,mm_indices=None,
+                                eta=.3,real_shell=3,reciprocal_shell=5,
+                                tolerance=1e-8,max_iter=100,damping=.5):
+    """Analytic envelope forces for differentiable QM energy at fixed dipoles.
+
+    qm_energy(full_geometry,mu) includes embedded QM energy (not MM/MM).
+    It must supply differentiable nuclear and dipole partial derivatives
+    after electronic optimization. No numerical PySCF adapter fallback.
+    """
+    R=torch.as_tensor(R,dtype=torch.float64).detach()
+    ids=list(range(len(R))) if mm_indices is None else list(mm_indices)
+    if not ids or len(set(ids))!=len(ids) or min(ids)<0 or max(ids)>=len(R):
+        raise ValueError("invalid MM indices")
+    q=torch.as_tensor(q,dtype=R.dtype);a=torch.as_tensor(alpha,dtype=R.dtype)
+    kw=dict(eta=eta,real_shell=real_shell,reciprocal_shell=reciprocal_shell)
+    def solve(mu):
+        v=mu.detach().requires_grad_(True);e=qm_energy(R,v)
+        f=torch.autograd.grad(e,v,allow_unused=True)[0] if e.requires_grad else None
+        return e.detach(),-f.detach() if f is not None else torch.zeros_like(v)
+    result=polarizable_periodic(R[ids],q,a,cell,solve,**kw,tolerance=tolerance,max_iter=max_iter,damping=damping)
+    x=R.requires_grad_(True);mu=result["dipoles"].detach()
+    D,T=periodic_dipole_kernel(x[ids],cell,**kw,create_graph=True)
+    H=torch.diag(a.repeat_interleave(3).reciprocal())-T.permute(0,2,1,3).reshape(3*len(ids),3*len(ids))
+    field=-torch.einsum("ija,j->ia",D,q)
+    E=qm_energy(x,mu)+ewald_charge_energy(x[ids],q,cell,**kw)+.5*mu.flatten()@(H@mu.flatten())-(mu*field).sum()
+    f=-torch.autograd.grad(E,x)[0]
+    if not torch.isfinite(f).all():raise RuntimeError("nonfinite polarization force")
+    result.update(energy=float(E.detach()),forces=f.detach())
+    return result
