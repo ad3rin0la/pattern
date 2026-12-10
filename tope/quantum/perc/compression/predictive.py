@@ -66,3 +66,51 @@ def encode_residual(actual,predicted):
     """Numerical residual for prediction, not bitwise lossless floating-point coding."""
     if actual.shape!=predicted.shape: raise ValueError("shape mismatch")
     return actual-predicted
+
+
+def cross_ao_overlap(previous_aos,current_aos,previous_positions,current_positions):
+    """Cross-geometry Gaussian overlap in bohr, including basis-center motion."""
+    from ..integrals import _overlap
+    old=torch.as_tensor(previous_positions,dtype=torch.float64).detach().cpu()
+    new=torch.as_tensor(current_positions,dtype=torch.float64).detach().cpu()
+    s=old.new_zeros(len(previous_aos),len(current_aos))
+    for i,A in enumerate(previous_aos):
+        for j,B in enumerate(current_aos):
+            RA=tuple(old[A.atom].tolist());RB=tuple(new[B.atom].tolist())
+            s[i,j]=sum(u*v*_overlap(a,A.angular,RA,b,B.angular,RB)
+                       for a,u in zip(A.exponents,A.weights) for b,v in zip(B.exponents,B.weights))
+    return s
+
+
+def transported_density_guess(previous_orbitals,cross_overlap,current_metric,occupied):
+    """Project old occupied orbitals into the new AO basis; orthonormalize."""
+    if not 0<occupied<=previous_orbitals.shape[1]:
+        raise ValueError("invalid occupation")
+    c=torch.linalg.solve(current_metric,cross_overlap.mH@previous_orbitals[:,:occupied])
+    s,u=torch.linalg.eigh(c.mH@current_metric@c)
+    if s.min()<=1e-12:raise ValueError("projected occupied subspace lost rank")
+    c=c@((u*s.rsqrt())@u.mH)
+    return 2*c@c.mH,s.sqrt()
+
+
+def warm_start_rhf(previous,previous_integrals,previous_positions,current_integrals,current_positions,
+                   *,scf_options=None):
+    """Reuse the previous occupied space but always re-solve the current SCF.
+
+    Returns (converged SCF result, singular-value diagnostic, used_guess).
+    On rank loss or a failed warm solve, fall back to a fresh reference SCF.
+    """
+    from ..electronic import rhf
+    options=dict(scf_options or {})
+    if "initial_density" in options:raise ValueError("warm start owns initial_density")
+    ints=current_integrals
+    if ints.electrons!=previous_integrals.electrons or ints.electrons%2:
+        raise ValueError("matching closed-shell electron counts required")
+    cross=cross_ao_overlap(previous_integrals.aos,ints.aos,previous_positions,current_positions)
+    try:
+        density,s=transported_density_guess(previous.orbitals,cross,ints.overlap,ints.electrons//2)
+        result=rhf(ints.core,ints.eri,ints.overlap,ints.electrons,constant=ints.constant,
+                   initial_density=density,**options)
+        return result,s,True
+    except (ValueError,RuntimeError):
+        return rhf(ints.core,ints.eri,ints.overlap,ints.electrons,constant=ints.constant,**options),None,False

@@ -8,3 +8,4 @@ from .hasse import HasseNetwork, Factor, contract_network
 from .predictive import ReuseDecision, orbital_residual, predict_density, mps_residual, predict_tensor, encode_residual
 from .adaptive import Candidate, allocate
 from .multiscale import MassHierarchy, schur_action
+from .predictive import cross_ao_overlap, transported_density_guess, warm_start_rhf
