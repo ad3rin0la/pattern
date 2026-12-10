@@ -11,3 +11,15 @@ from .multiscale import MassHierarchy, schur_action
 from .predictive import cross_ao_overlap, transported_density_guess, warm_start_rhf
 
 from .cholesky import differentiate_cholesky,rhf_factor_energy_derivative
+
+from .smooth_resolution import (smooth_gate,Transition,Resolution,ladder_weights,weights_and_gradients,
+    torch_energy_forces,Audit,AdaptiveResult,SmoothResolution,ccann_resolution,
+    lifted_spatial_resolution,harmonic_free_energy_correction,verlet_step,switching_work,canonical_step)
+from .adaptive_operators import BlendedERI,blend_mpo,blend_tt,align_factor_block,align_tensor_bonds
+# Native adapter imports molecular_integrals and electronic.rhf lazily to avoid
+# circular imports during initial package loading.
+def __getattr__(name):
+    if name=="AdaptiveCholeskyRHF":
+        from .adaptive_rhf import AdaptiveCholeskyRHF
+        return AdaptiveCholeskyRHF
+    raise AttributeError(name)
