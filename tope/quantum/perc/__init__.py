@@ -37,3 +37,9 @@ from .multifidelity_potential import MultimodalPERC
 from .pareto_training import train_multimodal
 __all__ += ["electronic_cochains", "cell_cochains", "MultimodalEncoder", "candidate_cells",
             "TensorModalFusion", "ModalRankController", "ModalResolution", "MultimodalPERC", "train_multimodal"]
+
+from .modality_fusion import CrossModalCCANN
+from .multimodal_resolution import (MultimodalCandidateScores, modal_candidate_jet,
+                                   calibrated_modal_margin, modal_physical_policy)
+__all__ += ["CrossModalCCANN", "MultimodalCandidateScores", "modal_candidate_jet",
+            "calibrated_modal_margin", "modal_physical_policy"]
