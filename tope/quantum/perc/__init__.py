@@ -43,3 +43,6 @@ from .periodic_polarization import ewald_charge_energy, periodic_dipole_kernel, 
 __all__ += ["orbital_stability", "state_specific_uhf", "response_gradient", "dmrg_scf", "DMRGSCFResult",
             "multireference_energy", "spin_orbit_one_body", "state_interaction", "ewald_charge_energy",
             "periodic_dipole_kernel", "polarizable_periodic"]
+
+from .periodic_polarization import pyscf_periodic_qm_field
+__all__ += ["pyscf_periodic_qm_field"]
