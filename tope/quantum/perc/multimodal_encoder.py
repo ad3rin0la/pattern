@@ -26,6 +26,8 @@ class MultimodalEncoder(nn.Module):
         self.state=nn.Linear(2,width)
         self.radial=nn.Sequential(nn.Linear(4,width),nn.SiLU(),nn.Linear(width,width))
         self.predict=nn.ModuleDict({m:nn.Sequential(nn.Linear(width,width),nn.SiLU(),nn.Linear(width,FEATURE_DIM)) for m in MODALITIES})
+        self.rich_predict=nn.ModuleDict({m:nn.Sequential(nn.Linear(width,width),nn.SiLU(),nn.Linear(width,4)) for m in ("pair_rdm","entanglement")})
+        self.rich_encode=nn.ModuleDict({m:nn.Linear(4,width,bias=False) for m in ("pair_rdm","entanglement")})
         self.encode=nn.ModuleDict({m:nn.Sequential(nn.Linear(FEATURE_DIM,width),nn.SiLU(),nn.Linear(width,width)) for m in MODALITIES})
     def forward(self,z,R,cells,*,charge=0,spin=0,provider=None,enabled=MODALITIES,cell=None):
         if z.dtype!=torch.long or z.ndim!=1 or not len(z) or R.shape!=(len(z),3) or ((z<1)|(z>118)).any():raise ValueError("invalid atoms")
@@ -38,8 +40,9 @@ class MultimodalEncoder(nn.Module):
         msg=self.radial(rbf)*cut[...,None]
         h=h+torch.zeros_like(h).index_add(0,i,msg).index_add(0,j,msg)
         predicted={m:self.predict[m](h) for m in MODALITIES}
+        predicted.update({m:head(h) for m,head in self.rich_predict.items()})
         supplied={} if provider is None else provider(R)
-        if set(supplied)-set(MODALITIES):raise ValueError("unknown modality")
+        if set(supplied)-set(predicted):raise ValueError("unknown modality")
         modalities={}
         for m in MODALITIES:
             if m not in enabled:continue
@@ -48,6 +51,12 @@ class MultimodalEncoder(nn.Module):
             if m in supplied and R.requires_grad and not v.requires_grad:
                 raise ValueError("external modalities must be differentiable; use static metadata or auxiliary labels separately")
             modalities[m]=self.encode[m](v)
+        if "correlation" in modalities:
+            for m,head in self.rich_encode.items():
+                v=supplied.get(m,predicted[m])
+                if v.shape!=(len(z),4) or not torch.isfinite(v).all():raise ValueError("invalid rich modality")
+                if m in supplied and R.requires_grad and not v.requires_grad:raise ValueError("rich modalities require response derivatives")
+                modalities["correlation"]=modalities["correlation"]+head(v)
         rows=[];weights=[]
         seen=set()
         for c in cells:
