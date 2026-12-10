@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 import torch
 
-from tope.quantum.pesc import (
-    PESC, Coupling, QCCANN, binary_couplings, coherent_power, dyson, mix_tones,
+from tope.quantum.perc import (
+    PERC, Coupling, QCCANN, binary_couplings, coherent_power, dyson, mix_tones,
     oscillator, push_forward, walk_orders,
 )
 
@@ -21,7 +21,7 @@ def test_n_body_mobius_and_closure(order):
     assert all(coefficients[(site,)] == 1 for site in sites)
     assert coefficients[sites] == -3
     assert all(v == 0 for k, v in coefficients.items() if 1 < len(k) < order)
-    complex_ = PESC(sites, [Coupling(sites, -3, 1)])
+    complex_ = PERC(sites, [Coupling(sites, -3, 1)])
     active, membership = complex_.membership(2, 1)
     assert len(active) == 1 and membership.nnz == order
     assert complex_.active(3.1) == ()
@@ -29,15 +29,15 @@ def test_n_body_mobius_and_closure(order):
     cells = complex_.closure(2, 1)
     assert len(cells[order - 1]) == 1
     for rank in range(1, order):
-        assert (PESC.boundary(cells, rank) @ PESC.boundary(cells, rank + 1)).nnz == 0
+        assert (PERC.boundary(cells, rank) @ PERC.boundary(cells, rank + 1)).nnz == 0
 
 
 def test_weighted_hodge_triangle():
-    complex_ = PESC(range(3), [Coupling((0, 1, 2), 1)])
+    complex_ = PERC(range(3), [Coupling((0, 1, 2), 1)])
     cells = complex_.closure()
-    np.testing.assert_array_equal(PESC.hodge(cells, 1).toarray(), 3 * np.eye(3))
+    np.testing.assert_array_equal(PERC.hodge(cells, 1).toarray(), 3 * np.eye(3))
     unfilled = complex_.closure(max_rank=1)
-    hodge = PESC.hodge(unfilled, 1, {1: [1, 2, 3]}).toarray()
+    hodge = PERC.hodge(unfilled, 1, {1: [1, 2, 3]}).toarray()
     np.testing.assert_allclose(hodge, hodge.T)
     assert np.linalg.eigvalsh(hodge)[0] == pytest.approx(0, abs=1e-12)
 
@@ -45,7 +45,7 @@ def test_weighted_hodge_triangle():
 def test_four_body_cell_closes_tetrahedral_void():
     sites = (0, 1, 2, 3)
     faces = [Coupling(tuple(site for site in sites if site != skip), 5) for skip in sites]
-    complex_ = PESC(sites, faces + [Coupling(sites, 2)])
+    complex_ = PERC(sites, faces + [Coupling(sites, 2)])
     assert (2, 5, 2) in complex_.persistence(max_rank=3)
     assert (2, 5, None) in complex_.persistence(max_rank=2)
 
@@ -115,3 +115,14 @@ def test_nth_order_tones_merge_coherently_with_gradient(order):
     )
     response.real.sum().backward()
     assert torch.isfinite(u.grad).all()
+
+
+def test_legacy_pesc_imports():
+    from tope.quantum.pesc import PESC as legacy_class
+    from tope.quantum.pesc.complex import PESC as legacy_complex_class
+    from tope.quantum.pesc.layers import QCCANN as legacy_layer
+    from tope.quantum.pesc.response import dyson as legacy_dyson
+
+    assert legacy_class is legacy_complex_class is PERC
+    assert legacy_layer is QCCANN
+    assert legacy_dyson is dyson
