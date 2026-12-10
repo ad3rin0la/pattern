@@ -18,23 +18,18 @@ Quick start::
 
     import tope
 
-    # Load and train a model (Phase 2+: whole-protein pipeline)
-    from tope.models import CompleteToPEModel, CompleteToPEConfig
+    # Load and train a model
+    from tope.models import ToPEModel, ToPEConfig
     from tope.training import ToPETrainer
 
-    model = CompleteToPEModel(CompleteToPEConfig())
+    model = ToPEModel(ToPEConfig())
     trainer = ToPETrainer(model, train_loader, val_loader)
     trainer.fit(n_epochs=100)
-
-Note
-----
-ToPEModel (8 Å active-site crop) is a deprecated ablation baseline.
-Use CompleteToPEModel for all training and inference.
 """
 
 from tope.__version__ import __version__
 
-# Training model (Phase 2+)
+# Core models (most common imports)
 from tope.models import (
     ToPEModel,
     ToPEConfig,
@@ -45,8 +40,6 @@ from tope.models import (
     MultiSubunitToPEModel,
     CompletePToPEModel,
     MemoryOptimizedToPE,
-    BidirectionalPhysicsConfig,
-    BidirectionalPhysicsToPE,
 )
 
 # Training
@@ -54,8 +47,6 @@ from tope.training import (
     ToPETrainer,
     MultiTaskLoss,
     EnhancedMultiTaskLoss,
-    BidirectionalLossConfig,
-    BidirectionalPhysicsLoss,
 )
 
 # Attribution
@@ -86,38 +77,43 @@ from tope.quantum import (
     VOIPSheafSectionBuilder,
     VOIPSIRENConfig,
 )
-from tope.simulation import (
-    AnharmonicEnergy,
-    CPDecomposition,
-    CPFactorization,
-    HarmonicSystem,
-    LosslessTrajectoryCoder,
-    QuantizedTrajectoryCoder,
-    MatrixProductState,
-    MPSWavefunction,
+
+# Protein engineering engine
+from tope.engineering import (
+    EngineeringEngine,
+    EngineConfig,
+    Mutation,
+    AttributionScorer,
+    ToPEModelScorer,
+    SaturationScan,
+    BeamSearch,
+    MCMCSearch,
+)
+
+# Dynamics scaffolding (NMA + free-energy stubs)
+from tope.dynamics import (
+    NormalModeAnalysis,
+    NMAConfig,
+    predict_delta_g_unfold,
+    predict_delta_g_dagger,
 )
 
 __all__ = [
     "__version__",
-    # Training model (Phase 2+)
-    "CompleteToPEModel",
-    "CompleteToPEConfig",
-    # Ablation baseline - deprecated, not for training
+    # Models
     "ToPEModel",
     "ToPEConfig",
+    "CompleteToPEModel",
+    "CompleteToPEConfig",
     "EnzymeTCPNet",
     "TCPNetLayer",
     "MultiSubunitToPEModel",
     "CompletePToPEModel",
     "MemoryOptimizedToPE",
-    "BidirectionalPhysicsConfig",
-    "BidirectionalPhysicsToPE",
     # Training
     "ToPETrainer",
     "MultiTaskLoss",
     "EnhancedMultiTaskLoss",
-    "BidirectionalLossConfig",
-    "BidirectionalPhysicsLoss",
     # Attribution
     "MultiScaleAttributionAnalyzer",
     "AttributionVisualizer",
@@ -135,13 +131,18 @@ __all__ = [
     "AttentiveVOIPEncoder",
     "VOIPSheafSectionBuilder",
     "VOIPSIRENConfig",
-    # Tensorized protein simulation
-    "AnharmonicEnergy",
-    "CPDecomposition",
-    "CPFactorization",
-    "HarmonicSystem",
-    "LosslessTrajectoryCoder",
-    "QuantizedTrajectoryCoder",
-    "MatrixProductState",
-    "MPSWavefunction",
+    # Engineering
+    "EngineeringEngine",
+    "EngineConfig",
+    "Mutation",
+    "AttributionScorer",
+    "ToPEModelScorer",
+    "SaturationScan",
+    "BeamSearch",
+    "MCMCSearch",
+    # Dynamics
+    "NormalModeAnalysis",
+    "NMAConfig",
+    "predict_delta_g_unfold",
+    "predict_delta_g_dagger",
 ]
