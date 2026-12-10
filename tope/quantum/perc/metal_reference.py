@@ -64,6 +64,15 @@ def reference_energy(z, R, *, charge=0, spin=0, basis="def2-svp",
                               rcut_hcore=rcut_hcore,unit="Bohr")
     mf.conv_tol=tolerance;mf.max_cycle=max_cycle
     mf.kernel(dm0=initial_density)
+    if not mf.converged:
+        # Newton fallback preserves the method and starts from the failed
+        # iterate. For state-specific work supply an audited target density.
+        if cell is not None:
+            raise RuntimeError("periodic SCF did not converge")
+        dm=mf.make_rdm1()
+        mf=mf.newton()
+        mf.max_cycle=max_cycle
+        mf.kernel(dm0=dm)
     if not mf.converged: raise RuntimeError("SCF did not converge")
     solver=mf
     if method in ("ump2","uccsd","ccsd"):
