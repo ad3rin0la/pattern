@@ -1,0 +1,43 @@
+name: PERC general multimodal tests and benchmark
+on:
+  push:
+    branches: ['claude/pattern']
+    paths:
+      - 'tope/quantum/perc/**'
+      - 'tests/test_perc_multimodal.py'
+      - 'benchmarks/perc_multimodal_benchmark.py'
+      - '.github/workflows/perc-multimodal.yml'
+  pull_request:
+    paths:
+      - 'tope/quantum/perc/**'
+      - 'tests/test_perc_multimodal.py'
+      - 'benchmarks/perc_multimodal_benchmark.py'
+      - '.github/workflows/perc-multimodal.yml'
+  workflow_dispatch:
+jobs:
+  multimodal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'numpy<2' scipy pytest pyscf
+      - name: Isolated multimodal tests
+        run: |
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_multimodal.py']))"
+      - name: Independent RHF/MP2 ablation
+        run: python benchmarks/perc_multimodal_benchmark.py --isolated --epochs 15 --frames 4 --seeds 0 1 --write-data multimodal.jsonl --output multimodal-report.json --checkpoint-dir multimodal-checkpoints
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perc-multimodal
+          path: |
+            multimodal-report.json
+            multimodal.jsonl
+            multimodal-checkpoints/
