@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from .smooth_resolution import weights_and_gradients, AdaptiveResult, audit_result
 from .adaptive_operators import BlendedERI
-from .cholesky import differentiate_cholesky,rhf_factor_energy_derivative
+from .cholesky import ERIFactors,differentiate_cholesky,rhf_factor_energy_derivative
 from ..integrals import molecular_integrals
 from ..electronic import rhf
 from ..native.gaussian import GaussianContext
@@ -47,9 +47,19 @@ class AdaptiveCholeskyRHF:
         with torch.enable_grad():
             w,dw=weights_and_gradients(r,self.transitions)
         active=[i for i in range(len(w)) if w[i]!=0 or torch.any(dw[i])]
-        ints=[molecular_integrals(self.z,r,backend="cpp",eri_format="cholesky",
-                    fixed_pivots=self.pivots[i],**self.options) for i in active]
-        a=ints[0];ops=[x.eri for x in ints]
+        longest=max(active,key=lambda i:len(self.pivots[i]))
+        piv=self.pivots[longest]
+        nested=all(self.pivots[i]==piv[:len(self.pivots[i])] for i in active)
+        def integrals(i):
+            return molecular_integrals(self.z,r,backend="cpp",eri_format="cholesky",
+                    fixed_pivots=self.pivots[i],**self.options)
+        if nested:
+            a=integrals(longest)
+            ops=[ERIFactors(a.eri.n,a.eri.packed[:,:len(self.pivots[i])],
+                    float("nan"),False,self.pivots[i]) for i in active]
+        else:
+            ints=[integrals(i) for i in active]
+            a=ints[0];ops=[x.eri for x in ints]
         eri=BlendedERI(ops,w[active])
         res=rhf(a.core,eri,a.overlap,a.electrons,constant=a.constant,**self.scf_options)
         P=res.density.detach();C=res.orbitals[:,:a.electrons//2]
@@ -65,9 +75,12 @@ class AdaptiveCholeskyRHF:
                 J,K=factors.jk(P)
                 e2=.5*(P*(J-.5*K)).sum()
                 trans-=e2*dw[i]
-                for atom in range(len(r)):
-                    for axis in range(3):
-                        dL=differentiate_cholesky(factors,lambda p:ctx.column_derivative(p,atom,axis))
+            for atom in range(len(r)):
+                for axis in range(3):
+                    deriv=lambda p:ctx.column_derivative(p,atom,axis)
+                    full=differentiate_cholesky(a.eri,deriv) if nested else None
+                    for i,factors in zip(active,ops):
+                        dL=full[:,:factors.rank] if nested else differentiate_cholesky(factors,deriv)
                         forces[atom,axis]-=w[i]*rhf_factor_energy_derivative(factors,dL,P)
         forces+=trans
         report=None

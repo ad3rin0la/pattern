@@ -195,16 +195,21 @@ def harmonic_free_energy_correction(stiffness,beta):
     return -l.diagonal().log().sum()/beta
 
 
-def verlet_step(model,r,p,masses,dt):
+def verlet_step(model,r,p,masses,dt,*,audit=False):
     """Fixed Hamiltonian velocity Verlet in full-dimensional phase space."""
     if dt<=0 or not math.isfinite(dt):raise ValueError("invalid timestep")
     m=torch.as_tensor(masses,dtype=r.dtype,device=r.device)
     if m.shape!=(len(r),) or p.shape!=r.shape or torch.any(m<=0) or not torch.isfinite(m).all():
         raise ValueError("invalid masses or momenta")
     shape=(len(r),)+(1,)*(r.ndim-1);m=m.reshape(shape)
-    _,f=model.energy_forces(r);p=p+.5*dt*f
+    def evaluate(x):
+        if audit:
+            a=model.evaluate(x,audit=True)
+            return a.energy,a.forces
+        return model.energy_forces(x)
+    _,f=evaluate(r);p=p+.5*dt*f
     r=r+dt*p/m
-    e,f=model.energy_forces(r);p=p+.5*dt*f
+    e,f=evaluate(r);p=p+.5*dt*f
     return r,p,e+.5*(p.square()/m).sum()
 
 

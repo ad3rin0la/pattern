@@ -133,3 +133,45 @@ def test_cholesky_directional_derivative():
     def fit(g):return pivoted_cholesky(2,diagonal=lambda:g.diag(),column=lambda p:g[:,p],fixed_pivots=(0,1),require_converged=False)
     L=fit(A);dL=differentiate_cholesky(L,lambda p:B[:,p])
     torch.testing.assert_close(dL,(fit(A+1e-5*B).packed-fit(A-1e-5*B).packed)/2e-5,atol=1e-9,rtol=1e-8)
+
+
+def test_lazy_operator_chart_rank_transition():
+    from tope.quantum.perc.compression import OperatorResolution,SmoothOperatorFamily
+    v=torch.tensor([1.,2.],dtype=DT);x=torch.tensor([2.,1.],dtype=DT)
+    t=TensorTrain.product([v,v]);u=t.add(TensorTrain.product([x,x]))
+    seen=[]
+    def factory(name,obj):
+        def f(r):seen.append(name);return obj
+        return f
+    family=SmoothOperatorFamily([OperatorResolution("r1",factory("r1",t),1),
+                    OperatorResolution("r2",factory("r2",u),2)],
+                    [Transition(lambda r:r.square().sum(),.25,1.)],"tt")
+    for coord,names in ((.1,["r1"]),(.8,["r1","r2"]),(1.2,["r2"])):
+        seen.clear()
+        r=torch.tensor([coord],dtype=DT,requires_grad=True)
+        op,meta=family.evaluate(r)
+        assert seen==names and tuple(names)==meta["active"]
+        value=op.entry((0,0))
+        derivative=torch.autograd.grad(value,r,allow_unused=True)[0]
+        fd=(family(r+1e-5).entry((0,0))-family(r-1e-5).entry((0,0)))/2e-5
+        torch.testing.assert_close(derivative,fd.expand_as(r),atol=1e-7,rtol=1e-6)
+    assert family(torch.tensor([.1],dtype=DT)).cores[0].shape[-1]==1
+    assert family(torch.tensor([1.2],dtype=DT)).cores[0].shape[-1]==2
+
+
+def test_ccann_body_order_promotion():
+    from tope.quantum.perc import PhysicalCCANN,PhysicalCell
+    from tope.quantum.perc.compression import ccann_resolution
+    torch.manual_seed(2)
+    net=PhysicalCCANN(width=4).double()
+    z=torch.tensor([1,1,1])
+    cells=[PhysicalCell((0,1)),PhysicalCell((1,2)),PhysicalCell((0,2))]
+    a=ccann_resolution(net,z,cells,name="pairs",rank=1)
+    b=ccann_resolution(net,z,cells+[PhysicalCell((0,1,2))],name="triples",rank=2)
+    m=SmoothResolution([a,b],[Transition(lambda r:(r[0]-r[1]).square().sum(),.5,2.)])
+    r=torch.tensor([[0.,0.,0.],[1.,0.,0.],[.4,.8,0.]],dtype=DT)
+    out=m.evaluate(r)
+    d=torch.zeros_like(r);d[1,0]=1e-5
+    fd=-(m.evaluate(r+d).energy-m.evaluate(r-d).energy)/2e-5
+    torch.testing.assert_close(out.forces[1,0],fd,atol=2e-7,rtol=1e-5)
+    torch.testing.assert_close(out.forces.sum(0),torch.zeros(3,dtype=DT),atol=1e-8,rtol=0.)

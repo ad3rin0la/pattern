@@ -23,3 +23,5 @@ def __getattr__(name):
         from .adaptive_rhf import AdaptiveCholeskyRHF
         return AdaptiveCholeskyRHF
     raise AttributeError(name)
+
+from .adaptive_operators import OperatorResolution,SmoothOperatorFamily,align_thc_permutation
