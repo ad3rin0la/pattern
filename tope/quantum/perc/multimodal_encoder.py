@@ -3,6 +3,7 @@ from itertools import combinations
 import torch
 from torch import nn
 from .electronic_cochains import MODALITIES,FEATURE_DIM
+from .sparse_cells import neighbor_pairs,displacement
 
 def smoothstep(x):
     u=x.clamp(0,1);return u**3*(10-15*u+6*u*u)
@@ -26,14 +27,16 @@ class MultimodalEncoder(nn.Module):
         self.radial=nn.Sequential(nn.Linear(4,width),nn.SiLU(),nn.Linear(width,width))
         self.predict=nn.ModuleDict({m:nn.Sequential(nn.Linear(width,width),nn.SiLU(),nn.Linear(width,FEATURE_DIM)) for m in MODALITIES})
         self.encode=nn.ModuleDict({m:nn.Sequential(nn.Linear(FEATURE_DIM,width),nn.SiLU(),nn.Linear(width,width)) for m in MODALITIES})
-    def forward(self,z,R,cells,*,charge=0,spin=0,provider=None,enabled=MODALITIES):
+    def forward(self,z,R,cells,*,charge=0,spin=0,provider=None,enabled=MODALITIES,cell=None):
         if z.dtype!=torch.long or z.ndim!=1 or not len(z) or R.shape!=(len(z),3) or ((z<1)|(z>118)).any():raise ValueError("invalid atoms")
         h=self.atom(z)+self.state(R.new_tensor([charge,spin]))
-        d=(R[:,None]-R[None,:]).square().sum(-1)
+        edges=neighbor_pairs(R,self.r_off,cell=cell)
+        i,j=edges.T
+        d=displacement(R[i]-R[j],cell).square().sum(-1)
         cut=1-smoothstep((d-self.r_on**2)/(self.r_off**2-self.r_on**2))
-        cut=cut*(1-torch.eye(len(z),dtype=R.dtype,device=R.device))
         rbf=torch.exp(-d[...,None]/R.new_tensor([.5,2.,8.,32.]))
-        h=h+(self.radial(rbf)*cut[...,None]).sum(1)
+        msg=self.radial(rbf)*cut[...,None]
+        h=h+torch.zeros_like(h).index_add(0,i,msg).index_add(0,j,msg)
         predicted={m:self.predict[m](h) for m in MODALITIES}
         supplied={} if provider is None else provider(R)
         if set(supplied)-set(MODALITIES):raise ValueError("unknown modality")
@@ -53,8 +56,9 @@ class MultimodalEncoder(nn.Module):
             seen.add(c)
             i,j=torch.triu_indices(len(c),len(c),1,device=R.device)
             idx=torch.tensor(c,device=R.device)
-            w=cut[idx[i],idx[j]].prod()
-            geo=h[idx].mean(0)+self.radial(rbf[idx[i],idx[j]].mean(0))
+            d2=displacement(R[idx[i]]-R[idx[j]],cell).square().sum(-1)
+            w=(1-smoothstep((d2-self.r_on**2)/(self.r_off**2-self.r_on**2))).prod()
+            geo=h[idx].mean(0)+self.radial(torch.exp(-d2[...,None]/R.new_tensor([.5,2.,8.,32.])).mean(0))
             rows.append(torch.stack([geo]+[modalities[m][idx].mean(0) if m in modalities else torch.zeros_like(geo) for m in MODALITIES]))
             weights.append(w)
         return h,torch.stack(rows) if rows else h.new_zeros((0,5,self.width)),torch.stack(weights) if weights else h.new_zeros(0),predicted
