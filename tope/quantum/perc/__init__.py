@@ -20,3 +20,10 @@ from .integrals import (Shell, GaussianAO, MolecularIntegrals, BOHR_PER_ANGSTROM
                         boys, sto3g, shells_from_bse, molecular_integrals,
                         molecular_rhf, finite_difference_forces)
 __all__ += ["Shell", "GaussianAO", "MolecularIntegrals", "BOHR_PER_ANGSTROM", "boys", "sto3g", "shells_from_bse", "molecular_integrals", "molecular_rhf", "finite_difference_forces"]
+
+from .dft import rks, molecular_rks, lda_xc, box_grid, ao_values
+from .gradients import rhf_analytic_forces
+from .correlated import molecular_terms, ao_to_mo, sector_dmrg, reduced_density_matrices
+from .embedding import polarizable_rhf, field_integrals
+from .diabatic import DiabaticCCANN
+__all__ += ["rks", "molecular_rks", "lda_xc", "box_grid", "ao_values", "rhf_analytic_forces", "molecular_terms", "ao_to_mo", "sector_dmrg", "reduced_density_matrices", "polarizable_rhf", "field_integrals", "DiabaticCCANN"]
