@@ -82,3 +82,26 @@ def test_native_uhf_analytic_gradient():
     g,_=nuclear_gradient(lambda x:molecular_uhf(z,x,**opts).energy,R,refine=False)
     assert np.allclose(f,-g,atol=2e-6)
     assert np.allclose(f.sum(0)+m.sum(0),0,atol=1e-8)
+
+def test_independent_cartesian_d_integrals():
+    pytest.importorskip("pyscf")
+    from pyscf import gto
+    mol=gto.M(atom="Sc 0 0 0",basis={"Sc":[[2,[2.,1.]]]},
+              spin=1,charge=20,cart=True,verbose=0)
+    ints=molecular_integrals([21],[[0,0,0]],charge=20,
+                             shells=[Shell(0,2,(2.,),(1.,))])
+    S=mol.intor("int1e_ovlp")
+    scale=1/np.sqrt(S.diagonal())
+    D=scale[:,None]*scale[None,:]
+    assert np.allclose(ints.overlap,S*D,atol=1e-10)
+    assert np.allclose(ints.kinetic,mol.intor("int1e_kin")*D,atol=1e-9)
+    assert np.allclose(ints.attraction,mol.intor("int1e_nuc")*D,atol=1e-9)
+    assert np.allclose(ints.eri,mol.intor("int2e")*D[:,:,None,None]*D[None,None,:,:],atol=1e-9)
+
+def test_maximum_overlap_occupation():
+    h=torch.diag(torch.tensor([-2.,-1.],dtype=torch.float64))
+    p=torch.zeros((2,2,2),dtype=h.dtype);p[0,1,1]=1.
+    r=uhf(h,torch.zeros((2,2,2,2),dtype=h.dtype),torch.eye(2,dtype=h.dtype),
+          1,spin=1,initial_density=p,occupation="maximum_overlap")
+    assert float(r.energy)==-1.
+    assert torch.allclose(r.density,p)
