@@ -114,6 +114,8 @@ tope = [
     "data/ec_hierarchy/*.yaml",
     "*.txt",
     "*.md",
+    "csrc/*.cpp",
+    "quantum/perc/native/*.cpp",
 ]
 
 [tool.black]

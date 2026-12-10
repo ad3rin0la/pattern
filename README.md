@@ -1,10 +1,15 @@
-# ToPE: Topological Pattern Recognition for Enzymes
+# Pattern — ToPE and PERC
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 
-A deep learning architecture for enzyme function prediction using persistent homology and geometric deep learning. Bridges Ioffe's 1983 criterion-space framework with modern topological deep learning.
+Pattern is a research software repository for topological learning, molecular energetics and multiresolution physical modeling. It includes two complementary frameworks:
+
+- **ToPE — Topological Pattern Recognition for Enzymes:** structure-to-function prediction using persistent homology and geometric deep learning, bridging Ioffe's criterion-space framework with modern topological learning.
+- **[PERC — Persistent Energetic Response Complex](#perc--persistent-energetic-response-complex):** native quantum reference solvers, many-body response, compressed operators and adaptive physical resolution.
+
+Both are experimental research software. The Python distribution remains `tope` (version 0.1.0, alpha).
 
 ## Overview
 
@@ -16,7 +21,23 @@ ToPE combines topological data analysis with SE(3)-equivariant neural networks t
 - **Mutation Effects**: DDG and activity change prediction
 - **Cooperativity**: Hill coefficient prediction for multi-subunit enzymes
 
-## Architecture
+## Tensorized protein simulation
+
+`tope.simulation` provides research primitives for hierarchical
+quantum-classical protein simulation:
+
+- `CPFactorization` for low-rank trajectory tensors
+- `LosslessTrajectoryCoder` for exact float-bit trajectory encoding
+- `QuantizedTrajectoryCoder` for lossless encoding on a coordinate grid
+- `HarmonicSystem` for mass-weighted normal-mode propagation
+- `AnharmonicEnergy` for conservative quadratic/cubic/quartic forces
+- `MatrixProductState` for compact coefficient tensors
+
+These components are numerical tools, not validated molecular-dynamics or
+electronic-structure calculations. Physical accuracy requires reference
+force, QM/MM, and correlated-electronic benchmarks.
+
+## ToPE architecture
 
 ```
 Enzyme Structure (PDB)
@@ -24,13 +45,13 @@ Enzyme Structure (PDB)
          v
 +-----------------------------+
 |   Multi-Parameter TTN       |  <- GPU-native persistent homology
-|   (Spatial + Electronic)    |     60,000x memory reduction
+|   (Spatial + Electronic)    |     tensorized representation
 +-----------------------------+
          |
          v
 +-----------------------------+
 |   TCPNet Message Passing    |  <- SE(3)-equivariant GNN
-|   (Gradient Checkpointed)   |     10x memory reduction
+|   (Gradient Checkpointed)   |     memory-aware execution
 +-----------------------------+
          |
          v
@@ -39,6 +60,304 @@ Enzyme Structure (PDB)
 |   + p-Laplacian Analysis    |     mechanistic interpretability
 +-----------------------------+
 ```
+
+### Self-supervised latent domains
+
+`CompleteToPEModel` learns a soft residue-to-domain incidence matrix directly
+from TCPNet residue embeddings. Training uses normalized structural cut,
+sequence continuity, domain-bottleneck reconstruction, contact reconstruction,
+permutation-matched perturbation consistency, optional sequence/structure
+agreement, and anti-collapse penalties. No CATH, ECOD, Pfam, or EC labels enter
+the discovery head.
+
+```python
+from tope.models import CompleteToPEConfig, CompleteToPEModel
+
+model = CompleteToPEModel(CompleteToPEConfig(
+    use_domain_discovery=True,
+    max_latent_domains=8,
+    sequence_feat_dim=21,  # default residue identity; replace with richer embeddings
+))
+
+outputs = model(batch)
+Q = outputs["latent_domains"]["assignments"]
+domain_embeddings = outputs["latent_domains"]["domain_embeddings"]
+domain_substrate_attention = outputs["domain_substrate_attention"]
+
+# Delta_k(s) = y(enzyme, substrate) - y(enzyme without domain k, substrate)
+domain_specificity = model.counterfactual_domain_specificity(batch)
+```
+
+Known domain databases are supported only through evaluation utilities such as
+`tope.training.evaluate_domains`, which reports boundary overlap, domain-count
+error, and perturbation stability.
+
+### Multiresolution electronic cochains
+
+`ElectronicComplexEncoder` keeps electronic structure as a cochain on every
+complex rank instead of reducing all atoms to one global fingerprint. Scalar
+spectra, directional orbital channels, quadrupolar channels, charge multipoles,
+spectral multipoles, and coherence are lifted through sparse incidence maps
+using geometry-conditioned weights and cell-local coordinate frames.
+
+```python
+from tope.quantum import ElectronicComplexConfig, ElectronicComplexEncoder
+
+encoder = ElectronicComplexEncoder(ElectronicComplexConfig(
+    spectrum_dim=64,
+    hidden_dim=128,
+    max_ranks=6,
+))
+
+fingerprint = encoder(
+    coords=atom_coords,
+    scalar_spectrum=atom_pdos,
+    charge=mulliken_charge,
+    vector_spectrum=directional_pdos,
+    quadrupole_spectrum=orbital_quadrupoles,
+    incidences=[B_atom_bond, B_bond_motif, B_motif_residue],
+    rank_names=["atom", "bond", "motif", "residue"],
+)
+```
+
+`AdaptiveElectronicReadout` selects both cells and resolution for a query.
+`hierarchical_candidate_indices` first selects nearby coarse cells and then
+descends through their incidence links, bounding the fine-scale candidate set
+without constructing every query-atom pair.
+Electronic pooling and local-frame construction use batched segmented ATen
+operations, so they execute in native PyTorch kernels on CPU and supported
+accelerators without a Python loop over cells. An optional C++ CPU backend
+handles the irregular hierarchy traversal:
+
+```bash
+TOPE_NATIVE_BACKEND=build python3 -m pytest -o addopts='' -q \
+  tests/test_electronic_complex.py
+```
+
+The extension is compiled lazily and cached under the system temporary
+directory by default. Set `TOPE_NATIVE_BUILD_DIR` to keep the build elsewhere,
+or call `tope._core.build_native_backend()` explicitly. Accelerator tensors
+continue to use the device-native tensor traversal rather than copying through
+the CPU.
+`append_soft_rank` accepts the learned residue-to-domain matrix `Q`, allowing
+electronic domain fingerprints to condition domain–substrate attention.
+`GeometryElectronicFeedback.energy_and_forces` supplies a differentiable
+geometry→electronic-state→energy→force interface; it is not a substitute for a
+force-trained potential or molecular-dynamics validation.
+
+### PERC — Persistent Energetic Response Complex
+
+PERC (`tope.quantum.perc`) is the molecular energetics and electronic-structure
+research framework within Pattern. It represents physical interactions as
+arbitrary-order cells, resolves electronic and mechanical response, and
+combines native quantum reference solvers with compressed operators and
+learned, geometry-dependent resolution. ToPE and PERC share a compositional
+topological approach but have different objectives: structure-to-function
+prediction and physical energy/response modeling, respectively.
+
+#### Capabilities
+
+| Layer | Implemented research components |
+| --- | --- |
+| Energetic topology | Sparse many-body couplings, Möbius inversion, Hasse incidences, energetic filtrations, Hodge operators and persistence |
+| Response | Complex QCCANN, Dyson response, damped oscillators, coherent interference and nonlinear frequency mixing |
+| Electronic structure | Cartesian Gaussian integrals, closed-shell RHF, restricted Kohn–Sham LDA, analytic RHF/Pulay forces and fixed-charge embedding |
+| Correlated states | Native MPS/DMRG, alpha/beta particle-sector constraints, fermionic operators and reduced density matrices |
+| Embedding and learning | Variational induced-dipole RHF, higher-order reactive energy primitives, PhysicalCCANN and DiabaticCCANN |
+| Compression | Integral-direct Cholesky ERIs, tensor hypercontraction (THC), MPOs, tensor trains, Hasse networks, sparse RDM cumulants and gauge-aligned predictive reuse |
+| Adaptive resolution | Smooth rank, fragment-order and spatial potential charts; fixed-pivot Cholesky derivatives, transition forces, local many-body supervision, joint cost/error learning and uncertainty calibration |
+| Execution | Python/PyTorch reference implementation, optional C++17/OpenMP Gaussian-integral and RHF-force backend, reproducible benchmark scripts |
+
+The fundamental interaction coefficient for a subset $S$ is
+
+$
+J_S=\sum_{A\subseteq S}(-1)^{|S|-|A|}G(A).
+$
+
+This separates genuinely cooperative contributions from lower-order terms.
+A complete fragment expansion requires subset calculations; sparse input
+and compression do not eliminate that cost automatically.
+
+For geometry-dependent potential charts, PERC includes the conservative
+transition-force term:
+
+$
+E(R)=\sum_j w_j(R)E_j(R),\qquad
+F(R)=\sum_j w_j(R)F_j(R)-\sum_j E_j(R)\nabla_R w_j(R).
+$
+
+The joint controller uses separate energy and force error heads, local
+Möbius-coefficient targets, correlation-energy and natural-occupation
+auxiliary targets, grouped ensemble calibration, and transition-force-aware
+cost training. Candidate descriptors include fragment order, Cholesky rank,
+spatial level and numerical precision. Precision candidates are audited
+against higher-precision references; FP32 rounding is not treated as an
+exact differentiable potential chart. Fixed chart identities and energy
+references are required for conservative production trajectories.
+
+#### Quick start: native quantum reference
+
+```python
+from tope.quantum.perc import (
+    BOHR_PER_ANGSTROM,
+    molecular_rhf,
+    rhf_analytic_forces,
+)
+
+z = [1, 1]
+R = [[0., 0., 0.], [0., 0., 0.74 * BOHR_PER_ANGSTROM]]
+hf = molecular_rhf(z, R)
+print(hf.energy.item())  # hartree
+
+hf, forces, mm_forces = rhf_analytic_forces(z, R)
+```
+
+Native electronic-structure APIs use atomic units (bohr, hartree);
+PhysicalCCANN and DiabaticCCANN use angstrom/eV. Use consistent reference
+energies, charge, spin, basis and electronic fidelity when combining models.
+
+#### Benchmarks and validation
+
+```bash
+# Reference/native parity tests (isolated harness, optional OpenMP)
+python benchmarks/perc_cpu.py --isolated --tests --openmp --threads 2
+
+# Native water timing and parity
+python benchmarks/perc_cpu.py --isolated --system water --openmp --threads 2
+
+# Learned fragment-order resolution
+python benchmarks/perc_resolution.py --isolated --openmp --threads 2 --output calibration.json --checkpoint score.pt
+
+# Joint resolution training and extended reference generation
+python benchmarks/perc_joint_resolution.py --isolated --openmp --threads 2 --output joint.json --checkpoint joint.pt
+```
+
+The joint benchmark defines held-out H2-trimer geometry families, a small
+correlated H2 pilot, and extended 4–6-fragment H2, water and Li-ion reference
+cases. Extended references default to energy-only; force labels can be
+requested separately. Benchmark cost proxies are not wall-clock speedups.
+See the [GitHub Actions workflows](https://github.com/ad3rin0la/pattern/actions) for recorded runs and
+artifacts where available.
+
+#### PERC documentation
+
+| Guide | Contents |
+| --- | --- |
+| [Energetic response](docs/perc.md) | Couplings, persistence, complex response and QCCANN |
+| [Quantum foundation](docs/perc_foundation.md) | RHF, DMRG, PhysicalCCANN and training |
+| [Native integrals](docs/perc_integrals.md) | Gaussian integrals, basis input and units |
+| [Quantum extensions](docs/perc_quantum_extensions.md) | LDA, analytic forces, correlated states, embedding and diabatic models |
+| [Compressed operators](docs/perc_compression.md) | Cholesky, THC, MPO, TT, Hasse contraction and reuse |
+| [Native CPU backend](docs/perc_native_cpu.md) | C++ build, profiling and parity |
+| [Adaptive resolution](docs/perc_adaptive_resolution.md) | Smooth charts, conservative forces and spatial adaptation |
+| [Learned resolution](docs/perc_learned_resolution.md) | Spectral filtering, fragment labels and learned gates |
+| [Joint resolution](docs/perc_joint_resolution.md) | Local energy/force targets, correlation features, uncertainty and extended references |
+| [Gauge connection](docs/gauge_connection.md) | Orbital and MPS alignment, transport diagnostics |
+| [Cost-aware execution](docs/cost_aware_execution.md) | Recompute/reuse decisions and audit policy |
+
+**Research status.** PERC is an experimental reference framework, not a
+validated standalone quantum chemistry, QM/MM or reactive molecular-dynamics
+engine. Built-in STO-3G data cover H–Ne; the current extended metal-ion
+example is Li+, not transition-metal d-shell chemistry. Open-shell SCF,
+general correlated nuclear gradients, complete QM/MM boundary and long-range
+treatment, transferable trained potentials, and broad independent accuracy
+and scaling benchmarks remain open. Calibration is distribution-dependent;
+neither compression quality nor empirical ensemble coverage guarantees
+physical accuracy.
+
+The former `tope.quantum.pesc` import path and `PESC` class name remain
+available for compatibility. New code should use `tope.quantum.perc`.
+
+### Relativistic Clifford holography
+
+`tope.quantum.relativistic_holography` implements the relativistic Pattern
+state as a Clifford-valued field on the positive-energy mass shell. Canonical
+momenta are mapped exactly to half-rapidity Poincare coordinates, while a fixed
+16-element Dirac basis types every holographic mode as scalar, four-vector,
+antisymmetric tensor, axial vector, or pseudoscalar.
+
+```python
+from tope.quantum import (
+    CliffordHologramLayer,
+    coupled_boost,
+    momentum_to_poincare,
+    project_clifford_hologram,
+)
+
+u = momentum_to_poincare(momentum, mass=electron_mass, c=speed_of_light)
+H = project_clifford_hologram(clifford_field, hyperbolic_modes, volume_weights)
+H_next = CliffordHologramLayer()(H, interaction_H, operation="commutator")
+boosted = coupled_boost(boost_u, u, spinor=psi, clifford=H)
+```
+
+The same gyrovector controls Mobius translation on the mass-shell ball and the
+corresponding `Spin(1,3)` transformation of the spinor/Clifford state. The
+gamma multiplication table is fixed; only typed response coefficients are
+learned. `ElectronicCliffordHologram` connects existing multiresolution
+`ElectronicCochain` objects without mislabeling their symmetric quadrupoles as
+antisymmetric Clifford tensors. These components are structural inductive
+biases and differentiable research primitives, not an X2C implementation or a
+validated relativistic electronic-structure calculation.
+
+For interactions between multiple momentum states,
+`GyrotrigonometricInteractionKernel` adds rooted gyroangles, gyrocosines,
+gyrosines, and exact Möbius gyrations:
+
+```python
+from tope.quantum import GyrotrigonometricInteractionKernel
+
+kernel = GyrotrigonometricInteractionKernel(hidden_dim=64)
+pair = kernel(u_i, u_j, clifford_i, clifford_j, root=domain_origin)
+# pair.features.gyrocosine / gyrosine / gyration
+# pair.composite_spinor == S(u_j) @ S(u_i)
+```
+
+The implementation distinguishes the half-rapidity factor
+`1/sqrt(1-|u|^2)` used by a Dirac spinor boost from the physical Lorentz gamma
+`(1+|u|^2)/(1-|u|^2)`. Einstein gamma-composition identities are evaluated
+after mapping Poincare coordinates to Einstein velocity coordinates. This
+prevents a gamma law for velocities from being incorrectly applied directly to
+half-rapidity coordinates. Gyrocosine and gyrosine describe rooted gyroangles;
+they do not replace the `cosh` and `sinh` generated by exponentiating a Lorentz
+boost. Non-collinear boosts retain both their Thomas/Wigner gyration matrix and
+their spatial-bivector Clifford channels.
+
+### Hodge spectral diffusion and coupled torsions
+
+`HodgeHeatDiffusion` generalizes circle heat diffusion to every signed boundary
+rank of a molecular chain complex:
+
+```python
+from tope.models import HodgeHeatDiffusion
+
+# B1: atoms x bonds, B2: bonds x motifs, with B1 @ B2 == 0
+heat = HodgeHeatDiffusion()
+spectra = heat.spectra([B1, B2])
+atom_path = heat.diffuse(atom_field, spectra[0], times=[0.0, 0.1, 1.0])
+```
+
+Each modal coefficient is multiplied by `exp(-t * eigenvalue)`, so large
+diffusion times retain global/harmonic organization while small times restore
+finer structure. `ElectronicHodgeDiffusion` applies the same operation to
+aligned fields in a `MultiresolutionElectronicFingerprint`. Local-frame vector
+and tensor fields are rotated into a common global frame before diffusion by
+default. Real and complex cochains are supported with real-valued diffusion
+times.
+
+`hodge_decomposition` separates any cochain into exact, coexact, and harmonic
+parts, making conserved cycle/cocycle content directly inspectable rather than
+only implicit in zero Laplacian eigenvalues.
+
+`CoupledTorsionHarmonics` uses topology-selected torsion cells rather than the
+complete torsion torus. It includes independent circle modes and pairwise sum
+and difference modes such as `cos(theta_i - theta_j)`. `torus_heat_decay`
+provides the exact `exp(-t * ||k||^2)` decay for arbitrary integer coupled-mode
+wavevectors.
+
+Hodge boundary operators are signed and must satisfy `B_k @ B_{k+1} == 0`.
+Pooling incidences and learned residue-to-domain assignments `Q` remain useful
+memberships, but are not silently treated as boundaries; a valid oriented cell
+complex must be supplied for Hodge diffusion.
 
 ## Installation
 
@@ -103,7 +422,7 @@ trainer.fit(n_epochs=100)
 ```python
 from tope.models import MemoryOptimizedToPE, MemoryOptimizedTrainer
 
-# 45x memory reduction: fits on consumer GPU
+# Memory-aware training configuration
 model = MemoryOptimizedToPE()
 trainer = MemoryOptimizedTrainer(model, train_loader)
 trainer.fit(n_epochs=100)
@@ -206,18 +525,53 @@ tope/
 │   └── cli.py               # Training CLI
 ├── attribution/             # Phase 4: Interpretability
 │   └── attribution.py       # Multi-scale attribution & OOD
+├── quantum/                 # Electronic cochains, gauge and response
+│   ├── perc/                # Native quantum and physical-cell modeling
+│   │   ├── compression/     # Compressed operators and adaptive resolution
+│   │   └── native/          # Optional C++ Gaussian backend
+│   └── pesc/                # Legacy compatibility namespace
+├── simulation/              # Tensorized dynamics and trajectory coding
+├── compression/             # Gyrotensor and other compression primitives
+├── chemistry/               # Transition-state utilities
+├── geometry/                # Grassmann pushforward
 └── utils/                   # Shared utilities
     └── mcp_adapters.py      # AlphaFold, ChEMBL, PubChem
 ```
 
 ## Key Features
 
+### Bidirectional physics-informed modeling
+
+`BidirectionalPhysicsToPE` implements a probabilistic topology ↔ phenotype model
+for mutation and temperature studies. It provides:
+
+- typed residue/cofactor/ligand/water/subunit graphs with MD/QM edge features;
+- temperature-conditioned global, interface, active-site and pathway pooling;
+- topology and phenotype encoders that infer diagonal-Gaussian latent posteriors;
+- uncertain thermal, catalytic, electronic and topology predictions;
+- Arrhenius kinetics, thermal inactivation and integrated productivity;
+- masked multi-fidelity, physics, KL and cycle-consistency losses.
+
+```python
+from tope.models import BidirectionalPhysicsToPE
+from tope.training import BidirectionalPhysicsLoss
+
+model = BidirectionalPhysicsToPE(topology_target_dim=16)
+forward = model.forward_topology(temperature_dependent_graph)
+inverse = model.infer_topology(phenotype_values, phenotype_mask)
+losses = BidirectionalPhysicsLoss()(forward, targets, inverse)
+```
+
+The inverse decoder predicts distributions over topology descriptors or candidate
+edge changes. It must not be interpreted as uniquely reconstructing a structure
+from catalytic measurements.
+
 ### GPU-Native Persistent Homology (TTN)
 
 Replaces CPU-bound `gudhi` with GPU-accelerated Tensor Tree Networks:
 
-- **Memory**: ~50MB/batch vs ~500MB/protein (60,000x reduction)
-- **Speed**: ~50ms/batch vs ~5s/protein (100x speedup)
+- **Memory**: Tensorized representations target reduced memory usage
+- **Execution**: Device-native tensor operations; actual throughput and memory depend on workload and hardware
 - **Multi-parameter**: Simultaneous spatial + electronic filtration
 - **Differentiable**: End-to-end gradient flow
 

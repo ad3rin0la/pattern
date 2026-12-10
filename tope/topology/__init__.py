@@ -45,6 +45,23 @@ from tope.topology.g_structure import (
     AlmostTangentDetector,
     nijenhuis_signal,
 )
+from tope.topology.hsh_restriction_maps import (
+    HSHConfig,
+    HSHSheafLaplacian,
+    HSHRestrictionMap,
+    compute_hsh_basis_matrices,
+    hsh_coefficients,
+    zonal_hsh_kernel,
+    verify_addition_theorem,
+    run_validation as run_hsh_validation,
+)
+from tope.topology.whole_protein_pcc import (
+    WholeProteinPCC,
+    build_whole_protein_pcc,
+    build_rank_stratified_filtration,
+    construct_sheaf_sections,
+    smoke_test_whole_protein_pcc,
+)
 
 __all__ = [
     # TTN persistent homology
@@ -80,4 +97,19 @@ __all__ = [
     "almost_tangent_score",
     "AlmostTangentDetector",
     "nijenhuis_signal",
+    # Whole-protein PCC (Phase 2 migration)
+    "WholeProteinPCC",
+    "build_whole_protein_pcc",
+    "build_rank_stratified_filtration",
+    "construct_sheaf_sections",
+    "smoke_test_whole_protein_pcc",
+    # HSH restriction maps (Phase 2 sheaf upgrade)
+    "HSHConfig",
+    "HSHSheafLaplacian",
+    "HSHRestrictionMap",
+    "compute_hsh_basis_matrices",
+    "hsh_coefficients",
+    "zonal_hsh_kernel",
+    "verify_addition_theorem",
+    "run_hsh_validation",
 ]

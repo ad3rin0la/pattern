@@ -67,17 +67,19 @@ _AA_ELEMENTS: Dict[str, Set[str]] = {
 
 @dataclass
 class AtomRecord:
-    """One heavy atom in the active site."""
+    """Minimal atom representation for downstream feature computation."""
 
-    name: str                # atom name (e.g. "CA", "NE2", "OD1")
-    element: str             # element symbol (e.g. "C", "N", "O", "S", "FE")
-    coord: np.ndarray        # (3,) Cartesian coordinate
-    chain_id: str
+    serial: int
+    name: str
+    element: str
     residue_name: str
     residue_number: int
+    chain_id: str
+    coord: np.ndarray
+    occupancy: float = 1.0
     b_factor: float = 0.0
+    is_hetero: bool = False
     is_catalytic: bool = False
-    role: str = ""
 
     @property
     def residue_id(self) -> str:
@@ -105,10 +107,11 @@ class ResidueRecord:
 
 @dataclass
 class ActiveSite:
-    """Validated active-site environment at residue level."""
+    """Validated active-site environment containing residue and atom ranks."""
 
     pdb_id: str
     residues: List[ResidueRecord] = field(default_factory=list)
+    atoms: List[AtomRecord] = field(default_factory=list)
     catalytic_residue_ids: Set[str] = field(default_factory=set)
     centroid: Optional[np.ndarray] = None
     radius_used: float = DEFAULT_ACTIVE_SITE_RADIUS
@@ -124,28 +127,49 @@ class ActiveSite:
 
     @property
     def n_atoms(self) -> int:
+        if self.atoms:
+            return len(self.atoms)
         return sum(r.n_atoms for r in self.residues)
 
     def ca_coords_array(self) -> np.ndarray:
         """Return (N, 3) Cα coordinate matrix."""
         return np.array([r.ca_coord for r in self.residues])
 
-    @property
-    def atoms(self) -> List[AtomRecord]:
-        """Flat list of every atom across all residues."""
-        return [a for r in self.residues for a in r.atoms]
+    def atoms_array(self) -> np.ndarray:
+        """Return materialised atom coordinates."""
+        if not self.atoms:
+            return np.empty((0, 3))
+        return np.array([a.coord for a in self.atoms])
+
+    def atom_residue_incidence(self) -> np.ndarray:
+        """Return atom-to-residue incidence indices."""
+        res_index = {r.residue_id: i for i, r in enumerate(self.residues)}
+        result = np.full(len(self.atoms), -1, dtype=int)
+        for i, atom in enumerate(self.atoms):
+            key = f"{atom.chain_id}:{atom.residue_name}{atom.residue_number}"
+            if key in res_index:
+                result[i] = res_index[key]
+        return result
+
+    def distance_matrix(self) -> np.ndarray:
+        """Return pairwise atom distance matrix."""
+        coords = self.atoms_array()
+        if len(coords) == 0:
+            return np.empty((0, 0))
+        diff = coords[:, None, :] - coords[None, :, :]
+        return np.sqrt(np.sum(diff * diff, axis=-1))
 
     @property
-    def elements(self) -> List[str]:
-        """Sorted unique heavy elements present in the active site."""
+    def elements(self) -> Set[str]:
+        """Unique heavy elements present in the active site."""
         atoms = self.atoms
         if atoms:
-            return sorted({a.element for a in atoms})
+            return {a.element for a in atoms}
         # Fallback when atoms weren't recorded (older serialised sites).
         elem_set: Set[str] = set()
         for r in self.residues:
             elem_set.update(_AA_ELEMENTS.get(r.residue_name.upper(), {"C"}))
-        return sorted(elem_set)
+        return elem_set
 
     @property
     def has_metal(self) -> bool:
@@ -468,10 +492,9 @@ class ActiveSiteExtractor:
 
         if radii is None:
             radii = list(FILTRATION_RADII)
-        D = ActiveSiteExtractor.compute_ca_distance_matrix(site)
+        D = site.distance_matrix()
         n = D.shape[0]
-        eye = np.eye(n, dtype=bool)
         return {
-            float(r): ((D <= float(r)) & ~eye).astype(np.uint8)
+            float(r): (D <= float(r)).astype(np.int32)
             for r in radii
         }
