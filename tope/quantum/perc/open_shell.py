@@ -15,12 +15,14 @@ class UHFResult:
     occupations: tuple
 
 def uhf(h, eri, overlap, electrons, *, spin, constant=0., initial_density=None,
-        max_iter=200, tolerance=1e-9, damping=.3, diis_size=8):
+        max_iter=200, tolerance=1e-9, damping=.3, diis_size=8, occupation="aufbau"):
     """spin = Nalpha - Nbeta (2 Ms), not a guarantee of total spin S.
 
     Real spatial AO integrals, dense or PERC ERIFactors. Returns both spin
     densities. Convergence does not establish orbital stability or the lowest
     solution; use multiple initial densities and compare spin diagnostics.
+    maximum_overlap tracks the initial occupied subspace, including exact
+    degeneracies, rather than claiming an Aufbau ground state.
     """
     n = h.shape[0]
     if (h.shape != (n,n) or overlap.shape != (n,n) or
@@ -44,9 +46,36 @@ def uhf(h, eri, overlap, electrons, *, spin, constant=0., initial_density=None,
     if (s<=1e-10).any():
         raise ValueError("singular AO overlap")
     x=(u*s.rsqrt())@u.T
+    if occupation not in ("aufbau","maximum_overlap"):
+        raise ValueError("unknown occupation policy")
+    if occupation=="maximum_overlap" and initial_density is None:
+        raise ValueError("maximum overlap requires an initial spin density")
+    target=None
     def diagonalize(f):
         eps,c=torch.linalg.eigh(x.T@f@x)
         c=x@c
+        if target is not None:
+            cs=[];es=[]
+            for i,k in enumerate((na,nb)):
+                e=eps[i];v=c[i].clone()
+                # Resolve exact orbital degeneracies by the target projector.
+                start=0
+                while start<n:
+                    end=start+1
+                    while end<n and abs(float(e[end]-e[start]))<1e-9:
+                        end+=1
+                    if end-start>1:
+                        w=v[:,start:end]
+                        a=w.T@overlap@target[i]@overlap@w
+                        _,u=torch.linalg.eigh((a+a.T)/2)
+                        v[:,start:end]=w@u
+                    start=end
+                weights=torch.diag(v.T@overlap@target[i]@overlap@v)
+                chosen=torch.argsort(weights,descending=True)[:k]
+                mask=torch.ones(n,dtype=torch.bool,device=h.device);mask[chosen]=False
+                ids=torch.cat((chosen.sort().values,torch.where(mask)[0]))
+                cs.append(v[:,ids]);es.append(e[ids])
+            c=torch.stack(cs);eps=torch.stack(es)
         p=torch.stack([c[i,:,:k]@c[i,:,:k].T for i,k in enumerate((na,nb))])
         return eps,c,p
     def fock(p):
@@ -58,6 +87,7 @@ def uhf(h, eri, overlap, electrons, *, spin, constant=0., initial_density=None,
     p=diagonalize(torch.stack((h,h)))[2] if initial_density is None else torch.as_tensor(initial_density,dtype=h.dtype,device=h.device).clone()
     if p.shape!=(2,n,n) or not torch.isfinite(p).all() or not torch.allclose(p,p.mT):
         raise ValueError("invalid initial spin densities")
+    if occupation=="maximum_overlap":target=p.clone()
     history=[]
     for step in range(1,max_iter+1):
         f=fock(p)
