@@ -49,6 +49,8 @@ def rhf_analytic_forces(atomic_numbers,positions,*,scf_options=None,**options):
     Uses dE=P dh + 1/2 PP d(ERI-exchange/2) - W dS + dE_nuc.
     Evaluates full contractions directly; deliberately small-system only.
     """
+    if options.get("eri_format","dense")!="dense":
+        raise ValueError("analytic derivatives of approximate factorization not implemented")
     if scf_options and scf_options.get("core_correction") is not None:
         raise ValueError("core correction derivatives not supplied")
     ints=molecular_integrals(atomic_numbers,positions,**options)

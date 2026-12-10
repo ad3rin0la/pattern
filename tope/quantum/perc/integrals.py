@@ -205,7 +205,7 @@ class MolecularIntegrals:
     overlap: torch.Tensor
     kinetic: torch.Tensor
     attraction: torch.Tensor
-    eri: torch.Tensor
+    eri: object  # dense tensor or compressed Coulomb operator
     constant: torch.Tensor
     aos: tuple
     electrons: int
@@ -216,7 +216,8 @@ class MolecularIntegrals:
 
 
 def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
-                        mm_positions=None,mm_charges=None,max_ao=24):
+                        mm_positions=None,mm_charges=None,max_ao=24,eri_format="dense",
+                        cholesky_tolerance=1e-8,max_rank=None):
     """Return S, T, V, (pq|rs), nuclear and nucleus/MM constant.
 
     Coordinates in bohr; energy in hartree. Fixed MM point charges contribute
@@ -250,7 +251,9 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
     if not 0<n<=max_ao or any(a.atom>=len(z) for a in aos):
         raise ValueError("invalid basis or dense AO limit exceeded")
     centers=list(zip(R,z))+list(zip(M,q))
-    S=np.zeros((n,n));T=S.copy();V=S.copy();G=np.zeros((n,n,n,n))
+    if eri_format not in ("dense","cholesky"):
+        raise ValueError("unknown ERI representation")
+    S=np.zeros((n,n));T=S.copy();V=S.copy();G=np.zeros((n,n,n,n)) if eri_format=="dense" else None
     pairs=[]
     for i,A in enumerate(aos):
         for j in range(i+1):
@@ -267,14 +270,23 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
                     v-=c*sum(Q*_attraction(pair,C) for C,Q in centers)
             S[i,j]=S[j,i]=s;T[i,j]=T[j,i]=t;V[i,j]=V[j,i]=v
             pairs.append((i,j,pp))
-    for x,(i,j,ab) in enumerate(pairs):
-        for k,l,cd in pairs[:x+1]:
-            value=sum(c*d*_repulsion(p,q) for c,p in ab for d,q in cd)
-            for a,b in ((i,j),(j,i)):
-                for c,d in ((k,l),(l,k)):
-                    G[a,b,c,d]=G[c,d,a,b]=value
-    return MolecularIntegrals(*(torch.from_numpy(x) for x in (S,T,V,G)),
+    def element(x,y):
+        ab=pairs[x][2];cd=pairs[y][2]
+        return sum(c*d*_repulsion(p,q) for c,p in ab for d,q in cd)
+    if eri_format=="cholesky":
+        from .compression.cholesky import pivoted_cholesky
+        eri=pivoted_cholesky(n,element,tolerance=cholesky_tolerance,max_rank=max_rank)
+    else:
+        for x,(i,j,ab) in enumerate(pairs):
+            for y,(k,l,cd) in enumerate(pairs[:x+1]):
+                value=element(x,y)
+                for a,b in ((i,j),(j,i)):
+                    for c,d in ((k,l),(l,k)):
+                        G[a,b,c,d]=G[c,d,a,b]=value
+        eri=torch.from_numpy(G)
+    return MolecularIntegrals(*(torch.from_numpy(x) for x in (S,T,V)),eri,
                               torch.tensor(constant,dtype=torch.float64),aos,sum(z)-int(charge))
+
 
 
 def molecular_rhf(atomic_numbers,positions,*,scf_options=None,**integral_options):

@@ -6,6 +6,7 @@ No DFT nuclear gradients, GGA, hybrid functionals, or adaptive grids.
 import math
 import torch
 from .electronic import SCFResult
+from .compression.cholesky import coulomb
 from .integrals import molecular_integrals
 
 
@@ -69,7 +70,7 @@ def rks(h,eri,overlap,electrons,ao,weights,*,constant=0.,correlation=True,
         occ=c[:,:electrons//2]
         return eps,c,2*occ@occ.T
     def evaluate(p):
-        j=torch.einsum("pqrs,rs->pq",eri,p)
+        j=coulomb(eri,p)
         rho=torch.einsum("gp,pq,gq->g",ao,p,ao)
         exc,v=lda_xc(rho,correlation)
         vxc=ao.T@((weights*v)[:,None]*ao)

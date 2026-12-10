@@ -7,6 +7,7 @@ nuclear derivatives, open-shell methods and periodic embedding are separate work
 from dataclasses import dataclass
 import torch
 from torch import Tensor
+from .compression.cholesky import coulomb_exchange
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,8 @@ def rhf(h: Tensor, eri: Tensor, overlap: Tensor, electrons: int, *,
         occ = c[:, :electrons//2]
         return eps,c,2*occ@occ.T
     def fock(p):
-        return h + torch.einsum("pqrs,rs->pq",eri,p) - .5*torch.einsum("prqs,rs->pq",eri,p)
+        j,k=coulomb_exchange(eri,p)
+        return h+j-.5*k
     p = diagonalize(h)[2] if initial_density is None else initial_density
     for step in range(1,max_iter+1):
         f = fock(p)

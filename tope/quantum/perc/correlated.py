@@ -11,6 +11,7 @@ from .mps_solver import ProductTerm,fermion_string,expectation
 
 
 def molecular_terms(h,eri,*,threshold=0.):
+    if not isinstance(eri,torch.Tensor): raise TypeError("use factorized MPO construction for compressed ERIs")
     n=len(h);m=2*n
     if h.shape!=(n,n) or eri.shape!=(n,n,n,n) or threshold<0:
         raise ValueError("invalid spatial integrals")
@@ -31,7 +32,7 @@ def molecular_terms(h,eri,*,threshold=0.):
 
 
 def ao_to_mo(h,eri,C):
-    return C.T@h@C,torch.einsum("pqrs,pa,qb,rc,sd->abcd",eri,C,C,C,C)
+    return C.T@h@C, (eri.transform(C) if hasattr(eri,"transform") else torch.einsum("pqrs,pa,qb,rc,sd->abcd",eri,C,C,C,C))
 
 
 def reduced_density_matrices(tensors,*,two_body=True,max_spin_orbitals=16):
