@@ -42,7 +42,7 @@ def main():
                 h,G,S,d=T(mf.get_hcore()),T(g),T(mf.get_ovlp()),T(mf.make_rdm1())
                 a=[];b=[]
                 for _ in range(args.repeat):
-                    t=time.perf_counter();r=uhf(h,G,S,mol.nelectron,spin=spin,constant=mol.energy_nuc(),initial_density=d)
+                    t=time.perf_counter();r=uhf(h,G,S,mol.nelectron,spin=spin,constant=mol.energy_nuc(),initial_density=d,occupation="maximum_overlap",tolerance=1e-7)
                     a.append(time.perf_counter()-t)
                     t=time.perf_counter();warm=scf.UHF(mol);warm.conv_tol=1e-10;warm.kernel(dm0=d.numpy());b.append(time.perf_counter()-t)
                     if not warm.converged:raise RuntimeError("warm reference SCF failed")
@@ -55,6 +55,7 @@ def main():
             results.append(row)
     args.output.write_text(json.dumps(dict(platform=platform.platform(),torch=torch.__version__,
         pyscf=pyscf.__version__,threads=args.threads,repeat=args.repeat,cases=results),indent=2))
+    print(args.output.read_text())
     return int(any(r["status"]!="ok" or r.get("abs_error_hartree",1)>1e-6 for r in results))
 
 if __name__=="__main__":raise SystemExit(main())
