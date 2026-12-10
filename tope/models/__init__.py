@@ -3,19 +3,30 @@ ToPE Models
 ===========
 Neural network architectures for enzyme function prediction.
 
-Includes:
+Training model (Phase 2+):
+    - CompleteToPEModel: whole-protein encoder, sole training model
+
+Ablation baseline (deprecated, not for training):
+    - ToPEModel: 8 Å active-site crop — Phase 2 ablation reference only
+
+Other components:
     - TCPNet: Topology-Complete Perceptron Network message passing
-    - ToPEModel: Active-site and whole-protein model variants
     - Multi-subunit: Quaternary structure with cooperativity prediction
     - p-Laplacian: Learnable nonlinear diffusion for mechanistic analysis
     - Memory-optimized: TTN + gradient checkpointing for consumer GPUs
 """
 
+# ── Training model ────────────────────────────────────────────────────────────
+from tope.models.tope_model import (
+    CompleteToPEModel,
+    CompleteToPEConfig,
+)
+
+# ── Ablation baseline (deprecated — Phase 2 F-score reference only) ──────────
+# Do NOT import ToPEModel/ToPEConfig in training scripts or inference paths.
 from tope.models.tope_model import (
     ToPEModel,
     ToPEConfig,
-    CompleteToPEModel,
-    CompleteToPEConfig,
 )
 from tope.models.tcpnet import (
     TCPNetConfig,
@@ -30,6 +41,12 @@ from tope.models.whole_protein_tcpnet import (
     WholeProteinConfig,
     WholeProteinTCPNet,
 )
+from tope.models.cost_aware import (
+    CostAwareConfig,
+    CostAwareGate,
+    GateDecision,
+    WorkEstimate,
+)
 from tope.models.multi_scale_graph import (
     MultiScaleGraphConfig,
     MultiScaleProteinGraph,
@@ -39,6 +56,28 @@ from tope.models.cross_attention import (
     MoleculeGNN,
     MultiHeadCrossAttention,
     SubstrateProductCrossAttention,
+)
+from tope.models.domain_discovery import (
+    DomainDiscoveryConfig,
+    DomainDiscoveryHead,
+    DomainSubstrateAttention,
+    permutation_match,
+    soft_domain_pool,
+)
+from tope.models.hodge_diffusion import (
+    CoupledTorsionHarmonics,
+    CoupledTorsionState,
+    ElectronicHodgeDiffusion,
+    HodgeDiffusionConfig,
+    HodgeDecomposition,
+    HodgeDiffusionResult,
+    PolynomialHodgeDiffusionResult,
+    HodgeHeatDiffusion,
+    HodgeSpectrum,
+    hodge_laplacian,
+    hodge_decomposition,
+    torus_heat_decay,
+    validate_boundary_operators,
 )
 from tope.models.task_heads import (
     TaskHeadsConfig,
@@ -112,6 +151,13 @@ from tope.models.cc_attention import (
     CCAttentionBlock,
     AttentionMergeNode,
     build_zone_adjacency,
+    FermionicCCANOConfig,
+    FermionicCCAttentionNeuralOperator,
+    FermionicCombinatorialComplexAttentionNeuralOperator,
+    cell_intersection_size,
+    exterior_permutation_sign,
+    gyrobarycentric_aggregate,
+    wedge_pair,
 )
 from tope.models.tope_residual import (
     IntraRankResidualBlock,
@@ -119,13 +165,57 @@ from tope.models.tope_residual import (
     SpectralResidualTTN,
     ToPERankStack,
 )
+from tope.models.bidirectional_physics import (
+    BidirectionalPhysicsConfig,
+    BidirectionalPhysicsToPE,
+    DiagonalGaussian,
+    MechanisticHeads,
+    NODE_TYPES,
+    EDGE_TYPES,
+    PHENOTYPE_FIELDS,
+    PhenotypeEncoder,
+    PhysicsIntegrator,
+    TemperatureEncoding,
+    TopologyDecoder,
+    TypedTopologyEncoder,
+    mutation_epistasis,
+)
 
 __all__ = [
-    # Core models
-    "ToPEModel",
-    "ToPEConfig",
+    # Hodge and coupled-torsion spectral diffusion
+    "HodgeDiffusionConfig",
+    "HodgeDecomposition",
+    "HodgeSpectrum",
+    "HodgeDiffusionResult",
+    "HodgeHeatDiffusion",
+    "PolynomialHodgeDiffusionResult",
+    "ElectronicHodgeDiffusion",
+    "CoupledTorsionState",
+    "CoupledTorsionHarmonics",
+    "validate_boundary_operators",
+    "hodge_laplacian",
+    "hodge_decomposition",
+    "torus_heat_decay",
+    # Bidirectional physics-informed latent model
+    "BidirectionalPhysicsConfig",
+    "BidirectionalPhysicsToPE",
+    "DiagonalGaussian",
+    "MechanisticHeads",
+    "NODE_TYPES",
+    "EDGE_TYPES",
+    "PHENOTYPE_FIELDS",
+    "PhenotypeEncoder",
+    "PhysicsIntegrator",
+    "TemperatureEncoding",
+    "TopologyDecoder",
+    "TypedTopologyEncoder",
+    "mutation_epistasis",
+    # Training model (Phase 2+)
     "CompleteToPEModel",
     "CompleteToPEConfig",
+    # Ablation baseline — deprecated, not for training
+    "ToPEModel",
+    "ToPEConfig",
     # TCPNet
     "TCPNetConfig",
     "GaussianRBF",
@@ -137,6 +227,11 @@ __all__ = [
     # Whole protein
     "WholeProteinConfig",
     "WholeProteinTCPNet",
+    # Cost-aware optional execution
+    "CostAwareConfig",
+    "CostAwareGate",
+    "GateDecision",
+    "WorkEstimate",
     # Multi-scale graph
     "MultiScaleGraphConfig",
     "MultiScaleProteinGraph",
@@ -145,6 +240,12 @@ __all__ = [
     "MoleculeGNN",
     "MultiHeadCrossAttention",
     "SubstrateProductCrossAttention",
+    # Self-supervised latent domains
+    "DomainDiscoveryConfig",
+    "DomainDiscoveryHead",
+    "DomainSubstrateAttention",
+    "permutation_match",
+    "soft_domain_pool",
     # Task heads
     "TaskHeadsConfig",
     "ECClassificationHead",
@@ -199,6 +300,13 @@ __all__ = [
     "CCAttentionBlock",
     "AttentionMergeNode",
     "build_zone_adjacency",
+    "FermionicCCANOConfig",
+    "FermionicCCAttentionNeuralOperator",
+    "FermionicCombinatorialComplexAttentionNeuralOperator",
+    "cell_intersection_size",
+    "exterior_permutation_sign",
+    "gyrobarycentric_aggregate",
+    "wedge_pair",
     # Deep residual learning
     "IntraRankResidualBlock",
     "InterRankResidualMergeNode",

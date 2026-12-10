@@ -1,0 +1,40 @@
+"""Compressed PERC physical operators."""
+from .cholesky import ERIFactors,pivoted_cholesky,coulomb,coulomb_exchange
+from .thc import THCFactors,fit_thc,select_thc_points
+from .mpo import MPO, nbody_mpo, factorized_molecular_mpo
+from .cumulants import rdm_element, observable, cumulant2, sparse_cumulant2
+from .tensor_train import TensorTrain, tt_from_products, tt_from_sparse
+from .hasse import HasseNetwork, Factor, contract_network
+from .predictive import ReuseDecision, orbital_residual, predict_density, mps_residual, predict_tensor, encode_residual
+from .adaptive import Candidate, allocate
+from .multiscale import MassHierarchy, schur_action
+from .predictive import cross_ao_overlap, transported_density_guess, warm_start_rhf
+
+from .cholesky import differentiate_cholesky,rhf_factor_energy_derivative
+
+from .smooth_resolution import (smooth_gate,Transition,Resolution,ladder_weights,weights_and_gradients,
+    torch_energy_forces,Audit,AdaptiveResult,SmoothResolution,ccann_resolution,
+    lifted_spatial_resolution,harmonic_free_energy_correction,verlet_step,switching_work,canonical_step)
+from .adaptive_operators import BlendedERI,blend_mpo,blend_tt,align_factor_block,align_tensor_bonds
+# Native adapter imports molecular_integrals and electronic.rhf lazily to avoid
+# circular imports during initial package loading.
+def __getattr__(name):
+    if name=="AdaptiveCholeskyRHF":
+        from .adaptive_rhf import AdaptiveCholeskyRHF
+        return AdaptiveCholeskyRHF
+    raise AttributeError(name)
+
+from .adaptive_operators import OperatorResolution,SmoothOperatorFamily,align_thc_permutation
+
+from .spectral import smooth_spectral_filter
+from .manybody_reference import ManyBodyReference,fragment_expansion,native_rhf_subset
+from .learned_resolution import (ResolutionCCANN,ResolutionRecord,normalized_errors,score_loss,
+    empirical_margin,learned_transitions,adaptive_prediction,adaptive_loss,evaluate_records)
+
+from .joint_resolution import (JointRecord,JointResolutionCCANN,supervised_loss,joint_loss,
+    calibrate_ensemble,ensemble_prediction,candidate_weights,joint_prediction,evaluate_joint,
+    local_jet_prediction,local_potential)
+from .reference_extensions import (CorrelatedReference,native_correlated,correlated_subset,
+    native_fragment_energy,precision_audit,compressed_rank_reference)
+
+from .joint_resolution import JointPolicy

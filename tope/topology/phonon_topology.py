@@ -66,6 +66,18 @@ class PhononTopologyConfig:
     sheaf_dim: int = 8  # Ioffe descriptor dimension
 
 
+@dataclass
+class PhononTopologyFeatures:
+    """Container for phonon-topology feature arrays."""
+
+    localization_landscape: np.ndarray
+    vibrational_bins: Optional[np.ndarray] = None
+    filtration_values: Optional[np.ndarray] = None
+    thresholds: Optional[np.ndarray] = None
+    hotspot_indices: List[int] = field(default_factory=list)
+    contacts: Dict[str, List[Tuple[int, int]]] = field(default_factory=dict)
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # Section 1: Localization Landscape Computation
 # ══════════════════════════════════════════════════════════════════════════════
@@ -139,6 +151,20 @@ def compute_localization_landscape(
     u_h = spsolve(L_h_reg, ones)
 
     return u_h, contacts
+
+
+def identify_thermal_hotspots(
+    u_h: np.ndarray,
+    top_k: int = 20,
+    threshold: Optional[float] = None,
+) -> List[int]:
+    """Return residue/atom indices with high localization landscape values."""
+    if u_h.size == 0:
+        return []
+    if threshold is not None:
+        return np.where(u_h >= threshold)[0].astype(int).tolist()
+    k = min(top_k, u_h.size)
+    return np.argsort(u_h)[-k:][::-1].astype(int).tolist()
 
 
 def compute_cofactor_contacts(
@@ -437,6 +463,11 @@ class SheafENM(HodgeLaplacianENM):
         sheaf_dim: int = 8,
         config: Optional[PhononTopologyConfig] = None,
         descriptor_metric: Optional[np.ndarray] = None,
+        tls_groups: Optional[List[Any]] = None,
+        atom_coords: Optional[np.ndarray] = None,
+        atom_to_group: Optional[Dict[int, int]] = None,
+        use_hsh: bool = False,
+        hsh_config: Optional["Any"] = None,
     ):
         super().__init__(enzyme_pcc, config=config)
         self.sheaf_dim = sheaf_dim
@@ -448,6 +479,31 @@ class SheafENM(HodgeLaplacianENM):
         self.descriptor_metric: np.ndarray = (
             descriptor_metric if descriptor_metric is not None else np.eye(sheaf_dim)
         )
+        # TLS Hirshfeld constraint: for intra-subunit bonds, restrict to plane ⊥ bond.
+        # Reduces restriction map storage from 64 floats (8×8) to 3 floats (n_hat).
+        self.tls_groups: Optional[List[Any]] = tls_groups
+        self.atom_coords: Optional[np.ndarray] = atom_coords
+        self.atom_to_group: Optional[Dict[int, int]] = atom_to_group or {}
+
+        # Phase-2 HSH restriction maps (Avery 1994).  When enabled, the rank-1
+        # Cerrini outer product is replaced by an HSH expansion in the 36-element
+        # basis of Sym(R^d).  With the default ``init_mode="rank1"`` and an
+        # identity descriptor metric the map is byte-identical to the previous
+        # construction (zero-diff init).  Non-identity G induces a small
+        # normalisation difference — see hsh_restriction_maps.HSHSheafLaplacian.
+        self.use_hsh: bool = use_hsh
+        self._hsh: Optional[Any] = None
+        if use_hsh:
+            from tope.topology.hsh_restriction_maps import (
+                HSHConfig as _HSHConfig,
+                HSHSheafLaplacian as _HSHSheafLaplacian,
+            )
+            cfg = hsh_config if hsh_config is not None else _HSHConfig(d=sheaf_dim)
+            self._hsh = _HSHSheafLaplacian(
+                d=sheaf_dim,
+                descriptor_metric=self.descriptor_metric,
+                config=cfg,
+            )
 
     def sheaf_laplacian(
         self,
@@ -487,17 +543,50 @@ class SheafENM(HodgeLaplacianENM):
                 s_i = sheaf_sections[i]
                 s_j = sheaf_sections[j]
 
-                # Restriction map: metric-aware outer product (Cerrini 1971).
-                # G @ delta is the covariant form of the descriptor difference
-                # (index-lowering).  delta^T G delta is the metric-invariant
-                # norm squared; the outer product G_delta ⊗ G_delta gives the
-                # correct rank-1 restriction map that is invariant to separate
-                # scalings of each descriptor axis.
-                delta = s_i - s_j
-                G = self.descriptor_metric
-                G_delta = G @ delta
-                inner = float(delta @ G_delta) + 1e-10
-                R_ij = np.outer(G_delta, G_delta) / inner
+                # Check if bond is intra-TLS-group (Hirshfeld rigid-bond constraint).
+                # For intra-subunit bonds: restriction map = projection onto plane ⊥ bond.
+                # Storage: 3 floats (n_hat) instead of 64 (8×8 matrix).
+                # Reference: Hirshfeld 1976 — (U_i - U_j)·n̂·n̂^T = 0 constraint.
+                use_hirshfeld = (
+                    self.tls_groups is not None
+                    and self.atom_coords is not None
+                    and i < len(self.atom_coords)
+                    and j < len(self.atom_coords)
+                    and self.atom_to_group.get(i, -1) == self.atom_to_group.get(j, -2)
+                    and self.atom_to_group.get(i, -1) >= 0
+                )
+
+                if use_hirshfeld:
+                    # Hirshfeld: R_ij = I - n̂⊗n̂ (projection onto plane ⊥ to bond)
+                    # Embedded in the (d×d) stalk space via Cerrini block structure:
+                    # spatial ADP block (first 3 dims), remaining dims use identity.
+                    bond_vec = self.atom_coords[j] - self.atom_coords[i]
+                    bond_norm = np.linalg.norm(bond_vec)
+                    if bond_norm > 1e-7:
+                        n_hat = bond_vec / bond_norm
+                    else:
+                        n_hat = np.array([1.0, 0.0, 0.0])
+                    # 3×3 Hirshfeld projection
+                    R_spatial = np.eye(3) - np.outer(n_hat, n_hat)
+                    # Embed in d×d: spatial block (0:3), identity elsewhere
+                    R_ij = np.eye(d)
+                    R_ij[:3, :3] = R_spatial
+                elif self.use_hsh and self._hsh is not None:
+                    # Phase-2 HSH expansion (Avery 1994): replaces the rank-1
+                    # outer product with a 36-element basis of Sym(R^d).
+                    R_ij = self._hsh.restriction_map(s_i, s_j)
+                else:
+                    # Restriction map: metric-aware outer product (Cerrini 1971).
+                    # G @ delta is the covariant form of the descriptor difference
+                    # (index-lowering).  delta^T G delta is the metric-invariant
+                    # norm squared; the outer product G_delta ⊗ G_delta gives the
+                    # correct rank-1 restriction map that is invariant to separate
+                    # scalings of each descriptor axis.
+                    delta = s_i - s_j
+                    G = self.descriptor_metric
+                    G_delta = G @ delta
+                    inner = float(delta @ G_delta) + 1e-10
+                    R_ij = np.outer(G_delta, G_delta) / inner
 
                 # Scale by graph Laplacian weight
                 L_sheaf[i*d:(i+1)*d, j*d:(j+1)*d] = w * (np.eye(d) - R_ij)
@@ -542,11 +631,173 @@ class SheafENM(HodgeLaplacianENM):
         for idx in range(len(rows)):
             i, j = int(rows[idx]), int(cols[idx])
             if i != j and i in sheaf_sections and j in sheaf_sections:
-                delta = sheaf_sections[i] - sheaf_sections[j]
-                G_delta = G @ delta
-                inner = float(delta @ G_delta) + 1e-10
-                R[(i, j)] = np.outer(G_delta, G_delta) / inner
+                if self.use_hsh and self._hsh is not None:
+                    R[(i, j)] = self._hsh.restriction_map(
+                        sheaf_sections[i], sheaf_sections[j]
+                    )
+                else:
+                    delta = sheaf_sections[i] - sheaf_sections[j]
+                    G_delta = G @ delta
+                    inner = float(delta @ G_delta) + 1e-10
+                    R[(i, j)] = np.outer(G_delta, G_delta) / inner
         return R
+
+    # ──────────────────────────────────────────────────────────────────────
+    # Phase-2 §5: gyro-transport restriction maps + tangent-space sheaf
+    # Laplacian (consolidated spec §5).  These are additive — the existing
+    # ``sheaf_laplacian`` / spectral pipeline above is untouched.
+    # ──────────────────────────────────────────────────────────────────────
+
+    def _hyperbolic_features(
+        self,
+        sheaf_sections: Dict[int, np.ndarray],
+        hyperbolic_features: Optional[Dict[int, np.ndarray]],
+        ball_radius: float,
+    ) -> Dict[int, np.ndarray]:
+        """Return the ball feature field ``{h_x}`` (spec §5.1).
+
+        If an explicit field is given it is used as-is; otherwise each
+        descriptor section is treated as a tangent vector at the origin and
+        lifted into the ball via ``h_x = exp_o(s_x)`` — the same field read
+        non-linearly by the §2–3 gyro-CCANN head, read here through ``log_o``.
+        """
+        from tope.topology.gyro_memory import exp_map_origin
+
+        if hyperbolic_features is not None:
+            return hyperbolic_features
+        return {
+            k: exp_map_origin(np.asarray(v, dtype=float), s=ball_radius)
+            for k, v in sheaf_sections.items()
+        }
+
+    def gyro_restriction_maps(
+        self,
+        rank: int,
+        sheaf_sections: Dict[int, np.ndarray],
+        hyperbolic_features: Optional[Dict[int, np.ndarray]] = None,
+        ball_radius: float = 1.0,
+    ) -> Dict[tuple, np.ndarray]:
+        r"""Transport-corrected restriction maps ``F_{x◁y} = K_xy · R_xy`` (§5.2).
+
+        ``K_xy`` is the VOIP-informed stiffness block (the metric-aware /
+        HSH map from :meth:`build_restriction_maps`); ``R_xy = gyr[h_y, ⊖h_x]``
+        is the gyro-transport rotation (spec §4).  **Dropping ``R_xy`` is the
+        silent metric-flattening** the spec flags at this site — the
+        Euclidean ``K``-only map is the special case ``h ≡ 0``.
+
+        Returns
+        -------
+        F : dict[(i, j) → (d, d)]  full restriction maps with transport.
+        """
+        from tope.topology.gyro_memory import transport_rotation
+
+        K = self.build_restriction_maps(rank, sheaf_sections)
+        h = self._hyperbolic_features(sheaf_sections, hyperbolic_features, ball_radius)
+        F: Dict[tuple, np.ndarray] = {}
+        for (i, j), K_ij in K.items():
+            if i in h and j in h:
+                R_ij = transport_rotation(h[i], h[j], s=ball_radius)  # gyr[h_j,⊖h_i]
+                F[(i, j)] = K_ij @ R_ij
+            else:
+                F[(i, j)] = K_ij
+        return F
+
+    def gyro_sheaf_laplacian(
+        self,
+        rank: int,
+        sheaf_sections: Dict[int, np.ndarray],
+        hyperbolic_features: Optional[Dict[int, np.ndarray]] = None,
+        ball_radius: float = 1.0,
+    ) -> np.ndarray:
+        r"""γ-weighted tangent-space sheaf Laplacian ``L = δ* δ`` (spec §5.3–5.4).
+
+        Built in the adjoint-consistent form ``L = D_0^{-1} δ^T D_1 δ`` so it is
+        **self-adjoint** w.r.t. the γ-measure inner product ``⟨·,·⟩ = ·^T D_0 ·``
+        and has a **real, ≥ 0 spectrum** (PSD), unconditionally at degree 0 —
+        no ``∂² = 0`` is required (spec §5.4).  Curvature is front-loaded into
+        the chart (``log_o``) and the restriction-map transport ``R_xy``.
+
+        * coboundary  δ : for each undirected edge ``e = (i, j)`` (oriented
+          ``i → j``), the block row is ``+I`` at ``i`` and ``−R_ij`` at ``j``,
+          where ``R_ij = gyr[h_j, ⊖h_i]`` carries the curvature;
+        * stalk measure  ``D_0 = diag(μ(h_i) I_d)``, ``μ(h) = γ_h^{2d}`` (§5.3);
+        * coface measure ``D_1 = diag(w_ij I_d)`` from the Hodge edge weight.
+
+        ``ker L`` is the degree-0 sheaf cohomology ``H^0(X; F)``; the low-lying
+        spectral gap is the Phase-5H cooperativity descriptor.
+
+        Returns
+        -------
+        L : (N·d, N·d) self-adjoint PSD sheaf Laplacian.
+        """
+        from tope.topology.gyro_memory import transport_rotation, conformal_gamma
+
+        L_k = self.hodge_laplacian(rank)
+        L_k_dense = L_k.toarray() if hasattr(L_k, "toarray") else np.asarray(L_k)
+        N = L_k_dense.shape[0]
+        d = self.sheaf_dim
+
+        h = self._hyperbolic_features(sheaf_sections, hyperbolic_features, ball_radius)
+        # γ-measure per cell; cells without a section get μ = 1 (Euclidean).
+        mu = np.ones(N)
+        for i in range(N):
+            if i in h:
+                gamma = float(conformal_gamma(h[i], s=ball_radius))
+                mu[i] = gamma ** (2 * d)
+
+        # Undirected edges with positive coupling weight w_ij = |L_k[i,j]|.
+        edges: List[Tuple[int, int, float]] = []
+        for i in range(N):
+            for j in range(i + 1, N):
+                w = abs(float(L_k_dense[i, j]))
+                if w > 0.0 and i in h and j in h:
+                    edges.append((i, j, w))
+
+        E = len(edges)
+        if E == 0:
+            return np.zeros((N * d, N * d))
+
+        # Coboundary δ ∈ R^{E·d × N·d}.
+        delta = np.zeros((E * d, N * d))
+        D1 = np.zeros(E * d)
+        for e, (i, j, w) in enumerate(edges):
+            R_ij = transport_rotation(h[i], h[j], s=ball_radius)  # gyr[h_j, ⊖h_i]
+            rb = slice(e * d, (e + 1) * d)
+            delta[rb, i * d:(i + 1) * d] = np.eye(d)
+            delta[rb, j * d:(j + 1) * d] = -R_ij
+            D1[rb] = w
+
+        # L = D_0^{-1} δ^T D_1 δ  (self-adjoint w.r.t. D_0, PSD).
+        D0_inv = np.repeat(1.0 / np.clip(mu, 1e-12, None), d)
+        L = (D0_inv[:, None] * delta.T) @ (D1[:, None] * delta)
+        return L
+
+    def holonomy_frust_index(
+        self,
+        loops: List[List[int]],
+        sheaf_sections: Dict[int, np.ndarray],
+        hyperbolic_features: Optional[Dict[int, np.ndarray]] = None,
+        ball_radius: float = 1.0,
+    ) -> Dict[str, object]:
+        r"""Gyration (holonomy) FrustIndex over cell loops (spec §5.5).
+
+        The Hodge tower needs a *flat* sheaf (``δ_r δ_{r-1} = 0``); failure of
+        flatness is the holonomy ``Hol(loop) = ∏ R_xy ≠ I`` — the sheaf
+        curvature, which the spec identifies as the FrustIndex carrying
+        allostery.  This is the gyro-transport reading; the Nijenhuis/Chern
+        reading is :func:`tope.topology.g_structure.frust_index_cb`.
+
+        Returns the dict from
+        :func:`tope.topology.gyro_memory.frust_index_gyro`.
+        """
+        from tope.topology.gyro_memory import frust_index_gyro
+
+        h = self._hyperbolic_features(sheaf_sections, hyperbolic_features, ball_radius)
+        keys = sorted(h.keys())
+        index_of = {k: idx for idx, k in enumerate(keys)}
+        feats = np.stack([h[k] for k in keys])
+        remapped = [[index_of[c] for c in loop] for loop in loops]
+        return frust_index_gyro(feats, remapped, s=ball_radius)
 
     def sheaf_endomorphism(
         self,

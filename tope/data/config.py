@@ -262,25 +262,22 @@ class PipelineConfig:
     data_root: Path = DATA_ROOT
 
 
+@dataclass
 class CurationConfig(PipelineConfig):
-    """User-facing curation config.
+    """Curation-run configuration (CLI/entry-point facing).
 
-    Thin wrapper over :class:`PipelineConfig` that accepts the kwarg names
-    used in the README and CLI (``output_dir``, ``include_kinetics``).
+    Extends :class:`PipelineConfig` with an ``output_dir`` knob, which is the
+    field the ``tope-curate`` CLI and the package docstring examples construct
+    with (``CurationConfig(output_dir=...)``).  ``CurationPipeline`` itself
+    reads ``data_root`` for all its output paths, so ``output_dir`` is bridged
+    onto ``data_root`` in ``__post_init__`` — passing ``output_dir`` redirects
+    every pipeline output, exactly as the CLI intends, while remaining a
+    drop-in ``PipelineConfig`` for the pipeline's interface.
     """
 
-    def __init__(
-        self,
-        output_dir: str | Path | None = None,
-        include_kinetics: bool | None = None,
-        **kwargs,
-    ):
-        if output_dir is not None:
-            kwargs.setdefault("data_root", Path(output_dir))
-        if include_kinetics is not None:
-            kwargs.setdefault("fetch_kinetics", include_kinetics)
-        super().__init__(**kwargs)
+    output_dir: str = ""
 
-    @property
-    def output_dir(self) -> Path:
-        return self.data_root
+    def __post_init__(self) -> None:
+        # Honour an explicit output_dir by pointing data_root at it.
+        if self.output_dir:
+            self.data_root = Path(self.output_dir)

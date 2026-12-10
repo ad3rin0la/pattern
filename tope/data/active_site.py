@@ -15,7 +15,8 @@ trying both label and auth chain IDs for CIF files.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+import warnings
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -41,20 +42,26 @@ except ImportError:
 
 @dataclass
 class AtomRecord:
-    """One atom in the active-site environment.
+    """Minimal atom representation for downstream feature computation.
 
-    Stub used by :mod:`tope.data.features` for atom-level Ioffe descriptors.
-    The current extractor populates residue-level records only; atom-level
-    code paths in ``features.py`` are not exercised by the residue pipeline.
+    Atom-level structure consumed by :class:`tope.data.features.FeatureComputer`
+    to build Ioffe-style physicochemical descriptors.  The curation-layer
+    :class:`ActiveSite` below is residue-level (it only validates that the
+    annotated catalytic residues are present); atom decomposition itself is a
+    Phase-2 / combinatorial-complex concern, which is why this record is kept
+    independent of how ``ActiveSite`` is assembled.
     """
 
-    chain_id: str
-    residue_name: str
+    serial: int
+    name: str                # atom name, e.g. "CA", "NZ", "FE"
+    element: str             # element symbol, e.g. "C", "N", "FE"
+    residue_name: str        # three-letter code
     residue_number: int
-    name: str = ""
-    element: str = ""
-    coord: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    chain_id: str
+    coord: np.ndarray        # shape (3,), Cartesian coordinates in Å
+    occupancy: float = 1.0
     b_factor: float = 0.0
+    is_hetero: bool = False
     is_catalytic: bool = False
 
     @property
@@ -82,10 +89,19 @@ class ResidueRecord:
 
 @dataclass
 class ActiveSite:
-    """Validated active-site environment at residue level."""
+    """Validated active-site environment.
+
+    Carries the atom (rank 0) and residue (rank 2) cells of the combinatorial
+    complex *simultaneously* — atoms and residues are not an either/or choice
+    but two ranks of one structure, linked by ``residue_id``.  Residue-level
+    matching is still what validates the M-CSA annotations (it sidesteps the
+    chain-ID mismatch problem), while the atom list carries the rank-0 cells
+    that ``FeatureComputer`` and the complex's incidence maps consume.
+    """
 
     pdb_id: str
     residues: List[ResidueRecord] = field(default_factory=list)
+    atoms: List[AtomRecord] = field(default_factory=list)
     catalytic_residue_ids: Set[str] = field(default_factory=set)
     centroid: Optional[np.ndarray] = None
     radius_used: float = DEFAULT_ACTIVE_SITE_RADIUS
@@ -101,11 +117,80 @@ class ActiveSite:
 
     @property
     def n_atoms(self) -> int:
+        # Prefer the materialised rank-0 cells; fall back to the residue
+        # summary counts when atoms were not populated (residue-only sites).
+        if self.atoms:
+            return len(self.atoms)
         return sum(r.n_atoms for r in self.residues)
 
+    @property
+    def elements(self) -> Set[str]:
+        return {a.element for a in self.atoms if a.element}
+
+    @property
+    def has_metal(self) -> bool:
+        metals = {
+            "LI", "BE", "NA", "MG", "AL", "K", "CA", "SC", "TI", "V", "CR",
+            "MN", "FE", "CO", "NI", "CU", "ZN", "GA", "RB", "SR", "Y", "ZR",
+            "NB", "MO", "TC", "RU", "RH", "PD", "AG", "CD", "IN", "SN",
+            "CS", "BA", "LA", "CE", "PR", "ND", "PM", "SM", "EU", "GD",
+            "TB", "DY", "HO", "ER", "TM", "YB", "LU", "HF", "TA", "W", "RE",
+            "OS", "IR", "PT", "AU", "HG", "TL", "PB", "BI",
+        }
+        return any(elem.upper() in metals for elem in self.elements)
+
     def ca_coords_array(self) -> np.ndarray:
-        """Return (N, 3) Cα coordinate matrix."""
+        """Return (N_res, 3) Cα coordinate matrix."""
         return np.array([r.ca_coord for r in self.residues])
+
+    def atoms_array(self) -> np.ndarray:
+        """Return (N_atom, 3) atom coordinate matrix (rank-0 cell positions)."""
+        if not self.atoms:
+            return np.empty((0, 3))
+        return np.array([a.coord for a in self.atoms])
+
+    def atom_residue_incidence(self) -> np.ndarray:
+        """Atom→residue incidence of the combinatorial complex.
+
+        Returns an integer array ``b`` of length ``len(self.atoms)`` where
+        ``b[a]`` is the index into ``self.residues`` of the residue that atom
+        ``a`` belongs to (``-1`` if its parent residue is absent — e.g. an
+        atom retained without its residue summary).  This is the rank-0 →
+        rank-2 membership map the higher-rank cells are assembled from; both
+        sides key on ``residue_id``.
+        """
+        res_index = {r.residue_id: i for i, r in enumerate(self.residues)}
+        return np.array(
+            [res_index.get(a.residue_id, -1) for a in self.atoms], dtype=int
+        )
+
+    @property
+    def elements(self) -> Set[str]:
+        """Set of element symbols present among the rank-0 atom cells."""
+        return {a.element.upper() for a in self.atoms}
+
+    @property
+    def has_metal(self) -> bool:
+        """True if any atom is a biologically common metal."""
+        metals = {"FE", "ZN", "CU", "MN", "MG", "CA", "CO", "NI", "MO", "W"}
+        return bool(self.elements & metals)
+
+    def distance_matrix(self) -> np.ndarray:
+        """Pairwise atom–atom distance matrix (N_atom, N_atom).
+
+        Over the rank-0 atom cells (``atoms_array``); empty when no atoms are
+        populated.  Feeds the radius filtration (see
+        ``ActiveSiteExtractor.compute_filtration_adjacencies``).
+        """
+        coords = self.atoms_array()
+        if coords.shape[0] == 0:
+            return np.empty((0, 0))
+        diff = coords[:, None, :] - coords[None, :, :]
+        return np.sqrt((diff ** 2).sum(axis=-1))
+
+    def atom_coords_array(self) -> np.ndarray:
+        """Compatibility alias returning the atom coordinate matrix."""
+        return self.atoms_array().astype(np.float64, copy=False)
 
 
 # ── Extractor ─────────────────────────────────────────────────────────────────
@@ -206,9 +291,13 @@ class ActiveSiteExtractor:
             cat_coords.append(info["ca_coord"])
         centroid = np.mean(cat_coords, axis=0)
 
-        # Collect all residues within radius
+        # Collect all residues within radius, plus their constituent atoms.
+        # Both ranks are kept on the same ActiveSite so a single object
+        # materialises the atom (rank 0) and residue (rank 2) cells of the
+        # combinatorial complex simultaneously, linked by residue_id.
         matched_set = set(matched_cat)
         records: List[ResidueRecord] = []
+        atom_records: List[AtomRecord] = []
         cat_ids: Set[str] = set()
 
         for key, info in residue_lookup.items():
@@ -228,12 +317,25 @@ class ActiveSiteExtractor:
                 role=cat_roles.get(key, ""),
             )
             records.append(rec)
+            # Atoms inherit the catalytic flag of their parent residue.
+            for atom in info.get("atoms", []):
+                atom.is_catalytic = is_cat
+                atom_records.append(atom)
             if is_cat:
                 cat_ids.add(rec.residue_id)
+            for atom_rec in info.get("atoms", []):
+                atom_records.append(
+                    replace(
+                        atom_rec,
+                        is_catalytic=is_cat,
+                        role=cat_roles.get(key, ""),
+                    )
+                )
 
         site = ActiveSite(
             pdb_id=pdb_id,
             residues=records,
+            atoms=atom_records,
             catalytic_residue_ids=cat_ids,
             centroid=centroid,
             radius_used=radius,
@@ -360,6 +462,29 @@ class ActiveSiteExtractor:
 
                 b_factors = [a.get_bfactor() for a in atoms]
                 mean_b = float(np.mean(b_factors)) if b_factors else 0.0
+                # Materialise the rank-0 atom cells alongside the residue
+                # summary.  Atom and residue share residue_id, which is the
+                # atom→residue incidence the combinatorial complex is built on.
+                is_hetero = het_flag.strip() != ""
+                atom_records: List[AtomRecord] = []
+                for a in atoms:
+                    try:
+                        coord = np.array(a.get_vector().get_array(), dtype=np.float64)
+                    except Exception:
+                        coord = np.array(a.get_coord(), dtype=np.float64)
+                    element = (a.element or "").strip() or a.get_name()[0]
+                    atom_records.append(AtomRecord(
+                        serial=int(a.get_serial_number() or 0),
+                        name=a.get_name().strip(),
+                        element=element,
+                        residue_name=resname,
+                        residue_number=resnum,
+                        chain_id=chain_id,
+                        coord=coord,
+                        occupancy=float(a.get_occupancy() or 1.0),
+                        b_factor=float(a.get_bfactor() or 0.0),
+                        is_hetero=is_hetero,
+                    ))
 
                 key = (chain_id, resnum)
                 residue_lookup[key] = {
@@ -367,6 +492,7 @@ class ActiveSiteExtractor:
                     "ca_coord": ca_coord,
                     "mean_b": mean_b,
                     "n_atoms": len(atoms),
+                    "atoms": atom_records,
                 }
 
         return residue_lookup, auth_map
@@ -379,3 +505,69 @@ class ActiveSiteExtractor:
         coords = site.ca_coords_array()
         diff = coords[:, None, :] - coords[None, :, :]
         return np.sqrt((diff ** 2).sum(axis=-1))
+
+    @staticmethod
+    def compute_filtration_adjacencies(
+        active_site: ActiveSite,
+        radii: Optional[List[float]] = None,
+    ) -> Dict[float, np.ndarray]:
+        """Atom-level adjacency matrices at each filtration radius.
+
+        For each radius ``r`` returns the boolean atom–atom adjacency
+        ``(dist <= r)`` over the rank-0 atom cells — the two-parameter radius
+        sweep the persistent-homology filtration consumes.  Aligned 1:1 with
+        ``active_site.atoms`` (and hence with the saved atom coords / features /
+        atom_residue arrays).
+
+        Returns
+        -------
+        dict mapping radius (float) → (N_atom, N_atom) int32 adjacency matrix.
+        """
+        if radii is None:
+            from tope.data.config import FILTRATION_RADII
+            radii = list(FILTRATION_RADII)
+
+        dist = active_site.distance_matrix()
+        return {float(r): (dist <= r).astype(np.int32) for r in radii}
+
+    @staticmethod
+    def compute_atom_distance_matrix(site: ActiveSite) -> np.ndarray:
+        """Compatibility helper for pairwise atom distances."""
+        return site.distance_matrix()
+
+
+# ── Deprecated convenience wrapper ───────────────────────────────────────────
+
+def extract_active_site(
+    pdb_file,
+    catalytic_residues: List,
+    radius: float = 8.0,
+    pdb_id: str = "",
+    ec_number: str = "",
+) -> Optional[ActiveSite]:
+    """Extract an active-site environment using an 8Å radius crop.
+
+    .. deprecated::
+        This function hard-codes a spatial boundary and is incompatible with
+        ToPE's whole-protein thesis.  Use
+        ``tope.topology.build_whole_protein_pcc()`` for all training-pipeline
+        code.  ``extract_active_site`` is retained **only** for visualization
+        and debugging; do not call it from the training pipeline.
+    """
+    warnings.warn(
+        "extract_active_site() is deprecated and must not be used in the "
+        "training pipeline (Phase 2 migration).  "
+        "Use tope.topology.build_whole_protein_pcc() instead, which encodes "
+        "active-site membership as a boolean mask on the full protein.  "
+        "extract_active_site() is retained for visualization / debugging only.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    extractor = ActiveSiteExtractor()
+    return extractor.extract(
+        structure_path=Path(pdb_file),
+        catalytic_residues=catalytic_residues,
+        pdb_id=pdb_id,
+        ec_number=ec_number,
+        radius=radius,
+    )

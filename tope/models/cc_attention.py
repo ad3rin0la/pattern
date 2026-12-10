@@ -22,6 +22,13 @@ JacobianCorrectedBlock   : adjoint-correct bidirectional attention — adds the
                            Ferreira (2015) Jacobian factor j_a(x) to the reverse
                            logit so forward and reverse attention are exactly
                            adjoint under the (σ,t)-invariant measure dμ_{σ,t}.
+GyroCCAttentionBlock     : gyro-adjoint bidirectional attention on the Poincaré
+                           ball — the anisotropic upgrade path of
+                           JacobianCorrectedBlock.  Scores edges with the
+                           gyrometric logit on the curved relative coordinate
+                           v_{i←j}=log_o((⊖p_i)⊕q_j) and applies the mandatory
+                           gyration frame correction G_ij on the reverse
+                           direction (consolidated spec §3).
 HodgeletFilteredCCBlock  : composes all three extensions in one module.
 CCAttentionPushForwardImproved: equal-rank variant with separate Q/K/V
                            projections and scaled logits.
@@ -48,7 +55,8 @@ Ferreira (2015) "Harmonic Analysis on the Möbius Gyrogroup"
 from __future__ import annotations
 
 import math
-from typing import List, Optional, Tuple
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -69,6 +77,22 @@ try:
     HAS_G_STRUCTURE = True
 except ImportError:
     HAS_G_STRUCTURE = False
+
+# Shared Möbius gyration primitives (consolidated spec §4).  Imported lazily so
+# cc_attention remains importable without the topology package; the gyrometric
+# attention block (§3 upgrade path) requires them.
+try:
+    from tope.topology.gyro_memory import (
+        gyr_torch as _gyr_torch,
+        log_o as _log_o,
+        exp_o as _exp_o,
+        mobius_add as _mobius_add,
+        gyrobary as _gyrobary,
+        gyrodistance as _gyrodistance,
+    )
+    HAS_GYRO = True
+except ImportError:
+    HAS_GYRO = False
 
 
 def nijenhuis_signal(voip: "Tensor", edge_index: "Tensor") -> "Tensor":
@@ -834,6 +858,201 @@ class JacobianCorrectedBlock(nn.Module):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# Structural extension 4: GyroCCAttentionBlock  (consolidated spec §3)
+# Anisotropic gyrometric logit with the mandatory gyration frame correction.
+# ══════════════════════════════════════════════════════════════════════════════
+
+class GyroCCAttentionBlock(nn.Module):
+    r"""Gyro-adjoint bidirectional CC-attention on the Poincaré ball (spec §3).
+
+    This is the *anisotropic upgrade path* of :class:`JacobianCorrectedBlock`.
+    Where that block scores edges with a Euclidean concat logit
+    ``aᵀ[Wh_i ‖ Wh_j]`` and corrects only the Ferreira measure Jacobian, this
+    block scores with the **gyrometric** logit on the curved relative
+    coordinate and additionally applies the **gyration frame correction**
+    ``G_ij = gyr[q_j, ⊖p_i]`` on the reverse direction (the verified-correct
+    argument order; see the implementation note on the deviation from the
+    spec's §3.1 ``gyr[p_i, ⊖q_j]``).
+
+    Per the spec design rule:
+
+    * for an *isotropic* gyrodistance logit, ``G_ij`` acts inside a norm and
+      drops out — the Jacobian alone is exact (that is ``JacobianCorrectedBlock``);
+    * for the *anisotropic* ``aᵀv`` logit used here, ``G_ij`` is **mandatory**;
+      omitting it silently breaks adjointness.  Both corrections are applied so
+      the Def-33 block is gyro-adjoint end to end:
+      ``att^{t→s}_{ji} ∝ (μ(p_i)/μ(q_j)) att^{s→t}_{ij}``.
+
+    Forward (s→t) logit / coordinate (spec §3)::
+
+        p_i = exp_o(W_t H^t_i),   q_j = exp_o(W_s H^s_j)      (ball points)
+        v_{i←j} = log_o((⊖p_i) ⊕ q_j)                          (tangent coord)
+        e_ij = φ(aᵀ v_{i←j} / √d)
+
+    Reverse (t→s) logit (two corrections)::
+
+        f_ji = φ(aᵀ(−G_ij v_{i←j}) / √d) + 2d(log γ_{p_i} − log γ_{q_j})
+
+    The aggregation is the Einstein gyrobarycenter (spec §2) so outputs stay in
+    the ball.
+
+    Parameters
+    ----------
+    d_s_in, d_t_in : input dims for rank-s and rank-t
+    d_out          : output dim (must be divisible by n_heads)
+    n_heads        : attention heads (each head is its own head_dim-ball)
+    negative_slope : LeakyReLU slope for φ
+    ball_radius    : s > 0, Poincaré ball radius
+    learn_geometry : learn ball_radius (True) or fix it (False)
+    isotropic      : if True use the gyrodistance logit (G_ij drops out, kept for
+                     ablation); default False → anisotropic aᵀv with mandatory G_ij.
+    """
+
+    def __init__(
+        self,
+        d_s_in: int,
+        d_t_in: int,
+        d_out: int,
+        n_heads: int = 1,
+        negative_slope: float = 0.2,
+        ball_radius: float = 1.0,
+        learn_geometry: bool = True,
+        isotropic: bool = False,
+    ) -> None:
+        super().__init__()
+        if not HAS_GYRO:
+            raise ImportError(
+                "GyroCCAttentionBlock requires tope.topology.gyro_memory "
+                "(Möbius gyration primitives, spec §4)."
+            )
+        assert d_out % n_heads == 0, "d_out must be divisible by n_heads"
+        self.d_s_in = d_s_in
+        self.d_t_in = d_t_in
+        self.d_out = d_out
+        self.n_heads = n_heads
+        self.head_dim = d_out // n_heads
+        self.isotropic = isotropic
+        self.inv_sqrt_d = self.head_dim ** -0.5
+
+        self.W_s = nn.Linear(d_s_in, d_out, bias=False)
+        self.W_t = nn.Linear(d_t_in, d_out, bias=False)
+        # Anisotropy direction a ∈ T_o B^{head_dim}, one per head.
+        self.a = nn.Parameter(torch.empty(n_heads, self.head_dim))
+        nn.init.xavier_uniform_(self.a.unsqueeze(0))
+
+        self.phi = nn.LeakyReLU(negative_slope)
+
+        if learn_geometry:
+            self.log_s = nn.Parameter(torch.tensor(math.log(ball_radius)))
+        else:
+            self.register_buffer("log_s", torch.tensor(math.log(ball_radius)))
+
+    @property
+    def ball_radius(self) -> float:
+        return self.log_s.exp().item()
+
+    def _to_ball(self, lin_out: Tensor, s: float) -> Tensor:
+        """Lift a Euclidean projection into the ball: exp_o(·)  (= W ⊗_M lift)."""
+        return _exp_o(lin_out, s=s)
+
+    def forward(
+        self,
+        H_s: Tensor,
+        H_t: Tensor,
+        B: Tensor,
+    ) -> Tuple[Tensor, Tensor]:
+        """
+        Parameters
+        ----------
+        H_s : (N_s, d_s_in)   rank-s features
+        H_t : (N_t, d_t_in)   rank-t features
+        B   : (2, E)          incidence index [src (s-cell), tgt (t-cell)]
+
+        Returns
+        -------
+        K_t : (N_t, d_out)  forward  s→t  gyrobarycentric aggregation of q_j
+        K_s : (N_s, d_out)  reverse  t→s  gyro-adjoint (frame + measure corrected)
+        """
+        N_s, N_t = H_s.size(0), H_t.size(0)
+        src, tgt = B[0], B[1]
+        E = src.size(0)
+        Hh, hd = self.n_heads, self.head_dim
+        s = self.log_s.exp()
+        s_val = float(s.item())
+
+        # Ball points per head: p (rank-t), q (rank-s).
+        q = self._to_ball(self.W_s(H_s), s).view(N_s, Hh, hd)   # (N_s, H, hd)
+        p = self._to_ball(self.W_t(H_t), s).view(N_t, Hh, hd)   # (N_t, H, hd)
+
+        p_i = p[tgt]   # (E, H, hd)
+        q_j = q[src]   # (E, H, hd)
+
+        # Curved relative coordinate v_{i←j} = log_o((⊖p_i) ⊕ q_j).
+        v = _log_o(_mobius_add(-p_i, q_j, s=s_val), s=s_val)    # (E, H, hd)
+
+        # ── Forward s→t logit ────────────────────────────────────────────────
+        if self.isotropic:
+            # e_ij = −d_G(p_i, q_j)² / (8τ); with τ folded into a scale of 1.
+            e_fwd = -(_gyrodistance(p_i, q_j, s=s_val) ** 2) * (self.inv_sqrt_d / 8.0)
+        else:
+            e_fwd = self.phi((self.a.unsqueeze(0) * v).sum(-1) * self.inv_sqrt_d)
+        att_fwd = _scatter_softmax_2d(e_fwd, tgt, N_t)          # (E, H)
+
+        # Gyrobarycentric aggregation of q_j with attention weights (spec §2).
+        K_t = self._gyrobary_scatter(att_fwd, q_j, tgt, N_t, s_val)
+
+        # ── Reverse t→s logit (frame + measure corrections, spec §3) ─────────
+        # γ for the additive log-Jacobian; exponent 2·hd per the ball fiber dim.
+        log_gamma_p = -0.5 * (1.0 - (p_i * p_i).sum(-1) / (s * s)).clamp(min=1e-9).log()
+        log_gamma_q = -0.5 * (1.0 - (q_j * q_j).sum(-1) / (s * s)).clamp(min=1e-9).log()
+        jac = 2.0 * hd * (log_gamma_p - log_gamma_q)            # (E, H)
+
+        if self.isotropic:
+            # G_ij drops out inside the norm; gyrodistance is symmetric.
+            f_rev = -(_gyrodistance(p_i, q_j, s=s_val) ** 2) * (self.inv_sqrt_d / 8.0)
+        else:
+            # Mandatory gyration frame correction.  The reverse tangent
+            # coordinate is v_{j←i} = −G_ij v_{i←j}; the gyrogroup identity
+            #   log_o((⊖q)⊕p) = −gyr[q, ⊖p] · log_o((⊖p)⊕q)
+            # fixes G_ij = gyr[q_j, ⊖p_i] (verified to 2.5e-15, d=2..8).
+            #
+            # NOTE (deviation from spec §3.1): the spec writes
+            # "G_ij = gyr[p_i, ⊖q_j]", but that argument order does NOT satisfy
+            # the reverse-coordinate identity (numerically ~random, err ~3.2);
+            # it also disagrees with the spec's own §4 transport convention
+            # R_xy = gyr[h_y, ⊖h_x] (here the transported point p_i plays the
+            # role of h_x, so a = q_j, b = ⊖p_i).  We use the verified order.
+            Gv = _gyr_torch(q_j, -p_i, v, s=s_val)              # (E, H, hd)
+            f_rev = self.phi((self.a.unsqueeze(0) * (-Gv)).sum(-1) * self.inv_sqrt_d)
+        f_rev = f_rev + jac
+        att_rev = _scatter_softmax_2d(f_rev, src, N_s)          # (E, H)
+
+        K_s = self._gyrobary_scatter(att_rev, p_i, src, N_s, s_val)
+        return K_t, K_s
+
+    @staticmethod
+    def _gyrobary_scatter(
+        att: Tensor, pts: Tensor, index: Tensor, dim_size: int, s: float
+    ) -> Tensor:
+        """Scattered Einstein gyrobarycenter (spec §2) over a neighborhood.
+
+        gyrobary(w; v) = Σ_j w_j γ_{v_j} v_j / Σ_j w_j γ_{v_j}, per (group, head).
+        ``att`` : (E, H);  ``pts`` : (E, H, hd).
+        """
+        Hh, hd = pts.size(1), pts.size(2)
+        gamma = (1.0 - (pts * pts).sum(-1) / (s * s)).clamp(min=1e-9).rsqrt()  # (E,H)
+        w = (att * gamma).unsqueeze(-1)                        # (E, H, 1)
+        num = _scatter_add_nd(w * pts, index, dim_size)        # (G, H, hd)
+        den = _scatter_add_nd(w, index, dim_size).clamp(min=1e-12)  # (G, H, 1)
+        return (num / den).reshape(dim_size, Hh * hd)
+
+    def extra_repr(self) -> str:
+        return (f"d_s_in={self.d_s_in}, d_t_in={self.d_t_in}, d_out={self.d_out}, "
+                f"n_heads={self.n_heads}, ball_radius={self.ball_radius:.3f}, "
+                f"isotropic={self.isotropic}")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # Composable wrapper: HodgeletFilteredCCBlock
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -974,3 +1193,247 @@ class CCAttentionPushForwardImproved(nn.Module):
     def extra_repr(self) -> str:
         return (f"d_in={self.d_in}, d_out={self.d_out}, n_heads={self.n_heads}, "
                 f"scale={self.scale:.4f}, d_edge={self.d_edge}")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Fermionic CC attention neural operator
+# ══════════════════════════════════════════════════════════════════════════════
+
+def project_to_poincare_ball(x: Tensor, curvature: float = 1.0, eps: float = 1e-5) -> Tensor:
+    """Project vectors into the open Poincare ball of curvature ``curvature``."""
+    if curvature <= 0:
+        raise ValueError("curvature must be positive")
+    max_norm = (1.0 - eps) / math.sqrt(curvature)
+    norm = x.norm(dim=-1, keepdim=True).clamp_min(eps)
+    scale = torch.clamp(max_norm / norm, max=1.0)
+    return x * scale
+
+
+def poincare_log0(x: Tensor, curvature: float = 1.0, eps: float = 1e-7) -> Tensor:
+    """Logarithmic map at the origin for the Poincare ball."""
+    x = project_to_poincare_ball(x, curvature=curvature, eps=eps)
+    sqrt_c = math.sqrt(curvature)
+    norm = x.norm(dim=-1, keepdim=True).clamp_min(eps)
+    return torch.atanh((sqrt_c * norm).clamp(max=1.0 - eps)) * x / (sqrt_c * norm)
+
+
+def poincare_exp0(v: Tensor, curvature: float = 1.0, eps: float = 1e-7) -> Tensor:
+    """Exponential map at the origin for the Poincare ball."""
+    sqrt_c = math.sqrt(curvature)
+    norm = v.norm(dim=-1, keepdim=True).clamp_min(eps)
+    out = torch.tanh(sqrt_c * norm) * v / (sqrt_c * norm)
+    return project_to_poincare_ball(out, curvature=curvature, eps=eps)
+
+
+def mobius_scalar_mul(weight: Tensor, x: Tensor, curvature: float = 1.0) -> Tensor:
+    """Mobius scalar multiplication ``weight odot x`` at the origin."""
+    return poincare_exp0(weight * poincare_log0(x, curvature=curvature), curvature=curvature)
+
+
+def gyrobarycentric_aggregate(
+    values: Tensor,
+    weights: Tensor,
+    index: Tensor,
+    dim_size: int,
+    curvature: float = 1.0,
+) -> Tensor:
+    """Compute ``oplus_i weights_i odot values_i`` per target group."""
+    tangent = poincare_log0(values, curvature=curvature) * weights.unsqueeze(-1)
+    summed = _scatter_add_nd(tangent, index, dim_size)
+    return poincare_exp0(summed, curvature=curvature)
+
+
+def cell_intersection_size(cell_vertex_mask: Tensor, edge_index: Tensor) -> Tensor:
+    """Return ``|x cap y|`` for each directed edge ``x -> y``."""
+    mask = cell_vertex_mask.to(dtype=torch.bool)
+    src, tgt = edge_index[0], edge_index[1]
+    return (mask[src] & mask[tgt]).sum(dim=-1).to(dtype=torch.float32)
+
+
+def exterior_permutation_sign(source_cells: Tensor, target_cells: Tensor) -> Tensor:
+    """Sign of ``source_cell wedge target_cell`` relative to sorted order.
+
+    Inputs are padded integer tensors shaped ``(..., k)`` and ``(..., l)``.
+    Negative entries are treated as padding.  If a vertex appears in both
+    cells, the wedge product contains a duplicate basis vector and the sign is
+    zero.
+    """
+    if source_cells.shape[:-1] != target_cells.shape[:-1]:
+        raise ValueError("source_cells and target_cells must share batch dimensions")
+
+    src_valid = source_cells >= 0
+    tgt_valid = target_cells >= 0
+    duplicates = (
+        (source_cells.unsqueeze(-1) == target_cells.unsqueeze(-2))
+        & src_valid.unsqueeze(-1)
+        & tgt_valid.unsqueeze(-2)
+    ).any(dim=(-1, -2))
+    inversions = (
+        (source_cells.unsqueeze(-1) > target_cells.unsqueeze(-2))
+        & src_valid.unsqueeze(-1)
+        & tgt_valid.unsqueeze(-2)
+    ).sum(dim=(-1, -2))
+    sign = torch.where(inversions.remainder(2) == 0, 1.0, -1.0)
+    sign = sign.to(device=source_cells.device, dtype=torch.float32)
+    return torch.where(duplicates, torch.zeros_like(sign), sign)
+
+
+def wedge_pair(u: Tensor, v: Tensor) -> Tensor:
+    """Antisymmetric rank-2 exterior product ``u wedge v``."""
+    return u.unsqueeze(-1) * v.unsqueeze(-2) - v.unsqueeze(-1) * u.unsqueeze(-2)
+
+
+@dataclass
+class FermionicCCANOConfig:
+    """Configuration for :class:`FermionicCCAttentionNeuralOperator`."""
+
+    d_in: int
+    d_out: int
+    n_heads: int = 4
+    n_ranks: int = 8
+    rank_embed_dim: int = 16
+    dropout: float = 0.0
+    curvature: float = 1.0
+    use_gyro_aggregation: bool = True
+    use_fermionic_sign: bool = True
+    residual: bool = True
+
+
+class FermionicCCAttentionNeuralOperator(nn.Module):
+    """Rank-aware fermionic CC attention operator for tensor fields on cells.
+
+    The layer implements the consolidated math object ``T = (rho, S, P, E,
+    Gamma)`` on a combinatorial complex ``C = (S, X, rk)``.  It accepts one
+    feature vector per cell, arbitrary cell-to-cell relations, rank metadata,
+    and optional vertex membership for the rank/intersection structural bias.
+    """
+
+    def __init__(self, cfg: FermionicCCANOConfig) -> None:
+        super().__init__()
+        if cfg.d_out % cfg.n_heads != 0:
+            raise ValueError("d_out must be divisible by n_heads")
+        if cfg.curvature <= 0:
+            raise ValueError("curvature must be positive")
+
+        self.cfg = cfg
+        self.head_dim = cfg.d_out // cfg.n_heads
+        self.scale = self.head_dim ** -0.5
+
+        self.q_proj = nn.Linear(cfg.d_in, cfg.d_out, bias=False)
+        self.k_proj = nn.Linear(cfg.d_in, cfg.d_out, bias=False)
+        self.v_proj = nn.Linear(cfg.d_in, cfg.d_out, bias=False)
+        self.out_proj = nn.Linear(cfg.d_out, cfg.d_out)
+
+        self.rank_embed = nn.Embedding(cfg.n_ranks, cfg.rank_embed_dim)
+        phi_dim = 2 * cfg.rank_embed_dim + 3
+        self.rank_phi = nn.Sequential(
+            nn.Linear(phi_dim, cfg.rank_embed_dim),
+            nn.SiLU(),
+            nn.Linear(cfg.rank_embed_dim, cfg.n_heads),
+        )
+
+        self.dropout: nn.Module = nn.Dropout(cfg.dropout) if cfg.dropout > 0 else nn.Identity()
+        if cfg.residual and cfg.d_in != cfg.d_out:
+            self.residual_proj: nn.Module = nn.Linear(cfg.d_in, cfg.d_out, bias=False)
+        else:
+            self.residual_proj = nn.Identity()
+
+    def _structural_logits(
+        self,
+        ranks: Tensor,
+        edge_index: Tensor,
+        intersection: Tensor,
+    ) -> Tensor:
+        src, tgt = edge_index[0], edge_index[1]
+        src_rank = ranks[src].clamp(min=0, max=self.cfg.n_ranks - 1)
+        tgt_rank = ranks[tgt].clamp(min=0, max=self.cfg.n_ranks - 1)
+        src_emb = self.rank_embed(src_rank)
+        tgt_emb = self.rank_embed(tgt_rank)
+        rank_gap = (src_rank - tgt_rank).to(dtype=src_emb.dtype).unsqueeze(-1)
+        rank_sum = (src_rank + tgt_rank).to(dtype=src_emb.dtype).unsqueeze(-1)
+        inter = intersection.to(device=src_emb.device, dtype=src_emb.dtype).unsqueeze(-1)
+        phi_in = torch.cat([src_emb, tgt_emb, rank_gap, rank_sum, inter], dim=-1)
+        return self.rank_phi(phi_in)
+
+    def forward(
+        self,
+        cell_features: Tensor,
+        edge_index: Tensor,
+        ranks: Tensor,
+        cell_vertex_mask: Optional[Tensor] = None,
+        ordered_cells: Optional[Tensor] = None,
+        return_attention: bool = False,
+    ) -> Union[Tensor, Dict[str, Tensor]]:
+        n_cells = cell_features.size(0)
+        src, tgt = edge_index[0], edge_index[1]
+        heads = self.cfg.n_heads
+        head_dim = self.head_dim
+
+        q = self.q_proj(cell_features).view(n_cells, heads, head_dim)
+        k = self.k_proj(cell_features).view(n_cells, heads, head_dim)
+        v = self.v_proj(cell_features).view(n_cells, heads, head_dim)
+
+        content_logits = (q[tgt] * k[src]).sum(dim=-1) * self.scale
+        if cell_vertex_mask is None:
+            intersection = cell_features.new_zeros(src.size(0))
+        else:
+            intersection = cell_intersection_size(cell_vertex_mask, edge_index).to(cell_features.device)
+        logits = content_logits + self._structural_logits(ranks, edge_index, intersection)
+
+        attention = _scatter_softmax_2d(logits, tgt, n_cells)
+        attention = self.dropout(attention)
+
+        values = v[src]
+        fermionic_sign = None
+        if self.cfg.use_fermionic_sign and ordered_cells is not None:
+            fermionic_sign = exterior_permutation_sign(ordered_cells[src], ordered_cells[tgt]).to(
+                device=values.device,
+                dtype=values.dtype,
+            )
+            values = values * fermionic_sign.view(-1, 1, 1)
+
+        if self.cfg.use_gyro_aggregation:
+            gyro_values = project_to_poincare_ball(
+                values,
+                curvature=self.cfg.curvature,
+            )
+            gyro_update = gyrobarycentric_aggregate(
+                gyro_values,
+                attention,
+                tgt,
+                n_cells,
+                curvature=self.cfg.curvature,
+            )
+            update = gyro_update.reshape(n_cells, self.cfg.d_out)
+        else:
+            update = _scatter_add_nd(attention.unsqueeze(-1) * values, tgt, n_cells)
+            update = update.reshape(n_cells, self.cfg.d_out)
+
+        dT_dt = self.out_proj(update)
+        if self.cfg.residual:
+            output = self.residual_proj(cell_features) + dT_dt
+        else:
+            output = dT_dt
+
+        if not return_attention:
+            return output
+
+        result = {
+            "output": output,
+            "dT_dt": dT_dt,
+            "attention": attention,
+            "intersection": intersection,
+        }
+        if fermionic_sign is not None:
+            result["fermionic_sign"] = fermionic_sign
+        return result
+
+    def extra_repr(self) -> str:
+        return (
+            f"d_in={self.cfg.d_in}, d_out={self.cfg.d_out}, "
+            f"n_heads={self.cfg.n_heads}, n_ranks={self.cfg.n_ranks}, "
+            f"gyro={self.cfg.use_gyro_aggregation}, fermionic={self.cfg.use_fermionic_sign}"
+        )
+
+
+FermionicCombinatorialComplexAttentionNeuralOperator = FermionicCCAttentionNeuralOperator
