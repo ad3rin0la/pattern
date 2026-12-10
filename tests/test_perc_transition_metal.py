@@ -58,7 +58,7 @@ def test_independent_solver():
     assert mf.converged
     t=lambda a:torch.tensor(a,dtype=torch.float64)
     r=uhf(t(mf.get_hcore()),t(mol.intor("int2e")),t(mf.get_ovlp()),mol.nelectron,
-          spin=mol.spin,constant=mol.energy_nuc(),initial_density=t(mf.make_rdm1()))
+          spin=mol.spin,constant=mol.energy_nuc(),initial_density=t(mf.make_rdm1()),occupation="maximum_overlap",tolerance=1e-7)
     assert abs(float(r.energy)-mf.e_tot)<1e-7
 
 def test_training(tmp_path):
