@@ -23,6 +23,8 @@ class MultimodalPERC(nn.Module):
         self.encoder=MultimodalEncoder(width,r_on,r_off)
         self.base=PhysicalCCANN(width=width,kinds=order-1,fidelities=1,r_on=r_on,r_off=r_off)
         self.reference=StateReference(width)
+        from .orbital_tensors import OrbitalGaugeLayer
+        self.orbital_head=OrbitalGaugeLayer()
         self.fusion=nn.ModuleList(TensorModalFusion(width,rank) for _ in fidelities)
         self.resolution=ModalResolution(width)
         self.atomic_delta=nn.ModuleList(nn.Linear(width,1) for _ in fidelities)
@@ -48,6 +50,10 @@ class MultimodalPERC(nn.Module):
         if environment is not None:E=E+environment(R)
         if diagnostics:return E,dict(modalities=pred,corrections=torch.stack(parts),rank_gates=gates,order_weights=order_w,cost_proxy=cost)
         return E
+    def orbital_prediction(self,P,G):
+        """Optional low-fidelity tensors -> high-fidelity equivariant tensors."""
+        return self.orbital_head(P,G)
+
     def energy_forces(self,z,R,*,create_graph=False,**kwargs):
         if not R.requires_grad:R=R.detach().requires_grad_(True)
         E,d=self(z,R,diagnostics=True,**kwargs)
