@@ -27,3 +27,10 @@ jobs:
         run: python benchmarks/perc_cpu.py --isolated --system h2 --openmp --threads 2 --repeat 3 --profile perc.prof
       - name: Water performance and parity
         run: python benchmarks/perc_cpu.py --isolated --system water --openmp --threads 2 --repeat 2
+      - name: Native many-body resolution calibration
+        run: python benchmarks/perc_resolution.py --isolated --openmp --threads 2 --frames 5 --epochs 120 --output artifacts/perc_resolution.json --checkpoint artifacts/perc_resolution.pt
+      - name: Upload resolution reference data and trained score
+        uses: actions/upload-artifact@v4
+        with:
+          name: perc-resolution-calibration
+          path: artifacts/

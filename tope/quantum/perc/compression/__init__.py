@@ -25,3 +25,8 @@ def __getattr__(name):
     raise AttributeError(name)
 
 from .adaptive_operators import OperatorResolution,SmoothOperatorFamily,align_thc_permutation
+
+from .spectral import smooth_spectral_filter
+from .manybody_reference import ManyBodyReference,fragment_expansion,native_rhf_subset
+from .learned_resolution import (ResolutionCCANN,ResolutionRecord,normalized_errors,score_loss,
+    empirical_margin,learned_transitions,adaptive_prediction,adaptive_loss,evaluate_records)
