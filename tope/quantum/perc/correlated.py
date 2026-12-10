@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from scipy.sparse.linalg import LinearOperator,eigsh
 from .mps_solver import ProductTerm,fermion_string,expectation
+from .compression.mpo import MPO
 
 
 def molecular_terms(h,eri,*,threshold=0.):
@@ -88,21 +89,29 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
     Hermitian Hamiltonian. Sector block SVD, matrix-free local solves, no
     global dense state. Uncompressed product terms limit scaling.
     """
-    terms=tuple(terms);m=len(occupations)
-    if m<2 or m%2 or not terms or any(p not in (0,1) for p in occupations) or min(bond_dim,sweeps,local_limit)<1:
+    is_mpo=isinstance(terms,MPO)
+    m=len(occupations)
+    if m<2 or m%2 or any(p not in (0,1) for p in occupations) or min(bond_dim,sweeps,local_limit)<1:
         raise ValueError("invalid sector problem")
-    ref=terms[0].operators[0]
+    if is_mpo:
+        if len(terms.cores)!=m: raise ValueError("site count mismatch")
+        ref=terms.cores[0];grouped=terms.group_spin_pairs()
+    else:
+        terms=tuple(terms)
+        if not terms: raise ValueError("empty Hamiltonian")
+        ref=terms[0].operators[0]
+        if any(len(t.operators)!=m or any(o.shape!=(2,2) or o.dtype!=ref.dtype or o.device!=ref.device for o in t.operators) for t in terms):
+            raise ValueError("inconsistent product terms")
+        grouped=tuple(ProductTerm(t.coefficient,tuple(torch.kron(t.operators[i].contiguous(),t.operators[i+1].contiguous()) for i in range(0,m,2))) for t in terms)
     if ref.dtype!=torch.float64 or ref.device.type!="cpu": raise ValueError("real CPU float64 required")
-    if any(len(t.operators)!=m or any(o.shape!=(2,2) or o.dtype!=ref.dtype or o.device!=ref.device for o in t.operators) for t in terms):
-        raise ValueError("inconsistent product terms")
-    grouped=tuple(ProductTerm(t.coefficient,tuple(torch.kron(t.operators[i].contiguous(),t.operators[i+1].contiguous()) for i in range(0,m,2))) for t in terms)
+    def energy(psi): return grouped.expectation(psi).real if is_mpo else expectation(psi,grouped).real
     occ=[2*occupations[i]+occupations[i+1] for i in range(0,m,2)]
     n=len(occ);bonds=[[(0,0)]];tensors=[]
     for p in occ:
         a=ref.new_zeros(1,4,1);a[0,p,0]=1;tensors.append(a)
         bonds.append([_add(bonds[-1][0],_occ(p))])
     if n==1:
-        out=_split_spin_sites(tensors);e=expectation(out,terms).real
+        out=_split_spin_sites(tensors);e=energy(tensors)
         return e,out,[e]
     history=[]
     for _ in range(sweeps):
@@ -115,12 +124,16 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
                 cols=[_sub(b,_occ(q)) for q in range(4) for b in bonds[i+2]]
                 indices=torch.tensor([r*len(cols)+c for r,a in enumerate(rows) for c,b in enumerate(cols) if a==b],dtype=torch.long)
                 if not len(indices): raise RuntimeError("empty sector")
-                local=_local_terms(tensors,grouped,i)
+                local=grouped.local_action(tensors,i) if is_mpo else _local_terms(tensors,grouped,i)
                 def matvec(v):
                     x=ref.new_zeros(size);x[indices]=torch.as_tensor(v,dtype=ref.dtype)
-                    x=x.reshape(shape);y=torch.zeros_like(x)
-                    for w,L,A,B,R in local:
-                        y+=w*torch.einsum("ab,pq,rs,ij,bqsj->apri",L,A,B,R,x)
+                    x=x.reshape(shape)
+                    if is_mpo:
+                        y=local(x)
+                    else:
+                        y=torch.zeros_like(x)
+                        for w,L,A,B,R in local:
+                            y+=w*torch.einsum("ab,pq,rs,ij,bqsj->apri",L,A,B,R,x)
                     return y.flatten()[indices].detach().numpy()
                 if len(indices)==1:
                     vec=np.ones(1)
@@ -147,6 +160,6 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
                     V[idx,cc]=vh[j]*(v/norm if forward else 1)
                     charges.append(charge)
                 tensors[i]=U.reshape(dl,4,len(keep));tensors[i+1]=V.reshape(len(keep),4,dr);bonds[i+1]=charges
-        e=expectation(tensors,grouped).real;history.append(e)
+        e=energy(tensors);history.append(e)
         if len(history)>1 and abs(history[-1]-history[-2])<tolerance: break
     return history[-1],_split_spin_sites(tensors),history
