@@ -79,7 +79,7 @@ def modal_physical_policy(model,z,cells,descriptors,resolutions,*,charge=0,spin=
     do not pass discontinuous precision rounding or history-dependent ranks.
     """
     import math
-    from .compression.smooth_resolution import SmoothResolution,Transition
+    from .compression.smooth_resolution import SmoothResolution
     if model.training or descriptors.shape!=(len(resolutions),6) or len(resolutions)<2 or math.isnan(margin) or margin<0:
         raise ValueError("frozen model and matching chart metadata required")
     desc=descriptors.detach().clone()
@@ -88,5 +88,5 @@ def modal_physical_policy(model,z,cells,descriptors,resolutions,*,charge=0,spin=
         if math.isinf(margin):return x.sum()*0+1.
         g=smoothstep((v-math.log1p(.5))/(math.log(2)-math.log1p(.5)))
         return 1-(1-g[0])*(1-g[1])
-    transitions=[Transition(lambda x,i=i:score(x,i),0.,1.) for i in range(len(resolutions)-1)]
+    transitions=[lambda x,i=i:score(x,i) for i in range(len(resolutions)-1)]
     return SmoothResolution(resolutions,transitions,reference=reference,energy_tol=energy_tol,force_tol=force_tol)
