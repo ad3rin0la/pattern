@@ -24,7 +24,8 @@ def test_compact_tt_gradient():
         m.rank_controller.head[-1].bias.copy_(torch.tensor([.1,-2.,.5]*4,dtype=torch.float64))
     x=torch.randn(5,5,6,dtype=torch.float64,requires_grad=True)
     a,g=m(x);b,h=m(x,compact=True)
-    assert (g!=0).sum(-1).max()==2
+    assert (g[:,:4]!=0).sum(-1).max()==2
+    assert g.shape==(5,10,4)
     assert torch.allclose(a,b,atol=1e-12)
     assert torch.allclose(torch.autograd.grad(a.sum(),x,retain_graph=True)[0],torch.autograd.grad(b.sum(),x)[0],atol=1e-10)
 
