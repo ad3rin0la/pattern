@@ -226,13 +226,13 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
     z=tuple(int(x) for x in atomic_numbers)
     if not z or any(x<1 for x in z) or int(charge)!=charge:
         raise ValueError("invalid atomic numbers or molecular charge")
-    R=np.asarray(torch.as_tensor(positions).detach().cpu(),dtype=float)
+    R=np.asarray(torch.as_tensor(positions,dtype=torch.float64).detach().cpu(),dtype=float)
     if R.shape!=(len(z),3) or not np.isfinite(R).all():
         raise ValueError("expected finite (N,3) positions")
     if (mm_positions is None)!=(mm_charges is None):
         raise ValueError("MM positions and charges must be supplied together")
-    M=np.empty((0,3)) if mm_positions is None else np.asarray(torch.as_tensor(mm_positions).detach().cpu(),dtype=float)
-    q=np.empty(0) if mm_charges is None else np.asarray(torch.as_tensor(mm_charges).detach().cpu(),dtype=float)
+    M=np.empty((0,3)) if mm_positions is None else np.asarray(torch.as_tensor(mm_positions,dtype=torch.float64).detach().cpu(),dtype=float)
+    q=np.empty(0) if mm_charges is None else np.asarray(torch.as_tensor(mm_charges,dtype=torch.float64).detach().cpu(),dtype=float)
     if q.ndim!=1 or M.shape!=(len(q),3) or not np.isfinite(M).all() or not np.isfinite(q).all():
         raise ValueError("invalid point charges")
     constant=0.

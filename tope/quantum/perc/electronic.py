@@ -1,8 +1,8 @@
 """Native integral-driven closed-shell SCF, no external quantum solver.
 
 All inputs in atomic units; ERIs in spatial chemists' notation (pq|rs).
-Integral generation, analytic nuclear derivatives, open-shell methods and
-periodic embedding are separate work. This is a molecular RHF reference path.
+Native molecular integral generation is available in .integrals. Analytic
+nuclear derivatives, open-shell methods and periodic embedding are separate work. This is a molecular RHF reference path.
 """
 from dataclasses import dataclass
 import torch

@@ -32,9 +32,10 @@ print(r.energy)
 ```
 
 ## Development roadmap
-1. Native Gaussian integral generation (overlap, kinetic, nuclear attraction,
-   ERIs, point-charge attraction and derivatives), basis parsing, spin and
-   DFT functional implementation; analytic gradients including Pulay terms.
+1. Native Cartesian Gaussian integral generation, point-charge electrostatics,
+   basis parsing and geometry-driven RHF are now implemented; see
+   [native integral documentation](perc_integrals.md). Analytic derivatives
+   including Pulay terms, spin and DFT remain future work.
 2. Native electronic Hamiltonian to compressed MPO, particle-number/spin
    symmetry, iterative local eigensolvers, discarded weight, RDMs, orbital
    optimization and gauge tracking. Benchmark against independent references.
