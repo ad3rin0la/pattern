@@ -147,6 +147,8 @@ force-trained potential or molecular-dynamics validation.
 
 ### PERC — Persistent Energetic Response Complex
 
+**General multimodal PERC:** [architecture, adaptive tensor ranks, multifidelity training and benchmarks](docs/perc_multimodal.md). The core package now provides `MultimodalPERC` for finite atomistic systems, with conservative energy/force prediction and optional electronic supervision.
+
 PERC (`tope.quantum.perc`) is the molecular energetics and electronic-structure
 research framework within Pattern. It represents physical interactions as
 arbitrary-order cells, resolves electronic and mechanical response, and
