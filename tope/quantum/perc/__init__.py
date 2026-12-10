@@ -27,3 +27,11 @@ from .correlated import molecular_terms, ao_to_mo, sector_dmrg, reduced_density_
 from .embedding import polarizable_rhf, field_integrals
 from .diabatic import DiabaticCCANN
 __all__ += ["rks", "molecular_rks", "lda_xc", "box_grid", "ao_values", "rhf_analytic_forces", "molecular_terms", "ao_to_mo", "sector_dmrg", "reduced_density_matrices", "polarizable_rhf", "field_integrals", "DiabaticCCANN"]
+
+from .open_shell import UHFResult, uhf, molecular_uhf
+from .metal_gradients import lagrangian_forces, uhf_analytic_forces
+from .metal_reference import QuantumResult, reference_energy, nuclear_gradient
+from .metal_qmmm import LinkAtom, boundary_geometry, project_link_gradient, additive_energy, additive_forces
+__all__ += ["UHFResult", "uhf", "molecular_uhf", "lagrangian_forces", "uhf_analytic_forces",
+            "QuantumResult", "reference_energy", "nuclear_gradient", "LinkAtom", "boundary_geometry",
+            "project_link_gradient", "additive_energy", "additive_forces"]
