@@ -73,3 +73,12 @@ def test_training(tmp_path):
     assert np.isfinite(report["test"]["force_rmse_eV_per_angstrom"])
     rows[2]["group"]=rows[0]["group"];path.write_text("\n".join(map(json.dumps,rows)))
     with pytest.raises(ValueError):load_records(path)
+
+def test_native_uhf_analytic_gradient():
+    from tope.quantum.perc import uhf_analytic_forces
+    z=[1,1];R=np.array([[0.,0.,0.],[0.,0.,1.4]])
+    opts=dict(spin=1,charge=1,mm_positions=[[3.,0.,0.]],mm_charges=[.1])
+    _,f,m=uhf_analytic_forces(z,R,**opts)
+    g,_=nuclear_gradient(lambda x:molecular_uhf(z,x,**opts).energy,R,refine=False)
+    assert np.allclose(f,-g,atol=2e-6)
+    assert np.allclose(f.sum(0)+m.sum(0),0,atol=1e-8)
