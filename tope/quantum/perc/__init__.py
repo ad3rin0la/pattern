@@ -35,3 +35,11 @@ from .metal_qmmm import LinkAtom, boundary_geometry, project_link_gradient, addi
 __all__ += ["UHFResult", "uhf", "molecular_uhf", "lagrangian_forces", "uhf_analytic_forces",
             "QuantumResult", "reference_energy", "nuclear_gradient", "LinkAtom", "boundary_geometry",
             "project_link_gradient", "additive_energy", "additive_forces"]
+
+from .orbital_response import orbital_stability, state_specific_uhf, response_gradient
+from .spin_dmrg_scf import dmrg_scf, DMRGSCFResult
+from .multireference import multireference_energy, spin_orbit_one_body, state_interaction
+from .periodic_polarization import ewald_charge_energy, periodic_dipole_kernel, polarizable_periodic
+__all__ += ["orbital_stability", "state_specific_uhf", "response_gradient", "dmrg_scf", "DMRGSCFResult",
+            "multireference_energy", "spin_orbit_one_body", "state_interaction", "ewald_charge_energy",
+            "periodic_dipole_kernel", "polarizable_periodic"]
