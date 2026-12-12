@@ -67,3 +67,6 @@ from .general_manybody_tensor import TensorFit, fit_tensor, refine_tensor, spars
 from .fragment_learning import FragmentManyBody, train_fragments
 __all__ += ["periodic_image_energy","torus_spread","axilrod_teller_kernel","TensorFit",
             "fit_tensor","refine_tensor","sparse_exact_contract","FragmentManyBody","train_fragments"]
+
+from .general_manybody_tensor import GeneralTensorEnergy
+__all__ += ["GeneralTensorEnergy"]
