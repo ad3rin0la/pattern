@@ -33,7 +33,7 @@ class MultimodalPERC(nn.Module):
         self.state_delta=nn.ModuleList(StateReference(width) for _ in fidelities)
         from .nonlocal_modal_fusion import GlobalManyBodyFusion
         self.global_fusion=nn.ModuleList(GlobalManyBodyFusion(width,global_rank,max_order=global_order,local_order=order,near_on=r_on,near_off=r_off) for _ in fidelities) if global_order else nn.ModuleList()
-    def forward(self,z,R,*,charge=0,spin=0,fidelity=None,cells=None,provider=None,diagnostics=False,compact=False,cell=None,environment=None,global_complex=None,periodic_manybody=None):
+    def forward(self,z,R,*,charge=0,spin=0,fidelity=None,cells=None,provider=None,diagnostics=False,compact=False,cell=None,environment=None,global_complex=None,periodic_manybody=None,general_tensor=None):
         from .foundation import PhysicalCell
         level=len(self.fidelities)-1 if fidelity is None else (self.fidelities.index(fidelity) if isinstance(fidelity,str) else fidelity)
         if not 0<=level<len(self.fidelities):raise ValueError("invalid fidelity")
@@ -56,6 +56,7 @@ class MultimodalPERC(nn.Module):
                 term=term+ge;global_parts.append(gd["global_by_order"]);global_activity=global_activity+gd["global_activity"]
             E=E+term;parts.append(term);gates.append(g)
             cost=cost+activity_proxy(order_w,g,cut)
+        if general_tensor is not None:E=E+general_tensor(R)
         if environment is not None:E=E+environment(R)
         if periodic_manybody is not None:
             if cell is None:raise ValueError("periodic image correction requires cell")
