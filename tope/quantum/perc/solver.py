@@ -41,11 +41,26 @@ class PERCSolver:
         if not R.is_floating_point():R=R.double()
         if z.ndim!=1 or not len(z) or R.shape!=(len(z),3) or ((z<1)|(z>118)).any() or not torch.isfinite(R).all():
             raise ValueError("invalid molecular geometry")
-        if method=="auto":method="multimodal" if self.model is not None else ("rhf" if spin==0 else "pyscf:uhf")
+        if method=="auto":
+            from .observable_potential import ObservablePERC
+            method="observable" if isinstance(self.model,ObservablePERC) else "multimodal" if self.model is not None else ("rhf" if spin==0 else "pyscf:uhf")
         if method in self.backends:
             out=self.backends[method](z,R,forces=forces,charge=charge,spin=spin,**options)
             if not isinstance(out,SolverResult):raise TypeError("backend must return SolverResult")
             return out
+        if method=="observable":
+            from .observable_potential import ObservablePERC
+            if not isinstance(self.model,ObservablePERC):raise ValueError("trained observable potential not bound")
+            if spin!=0:raise ValueError("open-shell state not supported by current observable pilot")
+            x=R.to(next(self.model.parameters()));z=z.to(x.device)
+            groups=options.pop("groups",[[i] for i in range(len(z))])
+            charges=options.get("charges")
+            if charges is not None and abs(sum(charges)-charge)>1e-8:raise ValueError("fragment charges disagree with total")
+            if charge and charges is None:raise ValueError("charged calculation requires fragment charges")
+            self.model.eval()
+            if forces:e,f,d=self.model.energy_forces(z,x,groups,**options)
+            else:e,d=self.model(z,x,groups,diagnostics=True,**options);f=None
+            return SolverResult(e.detach(),None if f is None else f.detach(),method,"learned",self.reference,d)
         if method=="multimodal":
             if self.model is None:raise ValueError("trained multimodal model not bound")
             x=R.to(next(self.model.parameters()));z=z.to(x.device)
