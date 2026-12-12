@@ -33,6 +33,10 @@ def sample_losses(model,row,*,training=True,force_weight=1.,aux_weight=.1,cost_w
     z=torch.tensor(row["z"],dtype=torch.long)
     R=torch.tensor(row["positions"],dtype=next(model.parameters()).dtype,requires_grad=True)
     kw=dict(charge=row.get("charge",0),spin=row.get("spin",0),fidelity=row["fidelity"])
+    if getattr(model,"global_order",0):
+        from .global_complex import GlobalComplex
+        if "global_groups" not in row:raise ValueError("fixed global_groups required for global training")
+        kw["global_complex"]=GlobalComplex.from_groups(row["global_groups"],len(z))
     if row.get("forces") is not None:
         E,F,d=model.energy_forces(z,R,create_graph=training,**kw)
         fl=force_weight*(F-R.new_tensor(row["forces"])).square().mean()
