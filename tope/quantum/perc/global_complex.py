@@ -24,6 +24,14 @@ class GlobalComplex:
                     raise ValueError("children must partition parent")
                 for d in c.children:validate(d)
         validate(root)
+        self._paths={}
+        def paths(c,prefix):
+            p=prefix+(c,)
+            if c.children:
+                for d in c.children:paths(d,p)
+            else:
+                for i in c.sites:self._paths[i]=p
+        paths(root,())
     @classmethod
     def from_geometry(cls,R,*,leaf_size=16):
         if R.ndim!=2 or R.shape[1]!=3 or not len(R) or leaf_size<1 or not torch.isfinite(R).all():
@@ -90,11 +98,10 @@ class GlobalComplex:
         s=tuple(sites);target=set(s)
         if not target or len(target)!=len(s) or min(target)<0 or max(target)>=self.natoms:
             raise ValueError("invalid interaction sites")
-        c=self.root
-        while c.children:
-            child=next((d for d in c.children if target.issubset(d.sites)),None)
-            if child is None:break
-            c=child
+        paths=[self._paths[i] for i in s];c=self.root
+        for level in zip(*paths):
+            if not all(d is level[0] for d in level):break
+            c=level[0]
         return c
 
     def order_counts(self,max_order):
