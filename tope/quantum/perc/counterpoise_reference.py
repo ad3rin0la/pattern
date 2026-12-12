@@ -107,9 +107,10 @@ def block2_factory(executable,*,bond_dim=256,threads=1,memory_gb=4,scratch=None)
     from pyscf import dmrgscf
     from pyscf.dmrgscf import settings
     settings.BLOCKEXE=executable
+    settings.MPIPREFIX=''
     def factory(mol):
         solver=dmrgscf.DMRGCI(mol,maxM=bond_dim,tol=1e-8)
-        solver.threads=threads;solver.memory=memory_gb
+        solver.threads=threads;solver.memory=memory_gb;solver.spin=mol.spin
         solver.runtimeDir=tempfile.mkdtemp(prefix="perc-dmrg-",dir=scratch)
         solver.scratchDirectory=solver.runtimeDir
         return solver
