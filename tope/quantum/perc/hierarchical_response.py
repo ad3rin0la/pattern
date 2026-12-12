@@ -100,3 +100,33 @@ class HierarchicalResponse:
         B=np.asarray(sources);A=B if observables is None else np.asarray(observables)
         result=self.solve(B,**kwargs)
         return A.conj().T@result.action,result
+
+
+def nonlinear_response(response,sources,vertices,*,frequencies=None,shift=0.,rtol=1e-9,max_order=6):
+    """Mixed response derivatives for A x + sum V_k(x^k)/k! = source.
+
+    vertices[k] is a symmetric k-linear map returning a source vector.
+    Recurrence sums set partitions of labelled source indices; frequency
+    for each subset is the sum of input frequencies. No dense response
+    tensor is constructed; cost grows combinatorially with requested order.
+    """
+    from itertools import combinations
+    from .global_cumulants import set_partitions
+    B=tuple(np.asarray(b,dtype=complex) for b in sources);n=len(B)
+    if not 1<=n<=max_order or any(b.shape!=(response.n,) for b in B):raise ValueError("invalid source order/shape")
+    w=[0.]*n if frequencies is None else list(frequencies)
+    if len(w)!=n or not np.isfinite(w).all():raise ValueError("invalid frequencies")
+    out={};reports={}
+    for k in range(1,n+1):
+        for s in combinations(range(n),k):
+            if k==1:b=B[s[0]]
+            else:
+                b=np.zeros(response.n,dtype=complex)
+                for p in set_partitions(s):
+                    if len(p)<2 or len(p) not in vertices:continue
+                    v=np.asarray(vertices[len(p)](*(out[tuple(sorted(t))] for t in p)),dtype=complex)
+                    if v.shape!=b.shape or not np.isfinite(v).all():raise ValueError("invalid nonlinear vertex")
+                    b=b-v
+            ans=response.solve(b,omega=sum(w[i] for i in s),shift=shift,rtol=rtol)
+            out[s]=ans.action;reports[s]=ans
+    return out,reports
