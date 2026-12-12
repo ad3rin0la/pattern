@@ -1,0 +1,1170 @@
+[
+  {
+    "id": "water3-0-mp2",
+    "family": "water-trimer",
+    "split": "train",
+    "kind": "fragment",
+    "z": [
+      8,
+      1,
+      1,
+      8,
+      1,
+      1,
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0.76,
+        0,
+        0.59
+      ],
+      [
+        -0.76,
+        0,
+        0.59
+      ],
+      [
+        0,
+        0,
+        2.9
+      ],
+      [
+        0.76,
+        0,
+        3.4899999999999998
+      ],
+      [
+        -0.76,
+        0,
+        3.4899999999999998
+      ],
+      [
+        2.9,
+        0,
+        1.45
+      ],
+      [
+        3.66,
+        0,
+        2.04
+      ],
+      [
+        2.1399999999999997,
+        0,
+        2.04
+      ]
+    ],
+    "fragments": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        3,
+        4,
+        5
+      ],
+      [
+        6,
+        7,
+        8
+      ]
+    ],
+    "fragment_charges": [
+      0,
+      0,
+      0
+    ],
+    "method": "mp2",
+    "options": {
+      "basis": "sto-3g",
+      "forces": false
+    },
+    "subset_options": []
+  },
+  {
+    "id": "water3-0-ccsd(t)",
+    "family": "water-trimer",
+    "split": "train",
+    "kind": "fragment",
+    "z": [
+      8,
+      1,
+      1,
+      8,
+      1,
+      1,
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0.76,
+        0,
+        0.59
+      ],
+      [
+        -0.76,
+        0,
+        0.59
+      ],
+      [
+        0,
+        0,
+        2.9
+      ],
+      [
+        0.76,
+        0,
+        3.4899999999999998
+      ],
+      [
+        -0.76,
+        0,
+        3.4899999999999998
+      ],
+      [
+        2.9,
+        0,
+        1.45
+      ],
+      [
+        3.66,
+        0,
+        2.04
+      ],
+      [
+        2.1399999999999997,
+        0,
+        2.04
+      ]
+    ],
+    "fragments": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        3,
+        4,
+        5
+      ],
+      [
+        6,
+        7,
+        8
+      ]
+    ],
+    "fragment_charges": [
+      0,
+      0,
+      0
+    ],
+    "method": "ccsd(t)",
+    "options": {
+      "basis": "sto-3g",
+      "forces": false
+    },
+    "subset_options": []
+  },
+  {
+    "id": "saltwater-0",
+    "family": "sodium-chloride-water",
+    "split": "validation",
+    "kind": "fragment",
+    "z": [
+      11,
+      17,
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        2.9,
+        0,
+        0
+      ],
+      [
+        0,
+        2.9,
+        0
+      ],
+      [
+        0.76,
+        2.9,
+        0.59
+      ],
+      [
+        -0.76,
+        2.9,
+        0.59
+      ]
+    ],
+    "fragments": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2,
+        3,
+        4
+      ]
+    ],
+    "fragment_charges": [
+      1,
+      -1,
+      0
+    ],
+    "method": "mp2",
+    "options": {
+      "basis": "sto-3g",
+      "forces": false
+    },
+    "subset_options": []
+  },
+  {
+    "id": "znwater-0",
+    "family": "zinc-water2",
+    "split": "test",
+    "kind": "fragment",
+    "z": [
+      30,
+      8,
+      1,
+      1,
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        2.1
+      ],
+      [
+        0.76,
+        0,
+        2.69
+      ],
+      [
+        -0.76,
+        0,
+        2.69
+      ],
+      [
+        0,
+        0,
+        -2.1
+      ],
+      [
+        0.76,
+        0,
+        -1.5100000000000002
+      ],
+      [
+        -0.76,
+        0,
+        -1.5100000000000002
+      ]
+    ],
+    "fragments": [
+      [
+        0
+      ],
+      [
+        1,
+        2,
+        3
+      ],
+      [
+        4,
+        5,
+        6
+      ]
+    ],
+    "fragment_charges": [
+      2,
+      0,
+      0
+    ],
+    "method": "rhf",
+    "options": {
+      "basis": "sto-3g",
+      "forces": false
+    },
+    "subset_options": []
+  },
+  {
+    "id": "h2mr-0-casscf",
+    "family": "stretched-h2",
+    "split": "train",
+    "kind": "fragment",
+    "z": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1.3
+      ],
+      [
+        3,
+        0,
+        0
+      ],
+      [
+        3,
+        0,
+        1.3
+      ]
+    ],
+    "fragments": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "fragment_charges": [
+      0,
+      0
+    ],
+    "method": "casscf",
+    "options": {
+      "basis": "6-31g",
+      "forces": false
+    },
+    "subset_options": [
+      {
+        "subset": [
+          0
+        ],
+        "options": {
+          "active": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "subset": [
+          1
+        ],
+        "options": {
+          "active": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "subset": [
+          0,
+          1
+        ],
+        "options": {
+          "active": [
+            4,
+            4
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "h2mr-0-nevpt2",
+    "family": "stretched-h2",
+    "split": "train",
+    "kind": "fragment",
+    "z": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1.3
+      ],
+      [
+        3,
+        0,
+        0
+      ],
+      [
+        3,
+        0,
+        1.3
+      ]
+    ],
+    "fragments": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "fragment_charges": [
+      0,
+      0
+    ],
+    "method": "nevpt2",
+    "options": {
+      "basis": "6-31g",
+      "forces": false
+    },
+    "subset_options": [
+      {
+        "subset": [
+          0
+        ],
+        "options": {
+          "active": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "subset": [
+          1
+        ],
+        "options": {
+          "active": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "subset": [
+          0,
+          1
+        ],
+        "options": {
+          "active": [
+            4,
+            4
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "periodic-h2-0",
+    "family": "periodic-h2",
+    "split": "train",
+    "kind": "periodic",
+    "z": [
+      1,
+      1
+    ],
+    "positions": [
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        2,
+        2,
+        2.7
+      ]
+    ],
+    "cell": [
+      5,
+      5,
+      5
+    ],
+    "method": "pbe",
+    "options": {
+      "pseudo": "gth-pbe",
+      "mesh": [
+        17,
+        17,
+        17
+      ],
+      "forces": true
+    }
+  },
+  {
+    "id": "periodic-water-0",
+    "family": "periodic-water",
+    "split": "test",
+    "kind": "periodic",
+    "z": [
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        2.76,
+        2,
+        2.59
+      ],
+      [
+        1.24,
+        2,
+        2.59
+      ]
+    ],
+    "cell": [
+      5.5,
+      5.5,
+      5.5
+    ],
+    "method": "pbe",
+    "options": {
+      "pseudo": "gth-pbe",
+      "mesh": [
+        21,
+        21,
+        21
+      ],
+      "forces": false
+    }
+  },
+  {
+    "id": "water3-1-mp2",
+    "family": "water-trimer",
+    "split": "train",
+    "kind": "fragment",
+    "z": [
+      8,
+      1,
+      1,
+      8,
+      1,
+      1,
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0.76,
+        0,
+        0.59
+      ],
+      [
+        -0.76,
+        0,
+        0.59
+      ],
+      [
+        0,
+        0,
+        3.3
+      ],
+      [
+        0.76,
+        0,
+        3.8899999999999997
+      ],
+      [
+        -0.76,
+        0,
+        3.8899999999999997
+      ],
+      [
+        3.3,
+        0,
+        1.65
+      ],
+      [
+        4.06,
+        0,
+        2.2399999999999998
+      ],
+      [
+        2.54,
+        0,
+        2.2399999999999998
+      ]
+    ],
+    "fragments": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        3,
+        4,
+        5
+      ],
+      [
+        6,
+        7,
+        8
+      ]
+    ],
+    "fragment_charges": [
+      0,
+      0,
+      0
+    ],
+    "method": "mp2",
+    "options": {
+      "basis": "sto-3g",
+      "forces": false
+    },
+    "subset_options": []
+  },
+  {
+    "id": "water3-1-ccsd(t)",
+    "family": "water-trimer",
+    "split": "train",
+    "kind": "fragment",
+    "z": [
+      8,
+      1,
+      1,
+      8,
+      1,
+      1,
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0.76,
+        0,
+        0.59
+      ],
+      [
+        -0.76,
+        0,
+        0.59
+      ],
+      [
+        0,
+        0,
+        3.3
+      ],
+      [
+        0.76,
+        0,
+        3.8899999999999997
+      ],
+      [
+        -0.76,
+        0,
+        3.8899999999999997
+      ],
+      [
+        3.3,
+        0,
+        1.65
+      ],
+      [
+        4.06,
+        0,
+        2.2399999999999998
+      ],
+      [
+        2.54,
+        0,
+        2.2399999999999998
+      ]
+    ],
+    "fragments": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        3,
+        4,
+        5
+      ],
+      [
+        6,
+        7,
+        8
+      ]
+    ],
+    "fragment_charges": [
+      0,
+      0,
+      0
+    ],
+    "method": "ccsd(t)",
+    "options": {
+      "basis": "sto-3g",
+      "forces": false
+    },
+    "subset_options": []
+  },
+  {
+    "id": "saltwater-1",
+    "family": "sodium-chloride-water",
+    "split": "validation",
+    "kind": "fragment",
+    "z": [
+      11,
+      17,
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        3.3,
+        0,
+        0
+      ],
+      [
+        0,
+        3.3,
+        0
+      ],
+      [
+        0.76,
+        3.3,
+        0.59
+      ],
+      [
+        -0.76,
+        3.3,
+        0.59
+      ]
+    ],
+    "fragments": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2,
+        3,
+        4
+      ]
+    ],
+    "fragment_charges": [
+      1,
+      -1,
+      0
+    ],
+    "method": "mp2",
+    "options": {
+      "basis": "sto-3g",
+      "forces": false
+    },
+    "subset_options": []
+  },
+  {
+    "id": "znwater-1",
+    "family": "zinc-water2",
+    "split": "test",
+    "kind": "fragment",
+    "z": [
+      30,
+      8,
+      1,
+      1,
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        2.3000000000000003
+      ],
+      [
+        0.76,
+        0,
+        2.89
+      ],
+      [
+        -0.76,
+        0,
+        2.89
+      ],
+      [
+        0,
+        0,
+        -2.3000000000000003
+      ],
+      [
+        0.76,
+        0,
+        -1.7100000000000004
+      ],
+      [
+        -0.76,
+        0,
+        -1.7100000000000004
+      ]
+    ],
+    "fragments": [
+      [
+        0
+      ],
+      [
+        1,
+        2,
+        3
+      ],
+      [
+        4,
+        5,
+        6
+      ]
+    ],
+    "fragment_charges": [
+      2,
+      0,
+      0
+    ],
+    "method": "rhf",
+    "options": {
+      "basis": "sto-3g",
+      "forces": false
+    },
+    "subset_options": []
+  },
+  {
+    "id": "h2mr-1-casscf",
+    "family": "stretched-h2",
+    "split": "train",
+    "kind": "fragment",
+    "z": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1.5
+      ],
+      [
+        3,
+        0,
+        0
+      ],
+      [
+        3,
+        0,
+        1.5
+      ]
+    ],
+    "fragments": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "fragment_charges": [
+      0,
+      0
+    ],
+    "method": "casscf",
+    "options": {
+      "basis": "6-31g",
+      "forces": false
+    },
+    "subset_options": [
+      {
+        "subset": [
+          0
+        ],
+        "options": {
+          "active": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "subset": [
+          1
+        ],
+        "options": {
+          "active": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "subset": [
+          0,
+          1
+        ],
+        "options": {
+          "active": [
+            4,
+            4
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "h2mr-1-nevpt2",
+    "family": "stretched-h2",
+    "split": "train",
+    "kind": "fragment",
+    "z": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1.5
+      ],
+      [
+        3,
+        0,
+        0
+      ],
+      [
+        3,
+        0,
+        1.5
+      ]
+    ],
+    "fragments": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "fragment_charges": [
+      0,
+      0
+    ],
+    "method": "nevpt2",
+    "options": {
+      "basis": "6-31g",
+      "forces": false
+    },
+    "subset_options": [
+      {
+        "subset": [
+          0
+        ],
+        "options": {
+          "active": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "subset": [
+          1
+        ],
+        "options": {
+          "active": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "subset": [
+          0,
+          1
+        ],
+        "options": {
+          "active": [
+            4,
+            4
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "periodic-h2-1",
+    "family": "periodic-h2",
+    "split": "train",
+    "kind": "periodic",
+    "z": [
+      1,
+      1
+    ],
+    "positions": [
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        2,
+        2,
+        2.8000000000000003
+      ]
+    ],
+    "cell": [
+      5,
+      5,
+      5
+    ],
+    "method": "pbe",
+    "options": {
+      "pseudo": "gth-pbe",
+      "mesh": [
+        17,
+        17,
+        17
+      ],
+      "forces": true
+    }
+  },
+  {
+    "id": "periodic-water-1",
+    "family": "periodic-water",
+    "split": "test",
+    "kind": "periodic",
+    "z": [
+      8,
+      1,
+      1
+    ],
+    "positions": [
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        2.76,
+        2,
+        2.59
+      ],
+      [
+        1.24,
+        2,
+        2.59
+      ]
+    ],
+    "cell": [
+      6,
+      6,
+      6
+    ],
+    "method": "pbe",
+    "options": {
+      "pseudo": "gth-pbe",
+      "mesh": [
+        21,
+        21,
+        21
+      ],
+      "forces": false
+    }
+  }
+]
