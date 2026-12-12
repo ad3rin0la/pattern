@@ -108,7 +108,7 @@ def main():
     from pyscf import lib
     lib.num_threads(1);torch.set_num_threads(1)
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--data",type=Path,required=True);p.add_argument("--checkpoint",type=Path,required=True)
-    p.add_argument("--frames",type=int,default=3);p.add_argument("--epochs",type=int,default=40);p.add_argument("--manifest-data",type=Path);p.add_argument("--cp-jets",type=Path);a=p.parse_args()
+    p.add_argument("--hybrid-tt",action="store_true");p.add_argument("--frames",type=int,default=3);p.add_argument("--epochs",type=int,default=40);p.add_argument("--manifest-data",type=Path);p.add_argument("--cp-jets",type=Path);a=p.parse_args()
     rows=generate(a.frames);aux=[]
     if a.manifest_data:aux+=adapt_manifest(a.manifest_data)
     if a.cp_jets:aux+=adapt_cp_jets(a.cp_jets)
@@ -120,11 +120,12 @@ def main():
     a.data.write_text("\n".join(map(json.dumps,rows))+"\n")
     report=dict(records=len(rows),excluded_unseen_context=rejected,field_scale_au=FIELD,
                 note="FCI/STO-3G, finite difference nuclear forces and five-point field polynomial; held-out geometries by shape/size family.")
-    for adaptive in (False,True):
-        model,result=train_observables(rows,width=12,epochs=a.epochs,adaptive=adaptive,select=adaptive)
-        name="adaptive" if adaptive else "fixed"
+    configs=[("fixed",False,None),("adaptive",True,None)]
+    if a.hybrid_tt:configs.append(("hybrid_tt",True,{"spin":"tt","response2":"tt","response4":"tt"}))
+    for name,adaptive,representations in configs:
+        model,result=train_observables(rows,width=12,epochs=a.epochs,adaptive=adaptive,select=adaptive,representations=representations)
         report[name]=result
-        torch.save(dict(state_dict=model.state_dict(),contexts=model.contexts,caps=model.caps,selected_caps=result["selected_caps"],width=model.width,adaptive=adaptive,field_scale=FIELD),a.checkpoint.with_name(name+"-"+a.checkpoint.name))
+        torch.save(dict(state_dict=model.state_dict(),contexts=model.contexts,caps=model.caps,selected_caps=result["selected_caps"],width=model.width,adaptive=adaptive,representations=model.representations,field_scale=FIELD),a.checkpoint.with_name(name+"-"+a.checkpoint.name))
         a.output.write_text(json.dumps(report,indent=2))
-        print(json.dumps(dict(model=name,selected_caps=result["selected_caps"],test=result["test"]["metrics"],accepted=result["test"]["accepted"],missing=result["test"]["missing"])),flush=True)
+        print(json.dumps(dict(model=name,selected_caps=result["selected_caps"],test=result["test"]["metrics"],joint_test=result["joint_test"]["metrics"],accepted=result["test"]["accepted"],missing=result["test"]["missing"])),flush=True)
 if __name__=="__main__":main()
