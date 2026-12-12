@@ -10,7 +10,7 @@ isolate()
 import numpy as np
 import torch
 from tope.quantum.perc.counterpoise_reference import counterpoise_jets,counterpoise_expansion
-from tope.quantum.perc.response_rank import audit_jet_ranks,correlation_ranks
+from tope.quantum.perc.response_rank import audit_jet_ranks,correlation_ranks,shared_jet_rank
 from tope.quantum.perc.global_cumulants import connected_cumulant
 from tope.quantum.perc.periodic_reference import periodic_jet
 
@@ -55,7 +55,8 @@ def cp_rank():
         for k in (2,3,4):
             a={s:v for s,v in jets.items() if len(s)==k}
             rank=audit_jet_ranks(4,k,a,ranks=(1,2,4,8,16),energy_tol=1e-5,force_tol=1e-4,response_tol=1e-5)
-            out.append(dict(method=method,order=k,**rank))
+            shared=shared_jet_rank(4,k,a,ranks=(1,2,4,8,16,32,64),energy_tol=1e-5,force_tol=1e-4,response_tol=1e-5)
+            out.append(dict(method=method,order=k,**rank,shared=shared))
     return out
 
 def chemical_cases():
@@ -73,7 +74,7 @@ def chemical_cases():
                     a=dict(charge=sum(q[i] for i in s))
                     if method in ("casscf","nevpt2"):a["active"]=(2*len(s),2*len(s))
                     return a
-                v=counterpoise_expansion(z,R,g,method=method,basis="sto-3g",subset_options=opts)
+                v=counterpoise_expansion(z,R,g,method=method,basis="6-31g" if method in ("casscf","nevpt2") else "sto-3g",subset_options=opts)
                 result.append(dict(family=name,method=method,interaction_eV=sum(x for s,x in v.items() if len(s)>1)))
             except Exception as e:result.append(dict(family=name,method=method,error=str(e)))
     return result
