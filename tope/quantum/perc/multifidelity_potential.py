@@ -32,11 +32,12 @@ class MultimodalPERC(nn.Module):
         self.atomic_delta=nn.ModuleList(nn.Linear(width,1) for _ in fidelities)
         self.state_delta=nn.ModuleList(StateReference(width) for _ in fidelities)
         from .nonlocal_modal_fusion import GlobalManyBodyFusion
-        self.global_fusion=nn.ModuleList(GlobalManyBodyFusion(width,global_rank,max_order=global_order,near_on=r_on,near_off=r_off) for _ in fidelities) if global_order else nn.ModuleList()
+        self.global_fusion=nn.ModuleList(GlobalManyBodyFusion(width,global_rank,max_order=global_order,local_order=order,near_on=r_on,near_off=r_off) for _ in fidelities) if global_order else nn.ModuleList()
     def forward(self,z,R,*,charge=0,spin=0,fidelity=None,cells=None,provider=None,diagnostics=False,compact=False,cell=None,environment=None,global_complex=None):
         from .foundation import PhysicalCell
         level=len(self.fidelities)-1 if fidelity is None else (self.fidelities.index(fidelity) if isinstance(fidelity,str) else fidelity)
         if not 0<=level<len(self.fidelities):raise ValueError("invalid fidelity")
+        if self.global_order and cells is not None:raise ValueError("global complement requires complete dynamically enumerated local cells")
         cells=sparse_cells(R,self.encoder.r_off,self.order,cell=cell) if cells is None else tuple(cells)
         physical=tuple(c if hasattr(c,"sites") else PhysicalCell(tuple(c),len(c)-2) for c in cells)
         if self.global_order and (global_complex is None or cell is not None):raise ValueError("global many-body chart requires fixed nonperiodic hierarchy")
