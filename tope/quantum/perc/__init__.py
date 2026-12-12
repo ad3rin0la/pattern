@@ -88,3 +88,11 @@ __all__ += ['load_observable_checkpoint','audit_observable_configuration']
 
 from .observable_calibration import ObservableCalibration, calibrate_observables, choose_observable_chart
 __all__ += ['ObservableCalibration','calibrate_observables','choose_observable_chart']
+
+from .hierarchical_observables import HierarchicalObservablePERC
+from .hierarchical_training import fit_hierarchical, acquire_observable_batch, active_learning_round
+from .electronic_baseline import RHFBaseline, delta_record, physical_cartesian_response
+from .cartesian_response import field_energy, fit_field_tensors
+from .spin_tensor_reference import SpinMoments, fci_spin_state
+__all__ += ["HierarchicalObservablePERC","fit_hierarchical","acquire_observable_batch","active_learning_round",
+            "RHFBaseline","delta_record","physical_cartesian_response","field_energy","fit_field_tensors","SpinMoments","fci_spin_state"]
