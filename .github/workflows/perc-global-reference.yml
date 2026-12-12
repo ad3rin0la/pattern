@@ -1,0 +1,46 @@
+name: PERC independent global reference and periodic validation
+on:
+  push:
+    branches: ['claude/pattern']
+    paths:
+      - 'tope/quantum/perc/**'
+      - 'tests/test_perc_global_reference.py'
+      - 'benchmarks/perc_quantum_manybody_data.py'
+      - '.github/workflows/perc-global-reference.yml'
+  pull_request:
+    paths:
+      - 'tope/quantum/perc/**'
+      - 'tests/test_perc_global_reference.py'
+      - 'benchmarks/perc_quantum_manybody_data.py'
+      - '.github/workflows/perc-global-reference.yml'
+  workflow_dispatch:
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'numpy<2' scipy pytest pyscf
+      - name: Global regression and periodic validation
+        run: |
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_global_manybody.py','tests/test_perc_global_reference.py','tests/test_perc_multimodal.py']))"
+      - name: Independent quantum many-body pilot
+        run: python benchmarks/perc_quantum_manybody_data.py --output quantum-manybody.jsonl --report quantum-manybody.json --frames 2 --max-fragments 6 --train-epochs 12 --checkpoint fragment.pt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quantum-manybody-reference
+          path: |
+            quantum-manybody.jsonl
+            quantum-manybody.json
+            fragment.pt
+            local-fragment.pt
+            global-fragment.pt
