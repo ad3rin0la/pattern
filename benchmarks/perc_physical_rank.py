@@ -42,7 +42,7 @@ def fci_correlations(spacing):
     return dict(spacing=spacing,energy_Ha=float(energy+mol.energy_nuc()),results=result,spin_results=spin_result,
                 note="Exact FCI within STO-3G; connected charge occupation and longitudinal spin cumulants in Lowdin AO frame.")
 
-def cp_rank():
+def cp_rank(jet_rows=None):
     from itertools import combinations
     # Deliberately asymmetric four H2 units so odd response is not
     # identically zero by imposed inversion symmetry.
@@ -52,6 +52,10 @@ def cp_rank():
     out=[]
     for method in ("rhf","mp2"):
         jets=counterpoise_jets(z,R,groups,basis="sto-3g",method=method,step=.003,field_step=.01)
+        if jet_rows is not None:
+            jet_rows.append(dict(method=method,basis="sto-3g",z=z,positions=R.tolist(),fragments=groups,
+                field_step=.01,coordinate_step=.003,field_axis=0,
+                coefficients=[dict(sites=list(s),**{k:v.tolist() if hasattr(v,"tolist") else v for k,v in j.items()}) for s,j in jets.items()]))
         # Scale nth derivative by F^n/n! so response tolerance is in eV.
         response_scale=np.array([.02**k/math.factorial(k) for k in range(1,5)])
         for s,j in jets.items():j["response"]=j["response"]*response_scale
@@ -85,7 +89,7 @@ def chemical_cases():
 def main():
     from pyscf import lib
     lib.num_threads(1);torch.set_num_threads(1)
-    p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--skip-cp",action="store_true");a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--skip-cp",action="store_true");p.add_argument("--jets-output",type=Path);a=p.parse_args()
     report=dict(fci=[],cp_rank=[],chemical=[],periodic=[],failures=[])
     def save():
         a.output.write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
@@ -94,7 +98,9 @@ def main():
         except Exception as e:report["failures"].append(dict(case=f"fci-{d}",error=str(e)))
     save()
     if not a.skip_cp:
-        try:report["cp_rank"]=cp_rank()
+        try:
+            jet_rows=[];report["cp_rank"]=cp_rank(jet_rows)
+            if a.jets_output:a.jets_output.write_text("\\n".join(map(json.dumps,jet_rows))+"\\n")
         except Exception as e:report["failures"].append(dict(case="cp_rank",error=str(e)))
     save()
     report["chemical"]=chemical_cases();save()
