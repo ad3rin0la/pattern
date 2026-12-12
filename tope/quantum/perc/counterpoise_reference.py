@@ -14,9 +14,10 @@ HA=27.211386245988
 def molecular_reference(z,R,active_sites,*,basis="6-31g",method="mp2",charge=0,spin=0,
                         field=None,active=None,dmrg_factory=None,conv_tol=1e-10):
     from pyscf import gto,scf,mp,cc,mcscf,mrpt
+    from pyscf.data.elements import ELEMENTS
     R=np.asarray(R,dtype=float);ids=set(active_sites)
     if not ids:return 0.
-    atoms=[(int(a) if i in ids else "ghost-"+gto.mole._symbol(int(a)),tuple(r)) for i,(a,r) in enumerate(zip(z,R))]
+    atoms=[(int(a) if i in ids else "ghost-"+ELEMENTS[int(a)],tuple(r)) for i,(a,r) in enumerate(zip(z,R))]
     mol=gto.M(atom=atoms,basis=basis,unit="Angstrom",charge=charge,spin=spin,verbose=0)
     mf=scf.RHF(mol) if spin==0 else scf.ROHF(mol)
     mf.conv_tol=conv_tol
@@ -91,3 +92,25 @@ def counterpoise_jets(z,R,groups,*,step=.002,forces=True,field_step=None,axis=0,
             a,b,c,d,g=[v[j][s] for j in (-2,-1,0,1,2)]
             out[s]["response"]=np.array([-(d-b)/(2*h),-(d-2*c+b)/h**2,-(g-2*d+2*b-a)/(2*h**3),-(g-4*d+6*c-4*b+a)/h**4])
     return out
+
+
+def block2_factory(executable,*,bond_dim=256,threads=1,memory_gb=4,scratch=None):
+    """Configure optional installed PySCF dmrgscf + block2 executable.
+
+    Use an isolated process/scratch per dataset worker. No silent FCI
+    substitution when the requested DMRG executable is unavailable.
+    """
+    import os,shutil,tempfile
+    if not os.path.isfile(executable):
+        executable=shutil.which(executable)
+    if not executable or not os.access(executable,os.X_OK):raise ValueError("block2 executable unavailable")
+    from pyscf import dmrgscf
+    from pyscf.dmrgscf import settings
+    settings.BLOCKEXE=executable
+    def factory(mol):
+        solver=dmrgscf.DMRGCI(mol,maxM=bond_dim,tol=1e-8)
+        solver.threads=threads;solver.memory=memory_gb
+        solver.runtimeDir=tempfile.mkdtemp(prefix="perc-dmrg-",dir=scratch)
+        solver.scratchDirectory=solver.runtimeDir
+        return solver
+    return factory
