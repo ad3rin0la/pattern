@@ -45,7 +45,7 @@ def global_channels(R,v,complex,max_order,*,r_on=4.,r_off=5.,local_cells=None):
         owner=complex.interaction_owner(c).sites;k=len(c)-1
         key=(owner,k);val=local_weight(R,c,r_on,r_off)*v[list(c)].prod(0)
         sub[key]=sub.get(key,0)+val
-    return {s:torch.stack([a[k]-sub.get((s,k),0) for k in range(max_order)]) for s,a in total.items()}
+    return {s:torch.stack([a[k]-sub.get((s,k),0) if k else torch.zeros_like(a[0]) for k in range(max_order)]) for s,a in total.items()}
 
 def dense_global_channels(R,v,complex,max_order,*,r_on=4.,r_off=5.,max_terms=100000):
     """Independent exhaustive oracle for small systems."""
