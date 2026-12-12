@@ -47,7 +47,7 @@ class FragmentManyBody(nn.Module):
         f=-torch.autograd.grad(e,R,create_graph=create_graph,retain_graph=create_graph)[0]
         return e,f,c
 
-def fragment_loss(model,row,*,training=False,force_weight=1.,coefficient_weight=1.):
+def fragment_loss(model,row,*,training=False,force_weight=1.,coefficient_weight=1.,coefficient_force_weight=.25):
     p=next(model.parameters());z=torch.tensor(row["z"],device=p.device)
     R=torch.tensor(row["positions"],dtype=p.dtype,device=p.device,requires_grad=True)
     e,f,c=model.energy_forces(z,R,row["global_groups"],row["fidelity"],create_graph=training)
@@ -56,6 +56,14 @@ def fragment_loss(model,row,*,training=False,force_weight=1.,coefficient_weight=
     ce=torch.stack([c[k]-ref[k] for k in c])
     de=e-row["energy"];df=f-R.new_tensor(row["forces"])
     loss=de.square()+force_weight*df.square().mean()+coefficient_weight*ce.square().mean()
+    if training and coefficient_force_weight:
+        labels={tuple(v['sites']):v.get('forces') for v in row['fragment_coefficients']}
+        errors=[]
+        for k,val in c.items():
+            if labels[k] is None:continue
+            cf=-torch.autograd.grad(val,R,create_graph=True,retain_graph=True)[0]
+            errors.append((cf-R.new_tensor(labels[k])).square().mean())
+        if errors:loss=loss+coefficient_force_weight*torch.stack(errors).mean()
     return loss,de,df,ce
 
 def evaluate_fragments(model,rows):
