@@ -85,3 +85,6 @@ __all__ += ["ObservablePERC","ObservableResolution","train_observables","select_
 
 from .observable_training import load_observable_checkpoint, audit_observable_configuration
 __all__ += ['load_observable_checkpoint','audit_observable_configuration']
+
+from .observable_calibration import ObservableCalibration, calibrate_observables, choose_observable_chart
+__all__ += ['ObservableCalibration','calibrate_observables','choose_observable_chart']
