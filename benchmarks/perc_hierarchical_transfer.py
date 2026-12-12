@@ -14,7 +14,7 @@ import torch
 from tope.quantum.perc.cartesian_response import fit_field_tensors
 from tope.quantum.perc.spin_tensor_reference import fci_spin_state,SpinMoments
 from tope.quantum.perc.electronic_baseline import delta_record
-from tope.quantum.perc.hierarchical_training import fit_hierarchical,acquire_observable_batch,TOL
+from tope.quantum.perc.hierarchical_training import fit_hierarchical,acquire_observable_batch,active_learning_round,TOL
 from tope.quantum.perc.observable_potential import CHANNELS
 HA=27.211386245988;BOHR=1.8897261254578281;FIELD=.02
 CONVENTION="absolute molecular electronic+nuclear energy, STO-3G; Fscale=.02 au"
@@ -101,7 +101,7 @@ def main():
     from pyscf import lib
     lib.num_threads(1);torch.set_num_threads(1)
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--data",type=Path,required=True)
-    p.add_argument("--frames",type=int,default=2);p.add_argument("--epochs",type=int,default=12);p.add_argument("--checkpoint",type=Path,required=True);a=p.parse_args()
+    p.add_argument("--active-round",action="store_true");p.add_argument("--frames",type=int,default=2);p.add_argument("--epochs",type=int,default=12);p.add_argument("--checkpoint",type=Path,required=True);a=p.parse_args()
     rows,fail=generate(a.frames);a.data.write_text("\n".join(map(json.dumps,rows))+"\n")
     report=dict(records=len(rows),failures=fail,reference=CONVENTION)
     a.output.write_text(json.dumps(report,indent=2));print(json.dumps(dict(records=len(rows),failures=fail)),flush=True)
@@ -116,5 +116,18 @@ def main():
         pool.append(dict(id=f"pool-{i}",family="pool-zigzag6",split="pool",context="RHF-delta-STO3G",z=[1]*n,positions=R.tolist(),groups=[[i] for i in range(n)],
                          hierarchy=[[0,1],[2,3],[4,5]],fidelity="high",spin_queries=[list(s) for k in range(2,n+1) for s in combinations(range(n),k)]))
     report["acquisition"]=[{k:v for k,v in r.items() if k!="record"} for r in acquire_observable_batch(models,pool,TOL,2,calibration=cal,excluded_families={r["family"] for r in rows if r["split"]!="train"})]
-    a.output.write_text(json.dumps(report,indent=2));print(json.dumps(dict(test=result["test"],calibration=result["calibration"],acquisition=report["acquisition"])),flush=True)
+    if a.active_round:
+        # Avoid duplicate spin_queries when merging the independently labelled row.
+        def oracle(r):
+            hi,lo=references(np.asarray(r["positions"]))
+            base={k:v for k,v in r.items() if k not in ("id","split","fidelity","spin_queries")}
+            return [dict(base,id=r["id"]+"-high",split="train",fidelity="high",**hi),dict(base,id=r["id"]+"-low",split="train",fidelity="low",**lo)]
+        expanded,acq=active_learning_round(models,rows,pool,TOL,2,oracle)
+        report["active_round"]=acq
+        if acq["added"]:
+            updated,rr,_=fit_hierarchical(expanded,caps=caps,width=8,epochs=a.epochs)
+            report["after_active_round"]=rr
+            a.data.with_name("active-"+a.data.name).write_text("\n".join(map(json.dumps,expanded))+"\n")
+            for i,m in enumerate(updated):torch.save(dict(state_dict=m.state_dict(),caps=m.caps,width=m.width,contexts=m.contexts,adaptive=m.adaptive,reference=CONVENTION),a.checkpoint.with_name("active-"+str(i)+"-"+a.checkpoint.name))
+    a.output.write_text(json.dumps(report,indent=2));print(json.dumps(dict(test=result["test"],joint_test=result["joint_test"],calibration=result["calibration"],acquisition=report["acquisition"],active_round=report.get("active_round"),after_active_round=report.get("after_active_round",{}).get("joint_test"))),flush=True)
 if __name__=="__main__":main()
