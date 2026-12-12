@@ -96,3 +96,18 @@ def test_multimodal_global_six_body():
     fd=-(m(z,R+dr,global_complex=c)-m(z,R-dr,global_complex=c))/2e-5
     torch.testing.assert_close(f[2,0],fd,atol=2e-5,rtol=2e-5)
     torch.testing.assert_close(f.sum(0),torch.zeros(3,dtype=R.dtype),atol=1e-8,rtol=0)
+
+
+def test_distant_cluster_response():
+    from tope.quantum.perc.nonlocal_modal_fusion import GlobalManyBodyFusion
+    torch.manual_seed(9)
+    R=torch.tensor([[0.,0.,0.],[9.,0.,0.],[18.,0.,0.]],dtype=torch.double,requires_grad=True)
+    c=GlobalComplex.from_groups([(0,),(1,),(2,)],3)
+    m=GlobalManyBodyFusion(4,2,max_order=3).double()
+    with torch.no_grad():m.readout.fill_(1.)
+    x=torch.ones(3,5,4,dtype=R.dtype)
+    e,d=m(R,x,c,adaptive=False)
+    f=torch.autograd.grad(e,R)[0]
+    assert f.norm()>1e-9
+    assert d["global_by_order"][1].abs()>1e-10
+    assert torch.allclose(f.sum(0),torch.zeros(3,dtype=R.dtype),atol=1e-10)
