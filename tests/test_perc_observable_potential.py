@@ -34,3 +34,22 @@ def test_masked_targets_and_periodic():
     X=R.clone();X[0,0]+=9
     torch.testing.assert_close(m(z,X,g,context="a",cell=A,absolute=True),e)
     with pytest.raises(ValueError):m(z,R,g,context="a",cell=A,field=.1)
+
+
+def test_symmetric_tt_order_and_bond_caps():
+    import itertools,math
+    from tope.quantum.perc.observable_tt import symmetric_tt_cell
+    torch.manual_seed(7)
+    cs=[torch.randn(2,3,1,4,dtype=torch.double),torch.randn(2,3,4,4,dtype=torch.double),torch.randn(2,3,4,1,dtype=torch.double)]
+    gate=torch.tensor([1.,.4,0.,0.],dtype=torch.double)
+    exact=sum(((cs[0][:,i]*gate)@cs[1][:,j]*gate@cs[2][:,k]).flatten() for i,j,k in itertools.permutations(range(3)))/math.factorial(3)
+    torch.testing.assert_close(symmetric_tt_cell(cs,gate),exact)
+    z,R,g=system()
+    m=ObservablePERC(width=6,contexts=("a",),representations={"spin":"tt","response2":"tt"}).double()
+    e,f,d=m.energy_forces(z,R,g,context="a",field=.1,create_graph=True,caps={"spin":(3,2),"response2":(2,3)})
+    assert torch.isfinite(f).all()
+    assert d["gates"]["spin"][1][:,2:].count_nonzero()==0
+    dr=torch.zeros_like(R);dr[1,0]=1e-5
+    caps={"spin":(3,2),"response2":(2,3)}
+    fd=-(m(z,R+dr,g,context="a",field=.1,caps=caps)-m(z,R-dr,g,context="a",field=.1,caps=caps))/2e-5
+    torch.testing.assert_close(f[1,0],fd,atol=1e-7,rtol=1e-6)
