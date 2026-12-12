@@ -110,7 +110,7 @@ def fit_hierarchical(rows,*,caps,width=8,epochs=15,seeds=(0,1),tol=None,lr=.002,
     for r in parts["test"]:
         u=ensemble_scores(models,r,tol,with_reference=True);upper=cal.upper(u["predicted"])
         coverage.append(dict(id=r["id"],accepted=cal.accepted(u["predicted"])[0],covered=all(v<=upper[k] for k,v in u["actual"].items())))
-    return models,dict(validation=metrics(models,parts["validation"],tol),test=test,joint_test=joint_test,
+    return models,dict(validation=metrics(models,parts["validation"],tol),test=test,joint_test=joint_test,gate_summary=gate_statistics(models,parts["validation"]),
          calibration=dict(margins={k:(v if math.isfinite(v) else None) for k,v in cal.margins.items()},groups=cal.group_counts,alpha=cal.alpha),coverage=coverage),cal
 
 def ensemble_scores(models,row,tol,*,with_reference=False):
@@ -167,3 +167,23 @@ def active_learning_round(models,rows,pool,tol,budget,oracle):
             ids.update(seen);new.extend(result)
         except Exception as exc:fail.append(dict(id=x["id"],error=str(exc)))
     return list(rows)+new,dict(selected=[{k:v for k,v in x.items() if k!="record"} for x in selected],added=len(new),failures=fail)
+
+
+def gate_statistics(models,rows):
+    """Report active order/rank/spatial/fidelity on validation geometries.
+
+    These are continuous activity measures, not measured kernel savings.
+    """
+    values={}
+    for m in models:
+        for row in rows:
+            _,d=prediction(m,row)
+            for (fidelity,channel),entries in d["gates"].items():
+                for (_,k),(o,g,sp,fi) in entries.items():
+                    key=f"{fidelity}/{channel}/order{k}"
+                    v=[float(o.detach()),float(g.detach().sum()),float(sp.detach()),float(fi.detach())]
+                    if key not in values:values[key]=[0.,0.,0.,0.,0]
+                    a=values[key]
+                    for i,x in enumerate(v):a[i]+=x
+                    a[4]+=1
+    return {k:dict(order_gate=v[0]/v[4],rank_activity=v[1]/v[4],fine_spatial_gate=v[2]/v[4],fidelity_gate=v[3]/v[4],count=v[4]) for k,v in values.items()}
