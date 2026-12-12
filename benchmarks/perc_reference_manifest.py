@@ -41,7 +41,8 @@ def main():
                 data=dict(coefficients=[dict(sites=list(s),**{k:v.tolist() if hasattr(v,"tolist") else v for k,v in j.items()}) for s,j in jets.items()])
             else:raise ValueError("unknown dataset kind")
             rows.append(dict(r,results=data))
-        except Exception as exc:errors.append(dict(id=r["id"],method=r["method"],error=str(exc)))
+        except Exception as exc:
+            error=dict(id=r["id"],method=r["method"],error=str(exc));errors.append(error);print(json.dumps(error),flush=True)
         a.output.write_text("\n".join(json.dumps(x) for x in rows)+"\n")
         a.failures.write_text(json.dumps(errors,indent=2))
     print(json.dumps(dict(success=len(rows),failed=len(errors))))
