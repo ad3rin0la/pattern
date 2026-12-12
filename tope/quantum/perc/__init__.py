@@ -61,3 +61,9 @@ __all__ += ["GlobalComplex","Cluster","HierarchicalOperator","GlobalPairEnergy",
             "HierarchicalResponse","nonlinear_response","aggregation","spring_stiffness","GlobalManyBodyFusion",
             "GlobalChart","AdaptiveGlobalRange","calibrate_global_margin","GlobalTolerance","GlobalAudit","global_audit",
             "PERCSolver","SolverResult","solve"]
+
+from .periodic_manybody import periodic_image_energy, torus_spread, axilrod_teller_kernel
+from .general_manybody_tensor import TensorFit, fit_tensor, refine_tensor, sparse_exact_contract
+from .fragment_learning import FragmentManyBody, train_fragments
+__all__ += ["periodic_image_energy","torus_spread","axilrod_teller_kernel","TensorFit",
+            "fit_tensor","refine_tensor","sparse_exact_contract","FragmentManyBody","train_fragments"]
