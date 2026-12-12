@@ -149,6 +149,9 @@ force-trained potential or molecular-dynamics validation.
 
 **General multimodal PERC:** [architecture, adaptive tensor ranks, multifidelity training and benchmarks](docs/perc_multimodal.md). The core package now provides `MultimodalPERC` for finite atomistic systems, with conservative energy/force prediction and optional electronic supervision.
 
+**Global many-body PERC:** [arbitrary-order hierarchical cells, compressed tensor contractions, nonlinear response and joint error audits](docs/perc_global_manybody.md). Optional global heads preserve existing local-only checkpoints.
+
+
 PERC (`tope.quantum.perc`) is the molecular energetics and electronic-structure
 research framework within Pattern. It represents physical interactions as
 arbitrary-order cells, resolves electronic and mechanical response, and
