@@ -1,0 +1,67 @@
+name: PERC hierarchical observable transferability
+on:
+  push:
+    branches: ['claude/pattern']
+    paths:
+      - 'tope/quantum/perc/hierarchical_observables.py'
+      - 'tope/quantum/perc/hierarchical_training.py'
+      - 'tope/quantum/perc/cartesian_response.py'
+      - 'tope/quantum/perc/spin_tensor_reference.py'
+      - 'tope/quantum/perc/electronic_baseline.py'
+      - 'benchmarks/perc_hierarchical_transfer.py'
+      - 'tests/test_perc_hierarchical_observables.py'
+      - '.github/workflows/perc-hierarchical-observables.yml'
+  workflow_dispatch:
+concurrency:
+  group: perc-hierarchical-observables-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'numpy<2' scipy pytest pyscf
+      - name: Numerical physics regression
+        run: |
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_hierarchical_observables.py']))"
+      - name: Hierarchical scaling
+        run: python benchmarks/perc_hierarchical_scaling.py --output scaling.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hierarchical-scaling
+          path: scaling.json
+  training:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'numpy<2' scipy pyscf
+      - name: Independent correlated electronic labels and transferability
+        run: python benchmarks/perc_hierarchical_transfer.py --frames 2 --epochs 8 --active-round --output hierarchical-report.json --data hierarchical-data.jsonl --checkpoint hierarchical.pt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hierarchical-observable-references
+          path: |
+            hierarchical-report.json
+            hierarchical-data.jsonl
+            active-hierarchical-data.jsonl
+            '*hierarchical.pt'
