@@ -626,3 +626,5 @@ MIT License
 - **Email**: derin@anabaena.co
 
 **Observable-adaptive PERC:** [independent order/rank controls, CP/TT conservative training, spin and nonlinear response audits](docs/perc_observable_adaptive.md).
+
+**Hierarchical electronic residual PERC:** [Cartesian response, FCI spin tensors, active learning, independent calibration and joint resolution](docs/perc_hierarchical_observables.md).
