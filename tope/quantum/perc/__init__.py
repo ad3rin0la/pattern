@@ -82,3 +82,6 @@ __all__ += ["counterpoise_expansion","counterpoise_jets","block2_factory",
 from .observable_potential import ObservablePERC, ObservableResolution
 from .observable_training import train_observables, select_caps
 __all__ += ["ObservablePERC","ObservableResolution","train_observables","select_caps"]
+
+from .observable_training import load_observable_checkpoint, audit_observable_configuration
+__all__ += ['load_observable_checkpoint','audit_observable_configuration']
