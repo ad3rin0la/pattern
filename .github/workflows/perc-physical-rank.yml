@@ -5,6 +5,10 @@ on:
     paths:
       - 'benchmarks/perc_physical_rank.py'
       - 'tests/test_perc_physical_rank.py'
+      - 'benchmarks/perc_reference_manifest.py'
+      - 'benchmarks/data/perc_physical_reference_manifest.json'
+      - 'tope/quantum/perc/response_rank.py'
+      - 'tope/quantum/perc/reciprocal_manybody.py'
       - '.github/workflows/perc-physical-rank.yml'
   workflow_dispatch:
 jobs:
@@ -25,8 +29,13 @@ jobs:
       - run: |
           PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_physical_rank.py']))"
       - run: python benchmarks/perc_physical_rank.py --output physical-rank.json
+      - name: Generate extended reference corpus
+        run: python benchmarks/perc_reference_manifest.py --manifest benchmarks/data/perc_physical_reference_manifest.json --output physical-references.jsonl --failures physical-reference-failures.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: physical-rank
-          path: physical-rank.json
+          path: |
+            physical-rank.json
+            physical-references.jsonl
+            physical-reference-failures.json
