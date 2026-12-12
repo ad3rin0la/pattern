@@ -97,7 +97,7 @@ def select_caps(model,validation,tol,*,orders=(2,3,4,5,6),ranks=(1,2,4,8,16)):
     """Greedy independent caps on frozen weights, validation only.
 
     E/F are jointly audited because forces are gradients of the same
-    energy. Full cap failure never licenses compression. Every change
+    energy. A failing full chart cannot be certified by this search. Every change
     must preserve all currently passing targets and not worsen any
     failing target beyond numerical tolerance; final full audit required.
     """
@@ -138,4 +138,8 @@ def train_observables(rows,*,caps=None,width=16,epochs=50,lr=.002,seed=0,tol=Non
     full=evaluate(model,parts["validation"],tol)
     selected,validation,search=select_caps(model,parts["validation"],tol) if select else (dict(model.caps),full,[])
     test=evaluate(model,parts["test"],tol,caps=selected)
-    return model,dict(contexts=contexts,tolerances=tol,selected_caps=selected,validation_full=full,validation=validation,test=test,cap_search=search,training_history=history)
+    # The primary joint audit uses only examples carrying ALL four target types.
+    def joint(part):
+        subset=[r for r in part if all(r.get(k) is not None for k in ('energy','forces','spin_coefficients','response'))]
+        return evaluate(model,subset,tol,caps=selected) if subset else None
+    return model,dict(joint_validation=joint(parts['validation']),joint_test=joint(parts['test']),contexts=contexts,tolerances=tol,selected_caps=selected,validation_full=full,validation=validation,test=test,cap_search=search,training_history=history)
