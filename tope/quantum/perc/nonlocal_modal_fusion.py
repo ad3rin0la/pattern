@@ -78,6 +78,7 @@ class GlobalManyBodyFusion(nn.Module):
         self.incidence=HierarchicalIncidence(width)
         self.project=nn.ModuleList(nn.Linear(width,rank,bias=False) for _ in range(modalities))
         self.context=nn.Linear(width,rank,bias=False)
+        self.global_geometry=nn.Sequential(nn.Linear(2,width),nn.SiLU(),nn.Linear(width,width))
         # Each CP rank channel has a factorized physical/modal interaction.
         self.mix=nn.Parameter(torch.randn(max_order-1,modalities,rank)/modalities**.5)
         self.readout=nn.Parameter(torch.zeros(max_order-1,rank))
@@ -95,7 +96,11 @@ class GlobalManyBodyFusion(nn.Module):
         channels=global_channels(R,v.flatten(1),complex,self.max_order,r_on=self.near_on,r_off=self.near_off,local_order=self.local_order)
         totals=[R.sum()*0 for _ in range(self.max_order-1)];activity=R.sum()*0
         for s,a in channels.items():
-            x=states[s]
+            pos=R[list(s)]
+            spread=(pos-pos.mean(0)).square().sum(-1).mean()
+            length2=spread/(self.near_off**2)
+            geo=torch.stack((torch.log1p(length2),R.new_tensor(len(s)).log()))
+            x=states[s]+self.global_geometry(geo)
             g=smoothstep((self.rank_gate(x).reshape(self.max_order-1,self.rank)+1)/2)
             g=torch.cat((torch.ones_like(g[:,:1]),g[:,1:].cumprod(-1)),-1)
             o=smoothstep((self.order_gate(x)+1)/2).cumprod(0)
@@ -105,7 +110,7 @@ class GlobalManyBodyFusion(nn.Module):
             for k in range(2,min(len(s),self.max_order)+1):
                 j=k-2
                 coeff=a[k-1].reshape(self.max_order-1,self.rank)[j]
-                e=(coeff*g[j]*self.readout[j]).sum()*o[j]/max(1,len(s))**(k-1)
+                e=(coeff*g[j]*self.readout[j]).sum()*o[j]/(max(1,len(s))*(1+length2))**(k-1)
                 totals[j]=totals[j]+e;activity=activity+g[j].sum()*o[j]
         terms=torch.stack(totals)
         return terms.sum(),dict(global_by_order=terms,global_activity=activity)
