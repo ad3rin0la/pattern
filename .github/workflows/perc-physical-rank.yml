@@ -28,7 +28,7 @@ jobs:
       - run: pip install 'numpy<2' scipy pytest pyscf
       - run: |
           PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_physical_rank.py']))"
-      - run: python benchmarks/perc_physical_rank.py --output physical-rank.json
+      - run: python benchmarks/perc_physical_rank.py --output physical-rank.json --jets-output physical-response-jets.jsonl
       - name: Generate extended reference corpus
         run: python benchmarks/perc_reference_manifest.py --manifest benchmarks/data/perc_physical_reference_manifest.json --output physical-references.jsonl --failures physical-reference-failures.json
       - uses: actions/upload-artifact@v4
@@ -37,5 +37,6 @@ jobs:
           name: physical-rank
           path: |
             physical-rank.json
+            physical-response-jets.jsonl
             physical-references.jsonl
             physical-reference-failures.json
