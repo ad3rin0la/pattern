@@ -116,11 +116,11 @@ def select_caps(model,validation,tol,*,orders=(2,3,4,5,6),ranks=(1,2,4,8,16)):
             if ok:caps=trial;base=report;break
     return caps,base,hist
 
-def train_observables(rows,*,caps=None,width=16,epochs=50,lr=.002,seed=0,tol=None,adaptive=True,cost_weight=1e-5,select=True):
+def train_observables(rows,*,caps=None,width=16,epochs=50,lr=.002,seed=0,tol=None,adaptive=True,cost_weight=1e-5,select=True,representations=None):
     contexts=validate_records(rows);tol=dict(DEFAULT_TOL if tol is None else tol)
     if any(not math.isfinite(v) or v<=0 for v in tol.values()):raise ValueError("positive finite tolerances")
     torch.manual_seed(seed)
-    model=ObservablePERC(width,caps,contexts,adaptive=adaptive).double()
+    model=ObservablePERC(width,caps,contexts,adaptive=adaptive,representations=representations).double()
     # Train-only composition offset for absolute periodic labels; never
     # fit offsets to validation/test energies. The offset has zero force.
     with torch.no_grad():
@@ -162,7 +162,7 @@ def load_observable_checkpoint(path,*,device="cpu"):
     accompanying held-out audit before binding a production solver.
     """
     q=torch.load(path,map_location=device,weights_only=True)
-    model=ObservablePERC(q["width"],q["caps"],q["contexts"],adaptive=q["adaptive"]).double().to(device)
+    model=ObservablePERC(q["width"],q["caps"],q["contexts"],adaptive=q["adaptive"],representations=q.get("representations")).double().to(device)
     model.load_state_dict(q["state_dict"])
     model.selected_caps=q["selected_caps"]
     model.eval()
