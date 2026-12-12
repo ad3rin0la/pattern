@@ -31,13 +31,16 @@ def fci_correlations(spacing):
     occ=np.array([[(int(s)>>i)&1 for i in range(n)] for s in strings])
     number=occ[:,None,:]+occ[None,:,:];prob=np.abs(ci)**2
     def moment(s):return float(np.sum(prob*np.prod(number[...,list(s)],axis=-1)))
-    result=[]
+    sz=(occ[:,None,:]-occ[None,:,:])/2
+    def spin_moment(s):return float(np.sum(prob*np.prod(sz[...,list(s)],axis=-1)))
+    result=[];spin_result=[]
     for k in (2,3,4,5,6):
-        entries={s:torch.tensor(connected_cumulant(s,moment),dtype=torch.double) for s in combinations(range(n),k)}
-        v=correlation_ranks(n,k,entries,ranks=(1,2,4,8,16,32),tolerance=1e-3)
-        result.append(dict(order=k,**v,max_coefficient=max(abs(float(x)) for x in entries.values())))
-    return dict(spacing=spacing,energy_Ha=float(energy+mol.energy_nuc()),results=result,
-                note="Exact FCI within STO-3G; connected spin-summed orbital occupations in Lowdin AO frame.")
+        for fn,dest in ((moment,result),(spin_moment,spin_result)):
+            entries={s:torch.tensor(connected_cumulant(s,fn),dtype=torch.double) for s in combinations(range(n),k)}
+            v=correlation_ranks(n,k,entries,ranks=(1,2,4,8,16,32),tolerance=1e-3)
+            dest.append(dict(order=k,**v,max_coefficient=max(abs(float(x)) for x in entries.values())))
+    return dict(spacing=spacing,energy_Ha=float(energy+mol.energy_nuc()),results=result,spin_results=spin_result,
+                note="Exact FCI within STO-3G; connected charge occupation and longitudinal spin cumulants in Lowdin AO frame.")
 
 def cp_rank():
     from itertools import combinations
