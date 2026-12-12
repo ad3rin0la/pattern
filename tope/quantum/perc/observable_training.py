@@ -153,3 +153,29 @@ def train_observables(rows,*,caps=None,width=16,epochs=50,lr=.002,seed=0,tol=Non
         return evaluate(model,subset,tol,caps=selected) if subset else None
     model.selected_caps=selected
     return model,dict(joint_validation=joint(parts['validation']),joint_test=joint(parts['test']),contexts=contexts,tolerances=tol,selected_caps=selected,validation_full=full,validation=validation,test=test,cap_search=search,training_history=history)
+
+
+def load_observable_checkpoint(path,*,device="cpu"):
+    """Load a trusted PERC checkpoint with the exact audited cap metadata.
+
+    A checkpoint is not automatically a certified model. Consult its
+    accompanying held-out audit before binding a production solver.
+    """
+    q=torch.load(path,map_location=device,weights_only=True)
+    model=ObservablePERC(q["width"],q["caps"],q["contexts"],adaptive=q["adaptive"]).double().to(device)
+    model.load_state_dict(q["state_dict"])
+    model.selected_caps=q["selected_caps"]
+    model.eval()
+    return model
+
+def audit_observable_configuration(model,row,tol,*,caps=None,require=("energy","forces","spin2","response2","response4")):
+    """Independent runtime reference check; never hard-switch the PES.
+
+    The caller supplies actual reference labels in the same context.
+    Missing required targets cause refusal rather than acceptance.
+    """
+    v=evaluate(model,[row],tol,caps=caps)
+    absent=[k for k in require if k not in v["metrics"]]
+    bad=[k for k,x in v["metrics"].items() if not x["accepted"]]
+    if absent or bad:raise RuntimeError(f"observable audit failed: missing={absent}, outside tolerances={bad}")
+    return v
