@@ -22,7 +22,7 @@ def pairings(s):
     for i in range(1,len(s)):
         for p in pairings(s[1:i]+s[i+1:]):yield ((s[0],s[i]),)+p
 
-def singlet_spin_tensor(s,X,coefficient):
+def singlet_spin_tensor(s,X,coefficient,correction=None):
     """SU(2)-invariant even-order tensor with geometry-dependent pairings.
 
     Sum of pair weights is one, so z...z equals the scalar cumulant.
@@ -33,13 +33,17 @@ def singlet_spin_tensor(s,X,coefficient):
     if k not in (2,4):raise ValueError("spin tensor head supports orders 2 and 4")
     ps=list(pairings(tuple(range(k))))
     d=torch.stack([sum((X[s[i]]-X[s[j]]).square().sum() for i,j in p) for p in ps])
-    w=torch.softmax(-d/4,0);I=torch.eye(3,dtype=X.dtype,device=X.device)
+    w=coefficient*torch.softmax(-d/4,0)
+    if correction is not None:
+        if correction.shape!=w.shape:raise ValueError('pairing correction shape')
+        w=w+correction-correction.mean()
+    I=torch.eye(3,dtype=X.dtype,device=X.device)
     T=X.new_zeros((3,)*k)
     for a,p in zip(w,ps):
         args=[]
         for i,j in p:args.extend((I,[i,j]))
         T=T+a*torch.einsum(*args,list(range(k)))
-    return coefficient*T
+    return T
 
 class HierarchicalObservableHead(nn.Module):
     def __init__(self,width,order,rank):
@@ -112,6 +116,7 @@ class HierarchicalObservablePERC(ObservablePERC):
         self.low=nn.ModuleDict({m:HierarchicalObservableHead(width,*self.caps[m]) for m in CHANNELS})
         self.high=nn.ModuleDict({m:HierarchicalObservableHead(width,*self.caps[m]) for m in CHANNELS})
         self.spin_energy=nn.Parameter(torch.zeros(len(contexts)))
+        self.spin_pair=nn.ModuleDict({m:nn.Sequential(nn.Linear(2*width+1,width),nn.SiLU(),nn.Linear(width,self.caps['spin'][1])) for m in ('low','high')})
     def forward(self,z,R,groups,*,context,hierarchy,charges=None,field_vector=None,fidelity="high",caps=None,
                 spin_queries=(),coefficient_queries=(),diagnostics=False,baseline=None,cell=None):
         if cell is not None:raise ValueError("hierarchical Cartesian molecular chart has no periodic response convention")
@@ -153,7 +158,27 @@ class HierarchicalObservablePERC(ObservablePERC):
         if baseline is not None:E=E+baseline(R,f)
         if diagnostics:
             spin=queries["spin"]
-            st={s:singlet_spin_tensor(s,X,v) for s,v in spin.items() if len(s) in (2,4)}
+            st={}
+            for s,v in spin.items():
+                if len(s)==2:st[s]=singlet_spin_tensor(s,X,v)
+                elif len(s)==4:
+                    ps=list(pairings(tuple(range(4))));owner=hierarchy.interaction_owner(s).sites
+                    corr=R.new_zeros(len(ps))
+                    for name in ("low","high"):
+                        if (name,"spin") not in gates or (owner,4) not in gates[(name,"spin")]:continue
+                        o,g,sp,fi=gates[(name,"spin")][(owner,4)]
+                        # Independent signed invariant components; the trace-free
+                        # correction does not change the longitudinal cumulant.
+                        values=[]
+                        for p in ps:
+                            factors=[]
+                            for i,j in p:
+                                a,b=s[i],s[j];r2=(X[a]-X[b]).square().sum()
+                                f=torch.cat((H[a]+H[b],(H[a]-H[b]).square(),torch.log1p(r2).reshape(1)))
+                                factors.append(torch.tanh(self.spin_pair[name](f))/(1+r2))
+                            values.append((factors[0]*factors[1]*g).sum()*o*fi/math.sqrt(len(g)))
+                        corr=corr+torch.stack(values)
+                    st[s]=singlet_spin_tensor(s,X,v,corr)
             # Coefficient queries refer to residual energy, not baseline.
             cs={s:queries["energy"].get(s,zero)+queries["force"].get(s,zero)+self.spin_energy[ci]*spin.get(s,zero) for s in coefficient_queries}
             return E,dict(spin=spin,spin_tensors=st,cartesian=tensors,coefficients=cs,gates=gates,cost_proxy=activity)
