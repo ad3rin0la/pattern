@@ -70,11 +70,12 @@ class ObservablePERC(nn.Module):
         self.pair=nn.Sequential(nn.Linear(4,width),nn.SiLU(),nn.Linear(width,width))
         self.heads=nn.ModuleDict({m:ObservableHead(width,*self.caps[m]) for m in CHANNELS})
         self.directional=nn.Linear(width,1,bias=False)
-    def forward(self,z,R,groups,*,context,charges=None,direction=None,field=0.,caps=None,diagnostics=False,cell=None):
+        self.atom_reference=nn.Linear(width,1)
+    def forward(self,z,R,groups,*,context,charges=None,direction=None,field=0.,caps=None,diagnostics=False,cell=None,absolute=False):
         n=len(groups)
         if R.shape!=(len(z),3) or sorted(i for g in groups for i in g)!=list(range(len(z))) or any(not g for g in groups):raise ValueError("invalid atom/fragment partition")
         if not n or not torch.isfinite(R).all():raise ValueError("invalid geometry")
-        if cell is not None:raise ValueError("directional field polynomial currently molecular only; periodic polarization convention required")
+        if cell is not None and (any(len(g)!=1 for g in groups) or direction is not None or torch.as_tensor(field).detach().abs()>0):raise ValueError("periodic model supports singleton energy/force sites only; no electric-field labels")
         max_order=max(k for k,r in self.caps.values())
         if sum(math.comb(n,k) for k in range(2,min(n,max_order)+1))>self.max_terms:raise ValueError("explicit observable cell cap exceeded")
         charges=R.new_zeros(n) if charges is None else torch.as_tensor(charges,dtype=R.dtype,device=R.device)
@@ -90,23 +91,35 @@ class ObservablePERC(nn.Module):
             centers.append(c)
         H=torch.stack(h);X=torch.stack(centers)
         # Global geometry dependence in gate scores (without absolute positions).
-        D=(X[:,None]-X[None,:]).square().sum(-1)
-        global_h=H.mean(0)+self.pair(torch.stack((torch.exp(-D/4),1/(1+D),torch.log1p(D),D/(1+D)),-1)).mean((0,1))
+        delta=X[:,None]-X[None,:]
+        if cell is not None:
+            A=torch.as_tensor(cell,dtype=R.dtype,device=R.device)
+            if A.shape==(3,):A=torch.diag(A)
+            if A.shape!=(3,3) or torch.linalg.det(A).abs()<1e-12:raise ValueError("invalid lattice")
+            # Smooth torus distance; not a triclinic nearest-image metric.
+            frac=delta@torch.linalg.inv(A)
+            D=(torch.sin(math.pi*frac).square()*(A.norm(dim=1)/math.pi).square()).sum(-1)
+        else:D=delta.square().sum(-1)
+        p_all=self.pair(torch.stack((torch.exp(-D/4),1/(1+D),torch.log1p(D),D/(1+D)),-1))
+        mask=1-torch.eye(n,dtype=R.dtype,device=R.device)
+        H=H+(p_all*mask[...,None]/(1+D[...,None])).sum(1)
+        global_h=H.mean(0)
         gates={m:self.heads[m].resolution(global_h,self.adaptive,None if caps is None else caps.get(m)) for m in CHANNELS}
         tables={m:{} for m in CHANNELS};activity=R.sum()*0
         for k in range(2,min(n,max_order)+1):
             keys=list(combinations(range(n),k));idx=torch.tensor(keys,device=R.device)
             a,b=torch.triu_indices(k,k,1,device=R.device)
-            dx=X[idx[:,a]]-X[idx[:,b]];ds=dx.square().sum(-1)
+            ds=D[idx[:,a],idx[:,b]]
             p=self.pair(torch.stack((torch.exp(-ds/4),1/(1+ds),torch.log1p(ds),ds/(1+ds)),-1)).mean(1)
             # Internal relative orientations enter via atom-centred moments.
             centered=X[idx]-X[idx].mean(1,keepdim=True)
-            proj=centered@d
+            proj=centered@d if cell is None else torch.zeros_like(centered[...,0])
             asym=(self.directional(H[idx]).squeeze(-1)*proj).mean(1)
             even=proj.square().mean(1)/(1+ds.mean(1))
             common=torch.cat((H[idx].mean(1),p,torch.log1p(ds.mean(1))[:,None],torch.log1p(ds.square().mean(1))[:,None]),-1)
             zero=torch.zeros_like(even)
             for m in CHANNELS:
+                if cell is not None and m.startswith('response'):continue
                 head=self.heads[m]
                 if k>head.order:continue
                 o,g=gates[m];weight=o[k-2]*g[k-2]
@@ -119,7 +132,7 @@ class ObservablePERC(nn.Module):
         totals={m:sum(c.values(),zero) for m,c in tables.items()}
         # The force-driven correction is scalar; no free vector force head.
         t=torch.as_tensor(field,dtype=R.dtype,device=R.device)
-        E=totals["energy"]+totals["force"]+sum(t**j*totals[f"response{j}"] for j in range(1,5))
+        E=totals["energy"]+totals["force"]+(self.atom_reference(H).sum() if absolute else zero)+sum(t**j*totals[f"response{j}"] for j in range(1,5))
         if diagnostics:
             coefficients={s:tables["energy"].get(s,zero)+tables["force"].get(s,zero) for s in set(tables["energy"])|set(tables["force"])}
             return E,dict(spin=tables["spin"],coefficients=coefficients,response=torch.stack([totals[f"response{j}"] for j in range(1,5)]),
