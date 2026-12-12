@@ -94,3 +94,45 @@ def sparse_exact_contract(entries,weights):
         if len(set(c))!=len(c):raise ValueError("distinct sites required")
         e=e+v*weights[list(c)].prod()
     return e
+
+
+class GeneralTensorEnergy(torch.nn.Module):
+    """Differentiable fixed-rank TT/Tucker chart plus exact sparse overrides.
+
+    provider(R) returns cores for TT, (core,factors) for Tucker, or a
+    complete unordered mapping for exact mode. Sparse overrides supply
+    TRUE coefficient callbacks, not deltas: subtract the compressed
+    coefficient and replace it exactly. All provider derivatives enter
+    the energy; do not fit/round a changing rank inside this callback.
+    """
+    def __init__(self,provider,*,representation="tt",overrides=None):
+        super().__init__()
+        if representation not in ("tt","tucker","exact") or not callable(provider):raise ValueError("invalid tensor provider")
+        self.provider=provider;self.representation=representation
+        self.overrides=dict(overrides or {})
+        if any(tuple(sorted(s))!=s or len(set(s))!=len(s) or not callable(v) for s,v in self.overrides.items()):
+            raise ValueError("fixed distinct-site override callbacks required")
+        if representation=="exact" and self.overrides:raise ValueError("exact chart does not need overrides")
+    def forward(self,R):
+        from .global_tensor_operators import tucker_distinct_contract
+        data=self.provider(R)
+        if self.representation=="exact":return sparse_exact_contract(data,R.new_ones(len(R)))
+        if self.representation=="tt":
+            tt=TensorTrain(tuple(data));e=tt_distinct_contract(tt.cores)
+            entry=lambda s:symmetric_entry(tt,s)
+            order=len(tt.cores);n=tt.shape[0]
+        else:
+            core,factors=data;e=tucker_distinct_contract(core,factors)
+            order=core.ndim;n=factors[0].shape[0]
+            def entry(s):
+                vals=[]
+                for p in permutations(s):
+                    x=core
+                    for f,i in zip(factors,p):x=torch.tensordot(f[i],x,dims=1)
+                    vals.append(x)
+                return torch.stack(vals).mean()
+        if n!=len(R):raise ValueError("tensor site count differs")
+        for s,callback in self.overrides.items():
+            if len(s)!=order or min(s)<0 or max(s)>=n:raise ValueError("override outside chart")
+            e=e+callback(R)-entry(s)
+        return e+R.sum()*0
