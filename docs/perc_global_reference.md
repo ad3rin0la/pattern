@@ -94,3 +94,7 @@ pilot. Data, rank histories, held-out metrics and model checkpoints
 are uploaded as artifacts. Numerical agreement of a tensor contraction
 with its reference table is distinct from agreement with experimental
 chemistry or from model generalization.
+
+## Physical rank and improved reference extension
+
+See [measured quantum correlation ranks, counterpoise datasets and reciprocal-space many-body compression](perc_physical_rank.md).
