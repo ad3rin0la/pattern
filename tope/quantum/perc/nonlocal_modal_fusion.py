@@ -60,3 +60,52 @@ class NonlocalModalFusion(nn.Module):
         w=smoothstep((d2-self.near_on**2)/(self.near_off**2-self.near_on**2))
         energy=w*(pair*gate*self.radial(geo)).sum(-1)/(1+d2)
         return energy,gate
+
+
+class GlobalManyBodyFusion(nn.Module):
+    """Hierarchical symmetric CP over distinct sites and multimodal latents.
+
+    Each physical order has learned modality-channel weights, hierarchy
+    incidence messages and independent rank promotion. Global cells use
+    the exact complement of the smooth local clique weight.
+    """
+    def __init__(self,width,rank=8,modalities=5,max_order=6,*,near_on=4.,near_off=5.):
+        super().__init__()
+        from .hierarchical_incidence import HierarchicalIncidence
+        if min(width,rank,modalities)<1 or not 2<=max_order<=6 or not 0<=near_on<near_off:raise ValueError("invalid global configuration")
+        self.max_order=max_order;self.rank=rank;self.width=width;self.modalities=modalities
+        self.near_on=near_on;self.near_off=near_off
+        self.incidence=HierarchicalIncidence(width)
+        self.project=nn.ModuleList(nn.Linear(width,rank,bias=False) for _ in range(modalities))
+        self.context=nn.Linear(width,rank,bias=False)
+        # Each CP rank channel has a factorized physical/modal interaction.
+        self.mix=nn.Parameter(torch.randn(max_order-1,modalities,rank)/modalities**.5)
+        self.readout=nn.Parameter(torch.zeros(max_order-1,rank))
+        self.rank_gate=nn.Linear(width,(max_order-1)*rank)
+        self.order_gate=nn.Linear(width,max_order-1)
+    def forward(self,R,features,complex,*,adaptive=True):
+        from .global_manybody import global_channels
+        if features.shape!=(len(R),self.modalities,self.width) or complex.natoms!=len(R):
+            raise ValueError("invalid global modal features")
+        h,states=self.incidence(features.mean(1),complex)
+        P=torch.stack([m(features[:,i]) for i,m in enumerate(self.project)],dim=1)
+        # Bounded factors; sum of products retains arbitrary-order terms.
+        v=torch.tanh(torch.einsum("nmr,kmr->nkr",P,self.mix)+self.context(h)[:,None,:])
+        # One polynomial pass per order-specific channel bundle.
+        channels=global_channels(R,v.flatten(1),complex,self.max_order,r_on=self.near_on,r_off=self.near_off)
+        totals=[R.sum()*0 for _ in range(self.max_order-1)];activity=R.sum()*0
+        for s,a in channels.items():
+            x=states[s]
+            g=smoothstep((self.rank_gate(x).reshape(self.max_order-1,self.rank)+1)/2)
+            g=torch.cat((torch.ones_like(g[:,:1]),g[:,1:].cumprod(-1)),-1)
+            o=smoothstep((self.order_gate(x)+1)/2).cumprod(0)
+            if not adaptive:g=torch.ones_like(g);o=torch.ones_like(o)
+            # Each node represents its owned atom subsets. A smooth
+            # scale-dependent normalization limits growth with cluster size.
+            for k in range(2,min(len(s),self.max_order)+1):
+                j=k-2
+                coeff=a[k-1].reshape(self.max_order-1,self.rank)[j]
+                e=(coeff*g[j]*self.readout[j]).sum()*o[j]/max(1,len(s))**(k-1)
+                totals[j]=totals[j]+e;activity=activity+g[j].sum()*o[j]
+        terms=torch.stack(totals)
+        return terms.sum(),dict(global_by_order=terms,global_activity=activity)
