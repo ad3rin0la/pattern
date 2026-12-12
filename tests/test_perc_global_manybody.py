@@ -86,7 +86,9 @@ def test_multimodal_global_six_body():
     torch.manual_seed(1)
     R,c=system();z=torch.tensor([1]*6)
     m=MultimodalPERC(width=6,rank=2,order=3,global_order=6,global_rank=3,fidelities=("a",)).double()
-    with torch.no_grad():m.global_fusion[0].readout.fill_(.2)
+    with torch.no_grad():
+        m.global_fusion[0].readout.fill_(.2)
+        m.global_fusion[0].order_gate.weight.zero_();m.global_fusion[0].order_gate.bias.fill_(1.)
     e,f,d=m.energy_forces(z,R,global_complex=c)
     assert d["global_by_order"].shape==(5,)
     assert d["global_by_order"][-1].abs()>0
