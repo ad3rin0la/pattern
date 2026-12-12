@@ -71,21 +71,22 @@ class HierarchicalObservableHead(nn.Module):
                 w=torch.tanh(self.vector_weights(H[ids]))
                 V=w.T@Y/len(ids)/(1+spread).sqrt()
                 Q=torch.einsum("nr,ni,nj->rij",1+w.square(),Y,Y)/len(ids)/(1+spread)
+            weights=X.new_zeros((rank,5)) if response_degree else None
             for k in range(2,min(K,len(s))+1):
                 j=k-2;gk=o[j]*g[j]*fi[j]*read[j]/((max(1,len(s))*(1+spread))**(k-1)*math.sqrt(rank))
                 aa=a[k-1].reshape(K-1,rank)[j];bb=rough[s][k-1].reshape(K-1,rank)[j]
                 channel=(sp[j]*aa+(1-sp[j])*bb)*gk
                 total=total+channel.sum()
-                if response_degree:
-                    for r in range(rank):
-                        basis=tensor_basis(V[r],Q[r],response_degree)
-                        tensors=tensors+channel[r]*sum(self.tensor_mix[j,r,b]*t for b,t in enumerate(basis))
+                if response_degree:weights=weights+channel[:,None]*self.tensor_mix[j]
                 diagnostics[(s,k)]=(o[j],g[j],sp[j],fi[j])
                 activity=activity+o[j]*g[j].sum()*(1+sp[j]+(fi[j] if high else 0))
                 for q in queries:
                     if len(q)!=k or tree.interaction_owner(q).sites!=s:continue
                     aa=f[list(q),j].prod(0);bb=c[list(q),j].prod(0)
                     coeffs[q]=((sp[j]*aa+(1-sp[j])*bb)*gk).sum()
+            if response_degree and len(s)>=2:
+                from .cartesian_response import weighted_tensor_basis
+                tensors=tensors+weighted_tensor_basis(V,Q,weights,response_degree)
         return total,tensors,coeffs,activity,diagnostics
 
 class HierarchicalObservablePERC(ObservablePERC):
@@ -140,7 +141,7 @@ class HierarchicalObservablePERC(ObservablePERC):
             if name=="high" and fidelity=="low":continue
             for m in CHANNELS:
                 degree=int(m[-1]) if m.startswith("response") else 0
-                qs=spin_queries if m=="spin" else coefficient_queries if m in ("energy","force") else ()
+                qs=tuple(set(spin_queries)|set(coefficient_queries)) if m=="spin" else coefficient_queries if m in ("energy","force") else ()
                 a,T,c,cost,g=heads[m](H,coarse,X,hierarchy,states,adaptive=self.adaptive,cap=None if caps is None else caps.get(m),
                                       high=name=="high",queries=qs,response_degree=degree)
                 totals[m]=totals[m]+a;activity=activity+cost;gates[(name,m)]=g
