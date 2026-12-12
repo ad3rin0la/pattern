@@ -83,3 +83,43 @@ class GlobalComplex:
                 for b in c.children[:i]:cross(a,b)
         same(self.root)
         return tuple(near),tuple(far)
+
+
+    def interaction_owner(self,sites):
+        """Unique smallest cluster containing a distinct-site hyperedge."""
+        s=tuple(sites);target=set(s)
+        if not target or len(target)!=len(s) or min(target)<0 or max(target)>=self.natoms:
+            raise ValueError("invalid interaction sites")
+        c=self.root
+        while c.children:
+            child=next((d for d in c.children if target.issubset(d.sites)),None)
+            if child is None:break
+            c=child
+        return c
+
+    def order_counts(self,max_order):
+        """Count implicit unordered cells per owner, without enumeration."""
+        from math import comb
+        if max_order<1:raise ValueError("positive order required")
+        return {c.sites:tuple(comb(len(c.sites),k)-sum(comb(len(d.sites),k) for d in c.children)
+                             for k in range(1,max_order+1)) for c in self.nodes()}
+
+    def occupancy_blocks(self,order,*,max_blocks=100000):
+        """Compressed disjoint k-body blocks with repeated cluster slots.
+
+        A block ((A,m),(B,n),...) denotes distinct subsets of size m in
+        A and n in B. Each atom subset belongs to exactly one block.
+        Split only until leaves; number of blocks can still be large.
+        Use the owner-polynomial contraction for production instead.
+        """
+        if not 1<=order<=self.natoms or max_blocks<1:raise ValueError("invalid block order")
+        leaves=self.leaves();out=[]
+        def walk(i,left,parts):
+            if left==0:
+                if len(out)>=max_blocks:raise ValueError("occupancy block cap exceeded")
+                out.append(tuple(parts));return
+            if i==len(leaves):return
+            for k in range(min(left,len(leaves[i].sites))+1):
+                walk(i+1,left-k,parts+([(leaves[i].sites,k)] if k else []))
+        walk(0,order,[])
+        return tuple(out)
