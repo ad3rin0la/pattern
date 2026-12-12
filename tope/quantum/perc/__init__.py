@@ -78,3 +78,7 @@ from .reciprocal_manybody import ReciprocalManyBody, fit_reciprocal_modes, disti
 __all__ += ["counterpoise_expansion","counterpoise_jets","block2_factory",
             "audit_jet_ranks","shared_jet_rank","correlation_ranks","periodic_reference","periodic_jet",
             "ReciprocalManyBody","fit_reciprocal_modes","distinct_mode_product"]
+
+from .observable_potential import ObservablePERC, ObservableResolution
+from .observable_training import train_observables, select_caps
+__all__ += ["ObservablePERC","ObservableResolution","train_observables","select_caps"]
