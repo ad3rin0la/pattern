@@ -87,11 +87,7 @@ is not a guarantee for all configurations or an automatic error bound.
 The independent small-system oracle enumerates all subsets and tests
 compressed contractions and derivatives, including order six. The
 scaling benchmark uses synthetic factorized tensors and a dilute line
-geometry, not chemical accuracy or dense condensed matter. Periodic
-Ewald and induced-dipole references remain separately available; global
-many-body fusion currently rejects periodic local geometry because
-consistent periodic cluster geometry and long-range higher-order sums
-have not been implemented. The environment hook can supply a compatible
+geometry, not chemical accuracy or dense condensed matter. Periodic orthorhombic global geometry and finite-support image sums are now supported; see [independent global references and periodic tensors](perc_global_reference.md). Ewald and induced-dipole references remain separately available. The environment hook can supply a compatible
 additive differentiable baseline, but it must use matching residual
 training conventions to avoid double counting.
 
@@ -99,3 +95,7 @@ training conventions to avoid double counting.
 PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_global_manybody.py']))"
 python benchmarks/perc_global_manybody.py --output global-report.json
 ```
+
+## Independent reference extension
+
+See [quantum many-body datasets, periodic image sums and general TT/Tucker/exact charts](perc_global_reference.md).
