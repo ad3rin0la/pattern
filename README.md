@@ -624,3 +624,5 @@ MIT License
 
 - **Issues**: https://github.com/ad3rin0la/pattern/issues
 - **Email**: derin@anabaena.co
+
+**Observable-adaptive PERC:** [independent order/rank controls, CP/TT conservative training, spin and nonlinear response audits](docs/perc_observable_adaptive.md).
