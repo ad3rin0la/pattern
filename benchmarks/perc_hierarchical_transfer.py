@@ -108,6 +108,12 @@ def main():
     caps={m:(6,4 if m!="spin" else 8) for m in CHANNELS}
     models,result,cal=fit_hierarchical(rows,caps=caps,width=8,epochs=a.epochs)
     report["adaptive"]=result
+    # A zero delta is the independent RHF baseline. Compare identical
+    # held-out FCI high-fidelity rows, not mixed method error metrics.
+    high=[r for r in rows if r["split"]=="test" and r["fidelity"]=="high"]
+    residuals={"energy":[r["energy"]/len(r["z"]) for r in high],"forces":[v for r in high for v in np.asarray(r["forces"]).ravel()]}
+    for j in range(4):residuals[f"response{j+1}"]=[v for r in high for v in np.asarray(r["cartesian"][j]).ravel()]
+    report["rhf_baseline_only"]={k:float(np.sqrt(np.mean(np.square(v)))) for k,v in residuals.items()}
     for i,m in enumerate(models):torch.save(dict(state_dict=m.state_dict(),caps=m.caps,width=m.width,contexts=m.contexts,adaptive=m.adaptive,reference=CONVENTION),a.checkpoint.with_name(str(i)+"-"+a.checkpoint.name))
     # Unlabelled candidate configurations, never held-out families.
     pool=[]
@@ -129,5 +135,5 @@ def main():
             report["after_active_round"]=rr
             a.data.with_name("active-"+a.data.name).write_text("\n".join(map(json.dumps,expanded))+"\n")
             for i,m in enumerate(updated):torch.save(dict(state_dict=m.state_dict(),caps=m.caps,width=m.width,contexts=m.contexts,adaptive=m.adaptive,reference=CONVENTION),a.checkpoint.with_name("active-"+str(i)+"-"+a.checkpoint.name))
-    a.output.write_text(json.dumps(report,indent=2));print(json.dumps(dict(test=result["test"],joint_test=result["joint_test"],calibration=result["calibration"],acquisition=report["acquisition"],active_round=report.get("active_round"),after_active_round=report.get("after_active_round",{}).get("joint_test"))),flush=True)
+    a.output.write_text(json.dumps(report,indent=2));print(json.dumps(dict(baseline=report["rhf_baseline_only"],test=result["test"],joint_test=result["joint_test"],calibration=result["calibration"],acquisition=report["acquisition"],active_round=report.get("active_round"),after_active_round=report.get("after_active_round",{}).get("joint_test"))),flush=True)
 if __name__=="__main__":main()
