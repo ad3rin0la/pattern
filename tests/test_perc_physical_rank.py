@@ -31,3 +31,20 @@ def test_counterpoise_ghost_basis():
     a=counterpoise_expansion(z,R,[[0,1],[2,3]],method="rhf",basis="sto-3g")
     assert np.isfinite(a[(0,1)])
     assert abs(a[(0,1)])<1.
+
+
+def test_shared_rank_and_reciprocal_fit():
+    from tope.quantum.perc.response_rank import shared_jet_rank
+    from tope.quantum.perc.reciprocal_manybody import fit_reciprocal_modes
+    j={s:dict(energy=.1*(1+s[0]),forces=np.array([.2,.4]),response=np.array([.3,-.2])) for s in itertools.combinations(range(4),3)}
+    result=shared_jet_rank(4,3,j,ranks=(1,2,4,8,16),energy_tol=1e-9,force_tol=1e-9,response_tol=1e-9)
+    assert result["required_rank"] is not None
+    modes=[[[1,0,0],[0,1,0],[-1,-1,0]],[[0,0,1],[1,0,0],[-1,0,-1]]]
+    ref=ReciprocalManyBody(modes,torch.tensor([.4,-.3],dtype=torch.double))
+    torch.manual_seed(6);rows=[]
+    for _ in range(5):
+        R=torch.randn(5,3,dtype=torch.double,requires_grad=True);cell=[6.,7.,8.]
+        e=ref(R,cell);f=-torch.autograd.grad(e,R)[0]
+        rows.append(dict(R=R.detach(),cell=cell,energy=float(e.detach()),forces=f.detach()))
+    m,h=fit_reciprocal_modes(modes,rows[:3],rows[3:],rank_caps=(1,2),energy_tol=1e-7,force_tol=1e-7)
+    assert h[-1]["accepted"] and h[-1]["rank"]==2
