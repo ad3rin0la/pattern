@@ -29,7 +29,7 @@ class MultimodalEncoder(nn.Module):
         self.rich_predict=nn.ModuleDict({m:nn.Sequential(nn.Linear(width,width),nn.SiLU(),nn.Linear(width,4)) for m in ("pair_rdm","entanglement")})
         self.rich_encode=nn.ModuleDict({m:nn.Linear(4,width,bias=False) for m in ("pair_rdm","entanglement")})
         self.encode=nn.ModuleDict({m:nn.Sequential(nn.Linear(FEATURE_DIM,width),nn.SiLU(),nn.Linear(width,width)) for m in MODALITIES})
-    def forward(self,z,R,cells,*,charge=0,spin=0,provider=None,enabled=MODALITIES,cell=None):
+    def forward(self,z,R,cells,*,charge=0,spin=0,provider=None,enabled=MODALITIES,cell=None,return_atom_features=False):
         if z.dtype!=torch.long or z.ndim!=1 or not len(z) or R.shape!=(len(z),3) or ((z<1)|(z>118)).any():raise ValueError("invalid atoms")
         h=self.atom(z)+self.state(R.new_tensor([charge,spin]))
         edges=neighbor_pairs(R,self.r_off,cell=cell)
@@ -70,4 +70,7 @@ class MultimodalEncoder(nn.Module):
             geo=h[idx].mean(0)+self.radial(torch.exp(-d2[...,None]/R.new_tensor([.5,2.,8.,32.])).mean(0))
             rows.append(torch.stack([geo]+[modalities[m][idx].mean(0) if m in modalities else torch.zeros_like(geo) for m in MODALITIES]))
             weights.append(w)
-        return h,torch.stack(rows) if rows else h.new_zeros((0,5,self.width)),torch.stack(weights) if weights else h.new_zeros(0),predicted
+        result=(h,torch.stack(rows) if rows else h.new_zeros((0,5,self.width)),torch.stack(weights) if weights else h.new_zeros(0),predicted)
+        if return_atom_features:
+            return (*result,torch.stack([h]+[modalities.get(m,torch.zeros_like(h)) for m in MODALITIES],dim=1))
+        return result
