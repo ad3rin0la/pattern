@@ -69,11 +69,11 @@ class GlobalManyBodyFusion(nn.Module):
     incidence messages and independent rank promotion. Global cells use
     the exact complement of the smooth local clique weight.
     """
-    def __init__(self,width,rank=8,modalities=5,max_order=6,*,near_on=4.,near_off=5.):
+    def __init__(self,width,rank=8,modalities=5,max_order=6,*,local_order=None,near_on=4.,near_off=5.):
         super().__init__()
         from .hierarchical_incidence import HierarchicalIncidence
         if min(width,rank,modalities)<1 or not 2<=max_order<=6 or not 0<=near_on<near_off:raise ValueError("invalid global configuration")
-        self.max_order=max_order;self.rank=rank;self.width=width;self.modalities=modalities
+        self.max_order=max_order;self.local_order=max_order if local_order is None else local_order;self.rank=rank;self.width=width;self.modalities=modalities
         self.near_on=near_on;self.near_off=near_off
         self.incidence=HierarchicalIncidence(width)
         self.project=nn.ModuleList(nn.Linear(width,rank,bias=False) for _ in range(modalities))
@@ -92,7 +92,7 @@ class GlobalManyBodyFusion(nn.Module):
         # Bounded factors; sum of products retains arbitrary-order terms.
         v=torch.tanh(torch.einsum("nmr,kmr->nkr",P,self.mix)+self.context(h)[:,None,:])
         # One polynomial pass per order-specific channel bundle.
-        channels=global_channels(R,v.flatten(1),complex,self.max_order,r_on=self.near_on,r_off=self.near_off)
+        channels=global_channels(R,v.flatten(1),complex,self.max_order,r_on=self.near_on,r_off=self.near_off,local_order=self.local_order)
         totals=[R.sum()*0 for _ in range(self.max_order-1)];activity=R.sum()*0
         for s,a in channels.items():
             x=states[s]
