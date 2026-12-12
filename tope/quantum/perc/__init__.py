@@ -70,3 +70,11 @@ __all__ += ["periodic_image_energy","torus_spread","axilrod_teller_kernel","Tens
 
 from .general_manybody_tensor import GeneralTensorEnergy
 __all__ += ["GeneralTensorEnergy"]
+
+from .counterpoise_reference import counterpoise_expansion, counterpoise_jets, block2_factory
+from .response_rank import audit_jet_ranks, shared_jet_rank, correlation_ranks
+from .periodic_reference import periodic_reference, periodic_jet
+from .reciprocal_manybody import ReciprocalManyBody, fit_reciprocal_modes, distinct_mode_product
+__all__ += ["counterpoise_expansion","counterpoise_jets","block2_factory",
+            "audit_jet_ranks","shared_jet_rank","correlation_ranks","periodic_reference","periodic_jet",
+            "ReciprocalManyBody","fit_reciprocal_modes","distinct_mode_product"]
