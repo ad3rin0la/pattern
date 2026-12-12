@@ -1,0 +1,46 @@
+name: PERC observable adaptive transferability
+on:
+  push:
+    branches: ['claude/pattern']
+    paths:
+      - 'tope/quantum/perc/observable_*.py'
+      - 'benchmarks/perc_observable_transfer.py'
+      - 'tests/test_perc_observable_potential.py'
+      - '.github/workflows/perc-observable.yml'
+  workflow_dispatch:
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'numpy<2' scipy pytest pyscf
+      - name: Test observable resolution and conservative derivatives
+        run: |
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_observable_potential.py']))"
+      - name: Regenerate improved independent corpus
+        run: |
+          python benchmarks/perc_reference_manifest.py --manifest benchmarks/data/perc_physical_reference_manifest.json --output aux.jsonl --failures failures.json
+          python benchmarks/perc_physical_rank.py --output physical-rank.json --jets-output cp-jets.jsonl
+      - name: Train fixed and observable adaptive models
+        run: python benchmarks/perc_observable_transfer.py --frames 2 --epochs 25 --manifest-data aux.jsonl --cp-jets cp-jets.jsonl --output transfer.json --data transfer-data.jsonl --checkpoint observable.pt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: observable-transfer
+          path: |
+            transfer.json
+            transfer-data.jsonl
+            fixed-observable.pt
+            adaptive-observable.pt
+            aux.jsonl
+            cp-jets.jsonl
+            failures.json
