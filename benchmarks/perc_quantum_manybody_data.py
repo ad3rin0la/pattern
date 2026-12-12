@@ -55,6 +55,7 @@ def main():
     lib.num_threads(1);torch.set_num_threads(1)
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);p.add_argument("--report",type=Path,required=True)
     p.add_argument("--basis",default="6-31g");p.add_argument("--frames",type=int,default=3);p.add_argument("--max-fragments",type=int,default=6)
+    p.add_argument("--train-epochs",type=int,default=0);p.add_argument("--checkpoint",type=Path)
     a=p.parse_args()
     if not 3<=a.max_fragments<=6 or a.frames<1:raise ValueError("invalid controls")
     families=[("train","h2",3),("train","h2",4),("train","he",3),("train","he",4),
@@ -87,6 +88,21 @@ def main():
     a.output.write_text("\n".join(map(json.dumps,rows))+"\n")
     result=dict(records=len(rows),failures=fail,coefficient_count=sum(len(r["fragment_coefficients"]) for r in rows),tensor_audits=audit,
                 reference_note="Own-subset basis; BSSE and small basis limit physical accuracy. Fragment order is not atomic order.")
+    a.report.write_text(json.dumps(result,indent=2))
+    if a.train_epochs:
+        from tope.quantum.perc.fragment_learning import train_fragments
+        from tope.quantum.perc.multifidelity_potential import MultimodalPERC
+        from tope.quantum.perc.pareto_training import train_multimodal
+        model,report=train_fragments(rows,epochs=a.train_epochs)
+        result["fragment_training"]=report
+        if a.checkpoint:torch.save(dict(state_dict=model.state_dict(),model="FragmentManyBody",width=24,max_order=6,report=report),a.checkpoint)
+        for order in (0,6):
+            torch.manual_seed(0)
+            net=MultimodalPERC(width=8,rank=2,order=2,global_order=order,global_rank=3,fidelities=("rhf","mp2"))
+            metrics=train_multimodal(net,rows,epochs=a.train_epochs,project=True,target_fidelity="mp2",cost_weight=0.)
+            result["core_global" if order else "core_local"]=metrics
+            if a.checkpoint:torch.save(dict(state_dict=net.state_dict(),config=dict(width=8,rank=2,order=2,global_order=order,global_rank=3,fidelities=("rhf","mp2")),report=metrics),a.checkpoint.with_name(("global-" if order else "local-")+a.checkpoint.name))
+            a.report.write_text(json.dumps(result,indent=2))
     a.report.write_text(json.dumps(result,indent=2));print(json.dumps({k:v for k,v in result.items() if k!="tensor_audits"}))
     if set(r["split"] for r in rows)!={"train","validation","test"}:raise RuntimeError("incomplete splits")
 if __name__=="__main__":main()
