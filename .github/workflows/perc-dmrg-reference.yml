@@ -4,6 +4,7 @@ on:
     branches: ['claude/pattern']
     paths:
       - '.github/workflows/perc-dmrg-reference.yml'
+      - 'tope/quantum/perc/counterpoise_reference.py'
       - 'benchmarks/data/perc_dmrg_reference_manifest.json'
   workflow_dispatch:
 jobs:
@@ -28,7 +29,7 @@ jobs:
           root=next(pathlib.Path(p)/"pyscf"/"dmrgscf" for p in site.getsitepackages() if (pathlib.Path(p)/"pyscf"/"dmrgscf").exists())
           exe=shutil.which("block2main")
           assert exe
-          (root/"settings.py").write_text("BLOCKEXE="+repr(exe)+"\nBLOCKEXE_COMPRESS_NEVPT="+repr(exe)+"\nMPIPREFIX=''\n")
+          (root/"settings.py").write_text("BLOCKEXE="+repr(exe)+"\nBLOCKEXE_COMPRESS_NEVPT="+repr(exe)+"\nMPIPREFIX=''\nBLOCKVERSION=None\nBLOCKRUNTIMEDIR='.'\nBLOCKSCRATCHDIR='/tmp'\n")
           PY
       - name: DMRG-SCF and DMRG-NEVPT2 fragment reference
         run: python benchmarks/perc_reference_manifest.py --manifest benchmarks/data/perc_dmrg_reference_manifest.json --output dmrg-references.jsonl --failures dmrg-failures.json --block2 "$(which block2main)" --bond-dim 64
