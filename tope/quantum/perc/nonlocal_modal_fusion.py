@@ -84,7 +84,7 @@ class GlobalManyBodyFusion(nn.Module):
         self.readout=nn.Parameter(torch.zeros(max_order-1,rank))
         self.rank_gate=nn.Linear(width,(max_order-1)*rank)
         self.order_gate=nn.Linear(width,max_order-1)
-    def forward(self,R,features,complex,*,adaptive=True):
+    def forward(self,R,features,complex,*,adaptive=True,cell=None):
         from .global_manybody import global_channels
         if features.shape!=(len(R),self.modalities,self.width) or complex.natoms!=len(R):
             raise ValueError("invalid global modal features")
@@ -93,11 +93,12 @@ class GlobalManyBodyFusion(nn.Module):
         # Bounded factors; sum of products retains arbitrary-order terms.
         v=torch.tanh(torch.einsum("nmr,kmr->nkr",P,self.mix)+self.context(h)[:,None,:])
         # One polynomial pass per order-specific channel bundle.
-        channels=global_channels(R,v.flatten(1),complex,self.max_order,r_on=self.near_on,r_off=self.near_off,local_order=self.local_order)
+        channels=global_channels(R,v.flatten(1),complex,self.max_order,r_on=self.near_on,r_off=self.near_off,local_order=self.local_order,cell=cell)
         totals=[R.sum()*0 for _ in range(self.max_order-1)];activity=R.sum()*0
         for s,a in channels.items():
             pos=R[list(s)]
-            spread=(pos-pos.mean(0)).square().sum(-1).mean()
+            from .periodic_manybody import torus_spread
+            spread=(pos-pos.mean(0)).square().sum(-1).mean() if cell is None else torus_spread(pos,cell)
             length2=spread/(self.near_off**2)
             geo=torch.stack((torch.log1p(length2),R.new_tensor(len(s)).log()))
             x=states[s]+self.global_geometry(geo)
