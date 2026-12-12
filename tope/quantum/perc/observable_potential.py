@@ -71,7 +71,11 @@ class ObservablePERC(nn.Module):
         self.heads=nn.ModuleDict({m:ObservableHead(width,*self.caps[m]) for m in CHANNELS})
         self.directional=nn.Linear(width,1,bias=False)
         self.atom_reference=nn.Linear(width,1)
+        self.register_buffer('absolute_offsets',torch.zeros(len(contexts),119))
+        self.spin_energy=nn.Parameter(torch.zeros(len(contexts),5))
+        self.selected_caps=None
     def forward(self,z,R,groups,*,context,charges=None,direction=None,field=0.,caps=None,diagnostics=False,cell=None,absolute=False):
+        if caps is None:caps=self.selected_caps
         n=len(groups)
         if R.shape!=(len(z),3) or sorted(i for g in groups for i in g)!=list(range(len(z))) or any(not g for g in groups):raise ValueError("invalid atom/fragment partition")
         if not n or not torch.isfinite(R).all():raise ValueError("invalid geometry")
@@ -84,7 +88,8 @@ class ObservablePERC(nn.Module):
         if d.shape!=(3,) or not torch.isfinite(d).all() or d.norm()<=0:raise ValueError("invalid field direction")
         d=d/d.norm()
         h=[];centers=[]
-        context_vec=self.ctx.weight[self.contexts.index(context)]
+        ci=self.contexts.index(context)
+        context_vec=self.ctx.weight[ci]
         for j,g in enumerate(groups):
             x=R[list(g)];c=x.mean(0);r2=(x-c).square().sum(-1)
             h.append(self.atom(z[list(g)]).mean(0)+context_vec+self.internal(torch.stack((R.new_tensor(len(g)).log(),charges[j],r2.mean(),r2.square().mean()))))
@@ -132,9 +137,10 @@ class ObservablePERC(nn.Module):
         totals={m:sum(c.values(),zero) for m,c in tables.items()}
         # The force-driven correction is scalar; no free vector force head.
         t=torch.as_tensor(field,dtype=R.dtype,device=R.device)
-        E=totals["energy"]+totals["force"]+(self.atom_reference(H).sum() if absolute else zero)+sum(t**j*totals[f"response{j}"] for j in range(1,5))
+        spin_energy={s:self.spin_energy[ci,len(s)-2]*v for s,v in tables['spin'].items()}
+        E=totals["energy"]+totals["force"]+sum(spin_energy.values(),zero)+(self.absolute_offsets[ci,z].sum()+self.atom_reference(H).sum() if absolute else zero)+sum(t**j*totals[f"response{j}"] for j in range(1,5))
         if diagnostics:
-            coefficients={s:tables["energy"].get(s,zero)+tables["force"].get(s,zero) for s in set(tables["energy"])|set(tables["force"])}
+            coefficients={s:tables["energy"].get(s,zero)+tables["force"].get(s,zero)+spin_energy.get(s,zero) for s in set(tables["energy"])|set(tables["force"])|set(spin_energy)}
             return E,dict(spin=tables["spin"],coefficients=coefficients,response=torch.stack([totals[f"response{j}"] for j in range(1,5)]),
                           response_cells={j:tables[f"response{j}"] for j in range(1,5)},gates=gates,cost_proxy=activity)
         return E
