@@ -100,7 +100,7 @@ def main():
     if not a.skip_cp:
         try:
             jet_rows=[];report["cp_rank"]=cp_rank(jet_rows)
-            if a.jets_output:a.jets_output.write_text("\\n".join(map(json.dumps,jet_rows))+"\\n")
+            if a.jets_output:a.jets_output.write_text("\n".join(map(json.dumps,jet_rows))+"\n")
         except Exception as e:report["failures"].append(dict(case="cp_rank",error=str(e)))
     save()
     report["chemical"]=chemical_cases();save()
