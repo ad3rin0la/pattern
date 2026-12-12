@@ -75,3 +75,95 @@ class GlobalPairEnergy(nn.Module):
         self.register_buffer("weights",torch.as_tensor(weights))
     def forward(self,R):
         return self.scale*self.operator.energy(R,self.weights.to(R))
+
+
+def elementary_channels(v,max_order):
+    """Coefficient of t^k in product_i (1+t*v_i), for each CP channel."""
+    if v.ndim!=2 or max_order<0:raise ValueError("invalid polynomial factors")
+    p=[v.new_ones(v.shape[1])]+[v.new_zeros(v.shape[1]) for _ in range(max_order)]
+    for x in v:
+        p=[p[0]]+[p[k]+x*p[k-1] for k in range(1,max_order+1)]
+    return torch.stack(p)
+
+def polynomial_product(a,b):
+    if a.shape!=b.shape:raise ValueError("polynomial dimensions differ")
+    return torch.stack([sum(a[j]*b[k-j] for j in range(k+1)) for k in range(len(a))])
+
+def hierarchical_channels(v,complex,max_order):
+    """Exact disjoint owner contributions for a symmetric CP tensor.
+
+    No N^k storage. A node contributes its full elementary coefficients
+    minus the coefficients wholly inside each immediate child.
+    """
+    if len(v)!=complex.natoms:raise ValueError("invalid factor sites")
+    owned={}
+    def walk(c):
+        if not c.children:
+            p=elementary_channels(v[list(c.sites)],max_order)
+            owned[c.sites]=p[1:]
+            return p
+        children=[walk(d) for d in c.children];p=children[0]
+        for q in children[1:]:p=polynomial_product(p,q)
+        owned[c.sites]=p[1:]-sum(q[1:] for q in children)
+        return p
+    walk(complex.root)
+    return owned
+
+def tt_distinct_contract(cores,weights=None,*,max_order=8):
+    """Sum a general ordered TT over distinct indices, symmetrized by k!.
+
+    Dynamic programming over occupied mode masks costs O(N*2^k*k)
+    state updates (bond contractions also depend on ranks). Each state
+    stores partially contracted TT with unassigned orbital axes intact;
+    implementation uses explicit rank-edge products, capped by k/rank.
+    For scalable symmetric CP use hierarchical_channels instead.
+    """
+    from math import factorial
+    k=len(cores)
+    if not 1<=k<=max_order or cores[0].shape[0]!=1 or cores[-1].shape[-1]!=1:
+        raise ValueError("invalid TT order")
+    n=cores[0].shape[1]
+    if any(c.ndim!=3 or c.shape[1]!=n for c in cores) or any(a.shape[-1]!=b.shape[0] for a,b in zip(cores,cores[1:])):
+        raise ValueError("incompatible TT cores")
+    # Distinct-index inclusion/exclusion on equality partitions avoids
+    # enumerating atom tuples. Each block sums product of core slices.
+    from .global_cumulants import set_partitions
+    if k>6:raise ValueError("equality partition contraction cap is six")
+    w=cores[0].new_ones(n) if weights is None else weights
+    if w.shape!=(n,):raise ValueError("invalid weights")
+    e=cores[0].new_zeros(())
+    for p in set_partitions(tuple(range(k))):
+        owner={i:j for j,b in enumerate(p) for i in b}
+        args=[]
+        for i,c in enumerate(cores):
+            args.extend((c*w[None,:,None],[i,k+1+owner[i],i+1]))
+        coeff=1
+        for b in p:coeff*=(-1)**(len(b)-1)*factorial(len(b)-1)
+        e=e+coeff*torch.einsum(*args,[])
+    return e/factorial(k)
+
+def tucker_contract(core,factors,vectors):
+    """Arbitrary-order Tucker contraction, never expands physical tensor."""
+    if core.ndim!=len(factors) or len(factors)!=len(vectors):raise ValueError("invalid Tucker modes")
+    x=core
+    for f,v in zip(factors,vectors):
+        if f.ndim!=2 or v.shape!=(f.shape[0],) or x.shape[0]!=f.shape[1]:raise ValueError("Tucker dimension mismatch")
+        x=torch.tensordot(f.T@v,x,dims=1)
+    return x
+
+def tucker_distinct_contract(core,factors,weights=None):
+    """Distinct-site sum of a symmetrized Tucker tensor via partition lattice."""
+    from math import factorial
+    from .global_cumulants import set_partitions
+    k=core.ndim
+    if not 1<=k<=6 or len(factors)!=k:raise ValueError("Tucker order cap is six")
+    n=factors[0].shape[0];w=core.new_ones(n) if weights is None else weights
+    if w.shape!=(n,) or any(f.shape!=(n,core.shape[i]) for i,f in enumerate(factors)):raise ValueError("invalid Tucker factors")
+    e=core.new_zeros(())
+    for p in set_partitions(tuple(range(k))):
+        owner={i:j for j,b in enumerate(p) for i in b}
+        args=[core,list(range(k))];coeff=1
+        for i,f in enumerate(factors):args.extend((f*w[:,None],[k+owner[i],i]))
+        for b in p:coeff*=(-1)**(len(b)-1)*factorial(len(b)-1)
+        e=e+coeff*torch.einsum(*args,[])
+    return e/factorial(k)
