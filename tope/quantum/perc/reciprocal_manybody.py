@@ -63,3 +63,45 @@ def periodic_rank_features(R,cell,modes,weights=None):
         w=1 if weights is None else weights
         out.append(distinct_mode_product(w*torch.complex(p.cos(),p.sin())).real)
     return torch.stack(out)
+
+
+def fit_reciprocal_modes(modes,train,validation,*,rank_caps,energy_tol,force_tol,ridge=1e-10):
+    """Offline sparse Fourier mode selection using train and validation jets.
+
+    rows: R, cell, energy, forces; common matched residual baseline.
+    Mode ordering must be fixed before seeing validation targets.
+    Each candidate solves a joint linear E/F least squares problem.
+    No geometry-dependent discrete rank changes during dynamics.
+    """
+    if min(energy_tol,force_tol)<=0 or ridge<0 or not train or not validation:raise ValueError("invalid fit controls")
+    modes=torch.as_tensor(modes)
+    def design(rows,rank):
+        xx=[];yy=[]
+        for row in rows:
+            R=torch.as_tensor(row["R"],dtype=torch.float64).detach().requires_grad_(True)
+            A=torch.as_tensor(row["cell"],dtype=R.dtype)
+            f=periodic_rank_features(R,A,modes[:rank])
+            g=torch.stack([-torch.autograd.grad(v,R,retain_graph=True)[0].flatten() for v in f],dim=-1)
+            y=torch.as_tensor(row["forces"],dtype=R.dtype).flatten()
+            if y.shape!=(R.numel(),):raise ValueError("invalid force label")
+            xx.append(torch.cat((f[None]/energy_tol,g/force_tol),0).detach())
+            yy.append(torch.cat((R.new_tensor([row["energy"]])/energy_tol,y/force_tol),0))
+        return torch.cat(xx),torch.cat(yy)
+    history=[];best=None
+    for rank in sorted(set(rank_caps)):
+        if not 1<=rank<=len(modes):raise ValueError("invalid mode cap")
+        X,y=design(train,rank)
+        reg=torch.eye(rank,dtype=X.dtype)*ridge**.5
+        c=torch.linalg.lstsq(torch.cat((X,reg)),torch.cat((y,y.new_zeros(rank)))).solution
+        model=ReciprocalManyBody(modes[:rank],c)
+        de=[];df=[]
+        for row in validation:
+            R=torch.as_tensor(row["R"],dtype=torch.float64).detach().requires_grad_(True)
+            e=model(R,row["cell"]);f=-torch.autograd.grad(e,R)[0]
+            de.append(abs(float(e.detach())-row["energy"]))
+            df.append(float((f-torch.as_tensor(row["forces"],dtype=f.dtype)).norm()))
+        ok=max(de)<=energy_tol and max(df)<=force_tol
+        report=dict(rank=rank,max_energy_error=max(de),max_force_l2=max(df),accepted=ok)
+        history.append(report);best=model
+        if ok:return model,history
+    return best,history
