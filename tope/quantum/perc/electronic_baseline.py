@@ -80,3 +80,21 @@ def delta_record(row,baseline):
         else:out[k]=[(np.asarray(a)-np.asarray(b)).tolist() for a,b in zip(row[k],baseline[k])]
     out["baseline_labels"]=baseline
     return out
+
+
+def physical_cartesian_response(residual_tensors,baseline,R,*,points=None):
+    """Reconstruct full response using independent baseline field solves.
+
+    Fits baseline Taylor tensors in the same normalized field convention.
+    The returned tensor values are finite-field estimates, not an AD
+    Hessian of the external SCF callback.
+    """
+    from .cartesian_response import fit_field_tensors
+    if points is None:
+        rng=np.random.default_rng(77);x=rng.uniform(-1,1,(30,3))
+        points=np.vstack([np.zeros((1,3)),x,-x])
+    x=R.detach().cpu().double().numpy()
+    e0=baseline.evaluate(x,np.zeros(3))
+    tensors,report=fit_field_tensors(points,[baseline.evaluate(x,f)-e0 for f in points])
+    if len(residual_tensors)!=4:raise ValueError("four residual field tensors required")
+    return [a+b.to(a) for a,b in zip(residual_tensors,tensors)],report
