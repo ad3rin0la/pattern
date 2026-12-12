@@ -59,3 +59,18 @@ def test_fragment_coefficient_forces():
     fd=-(model(z,R+d,groups,"mp2")-model(z,R-d,groups,"mp2"))/2e-5
     torch.testing.assert_close(f[1,0],fd,atol=1e-7,rtol=1e-7)
     torch.testing.assert_close(f.sum(0),torch.zeros(3,dtype=R.dtype),atol=1e-9,rtol=0)
+
+
+def test_general_tensor_chart_conservative_override():
+    from tope.quantum.perc.general_manybody_tensor import GeneralTensorEnergy
+    R=torch.tensor([[0.,0.,0.],[1.,0.,0.],[2.,0.,0.]],dtype=torch.double,requires_grad=True)
+    def provider(x):
+        v=1+(x-x.mean(0)).square().sum(-1)
+        return tuple(v.reshape(1,-1,1) for _ in range(3))
+    def exact(x):return (x[0]-x[2]).square().sum()
+    chart=GeneralTensorEnergy(provider,overrides={(0,1,2):exact})
+    e=chart(R)
+    torch.testing.assert_close(e,exact(R))
+    a=torch.autograd.grad(e,R,retain_graph=True)[0]
+    b=torch.autograd.grad(exact(R),R)[0]
+    torch.testing.assert_close(a,b)
