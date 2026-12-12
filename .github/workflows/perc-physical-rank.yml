@@ -1,0 +1,32 @@
+name: PERC physical rank and higher fidelity references
+on:
+  push:
+    branches: ['claude/pattern']
+    paths:
+      - 'benchmarks/perc_physical_rank.py'
+      - 'tests/test_perc_physical_rank.py'
+      - '.github/workflows/perc-physical-rank.yml'
+  workflow_dispatch:
+jobs:
+  physical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'numpy<2' scipy pytest pyscf
+      - run: |
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_physical_rank.py']))"
+      - run: python benchmarks/perc_physical_rank.py --output physical-rank.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: physical-rank
+          path: physical-rank.json
