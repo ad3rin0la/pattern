@@ -8,6 +8,9 @@ on:
       - 'tests/test_perc_observable_potential.py'
       - '.github/workflows/perc-observable.yml'
   workflow_dispatch:
+concurrency:
+  group: perc-observable-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   transfer:
     runs-on: ubuntu-latest
@@ -31,7 +34,7 @@ jobs:
           python benchmarks/perc_reference_manifest.py --manifest benchmarks/data/perc_physical_reference_manifest.json --output aux.jsonl --failures failures.json
           python benchmarks/perc_physical_rank.py --output physical-rank.json --jets-output cp-jets.jsonl
       - name: Train fixed and observable adaptive models
-        run: python benchmarks/perc_observable_transfer.py --frames 2 --epochs 25 --manifest-data aux.jsonl --cp-jets cp-jets.jsonl --output transfer.json --data transfer-data.jsonl --checkpoint observable.pt
+        run: python benchmarks/perc_observable_transfer.py --frames 3 --epochs 35 --hybrid-tt --manifest-data aux.jsonl --cp-jets cp-jets.jsonl --output transfer.json --data transfer-data.jsonl --checkpoint observable.pt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -41,6 +44,7 @@ jobs:
             transfer-data.jsonl
             fixed-observable.pt
             adaptive-observable.pt
+            hybrid_tt-observable.pt
             aux.jsonl
             cp-jets.jsonl
             failures.json
