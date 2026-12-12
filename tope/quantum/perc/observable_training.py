@@ -59,7 +59,7 @@ def residuals(model,row,*,training=False,caps=None):
     return out,d
 
 def tolerance(key,tol):
-    return tol["spin"] if key.startswith("spin") else tol[key]
+    return tol.get(key,tol["spin"]) if key.startswith("spin") else tol[key]
 
 def loss(model,row,tol,*,cost_weight=0.):
     out,d=residuals(model,row,training=True)
@@ -89,7 +89,9 @@ def evaluate(model,rows,tol,*,caps=None):
         return report
     a=stats(values);required=("energy","forces","spin2","spin3","spin4","spin5","spin6","response1","response2","response3","response4")
     missing=[k for k in required if k not in a]
-    return dict(metrics=a,by_family={k:stats(v) for k,v in families.items()},missing=missing,
+    family_reports={k:stats(v) for k,v in families.items()}
+    strict=all(x["accepted"] for f in family_reports.values() for x in f.values())
+    return dict(metrics=a,by_family=family_reports,missing=missing,strict_family_accepted=not missing and strict,
                 accepted=not missing and all(v["accepted"] for v in a.values()),worst_normalized=max((v["normalized"] for v in a.values()),default=float("inf")),
                 activity={k:sum(v)/len(v) for k,v in activities.items()})
 
@@ -168,7 +170,7 @@ def load_observable_checkpoint(path,*,device="cpu"):
     model.eval()
     return model
 
-def audit_observable_configuration(model,row,tol,*,caps=None,require=("energy","forces","spin2","response2","response4")):
+def audit_observable_configuration(model,row,tol,*,caps=None,require=("energy","forces","spin2","spin3","spin4","spin5","spin6","response1","response2","response3","response4")):
     """Independent runtime reference check; never hard-switch the PES.
 
     The caller supplies actual reference labels in the same context.
