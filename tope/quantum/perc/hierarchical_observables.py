@@ -51,7 +51,7 @@ class HierarchicalObservableHead(nn.Module):
         nn.init.constant_(self.spatial.bias,.5);nn.init.constant_(self.fidelity.bias,.5)
         self.vector_weights=nn.Linear(width,rank)
         self.tensor_mix=nn.Parameter(torch.ones(order-1,rank,5)*.1)
-    def forward(self,H,coarse,X,tree,states,*,adaptive,cap,high,queries=(),response_degree=0):
+    def forward(self,H,coarse,X,tree,states,*,adaptive,cap,high,queries=(),response_degree=0,even_spin=False):
         n=len(H);K=self.order;rank=self.rank
         f=torch.tanh(self.factors(H)).reshape(n,K-1,rank)
         c=torch.tanh(self.factors(coarse)).reshape(n,K-1,rank)
@@ -59,6 +59,8 @@ class HierarchicalObservableHead(nn.Module):
         rough=hierarchical_channels(c.flatten(1),tree,K)
         zero=X.sum()*0;total=zero;activity=zero;coeffs={};diagnostics={}
         tensors=X.new_zeros((3,)*response_degree) if response_degree else None
+        owned_queries={}
+        for q in queries:owned_queries.setdefault((tree.interaction_owner(q).sites,len(q)),[]).append(q)
         for s,a in fine.items():
             h=states[s];o,g=self.resolution(h,adaptive,cap)
             sp=smoothstep((self.spatial(h)+1)/2) if adaptive else torch.ones_like(o)
@@ -73,6 +75,7 @@ class HierarchicalObservableHead(nn.Module):
                 Q=torch.einsum("nr,ni,nj->rij",1+w.square(),Y,Y)/len(ids)/(1+spread)
             weights=X.new_zeros((rank,5)) if response_degree else None
             for k in range(2,min(K,len(s))+1):
+                if even_spin and k%2:continue
                 j=k-2;gk=o[j]*g[j]*fi[j]*read[j]/((max(1,len(s))*(1+spread))**(k-1)*math.sqrt(rank))
                 aa=a[k-1].reshape(K-1,rank)[j];bb=rough[s][k-1].reshape(K-1,rank)[j]
                 channel=(sp[j]*aa+(1-sp[j])*bb)*gk
@@ -80,8 +83,7 @@ class HierarchicalObservableHead(nn.Module):
                 if response_degree:weights=weights+channel[:,None]*self.tensor_mix[j]
                 diagnostics[(s,k)]=(o[j],g[j],sp[j],fi[j])
                 activity=activity+o[j]*g[j].sum()*(1+sp[j]+(fi[j] if high else 0))
-                for q in queries:
-                    if len(q)!=k or tree.interaction_owner(q).sites!=s:continue
+                for q in owned_queries.get((s,k),()):
                     aa=f[list(q),j].prod(0);bb=c[list(q),j].prod(0)
                     coeffs[q]=((sp[j]*aa+(1-sp[j])*bb)*gk).sum()
             if response_degree and len(s)>=2:
@@ -143,7 +145,7 @@ class HierarchicalObservablePERC(ObservablePERC):
                 degree=int(m[-1]) if m.startswith("response") else 0
                 qs=tuple(set(spin_queries)|set(coefficient_queries)) if m=="spin" else coefficient_queries if m in ("energy","force") else ()
                 a,T,c,cost,g=heads[m](H,coarse,X,hierarchy,states,adaptive=self.adaptive,cap=None if caps is None else caps.get(m),
-                                      high=name=="high",queries=qs,response_degree=degree)
+                                      high=name=="high",queries=qs,response_degree=degree,even_spin=m=='spin')
                 totals[m]=totals[m]+a;activity=activity+cost;gates[(name,m)]=g
                 if degree:tensors[degree-1]=tensors[degree-1]+T
                 for s,v in c.items():queries[m][s]=queries[m].get(s,zero)+v
