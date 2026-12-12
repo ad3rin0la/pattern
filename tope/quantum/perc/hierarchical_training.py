@@ -105,11 +105,12 @@ def fit_hierarchical(rows,*,caps,width=8,epochs=15,seeds=(0,1),tol=None,lr=.002,
     excluded={r["family"] for r in rows if r["split"]!="calibration"}
     cal=calibrate_observables(rec,tuple(tol),excluded_groups=excluded)
     test=metrics(models,parts["test"],tol)
+    joint_test=metrics(models,[r for r in parts["test"] if r["fidelity"]=="high" and r.get("cartesian") and r.get("spin_tensors")],tol)
     coverage=[]
     for r in parts["test"]:
         u=ensemble_scores(models,r,tol,with_reference=True);upper=cal.upper(u["predicted"])
         coverage.append(dict(id=r["id"],accepted=cal.accepted(u["predicted"])[0],covered=all(v<=upper[k] for k,v in u["actual"].items())))
-    return models,dict(validation=metrics(models,parts["validation"],tol),test=test,
+    return models,dict(validation=metrics(models,parts["validation"],tol),test=test,joint_test=joint_test,
          calibration=dict(margins={k:(v if math.isfinite(v) else None) for k,v in cal.margins.items()},groups=cal.group_counts,alpha=cal.alpha),coverage=coverage),cal
 
 def ensemble_scores(models,row,tol,*,with_reference=False):
@@ -141,3 +142,28 @@ def acquire_observable_batch(models,pool,tol,budget,*,calibration=None,excluded_
     chosen=sorted(scores,key=lambda x:(-x[0],-x[1],x[2]))[:budget]
     return [dict(id=r["id"],priority=None if not math.isfinite(a) else a,disagreement=b,
                  record=reference(r) if reference else r) for a,b,_,r in chosen]
+
+
+def active_learning_round(models,rows,pool,tol,budget,oracle):
+    """Acquire and label new training records without using protected labels.
+
+    The oracle returns a record or a list of matched low/high records.
+    A caller may refit from scratch on the returned corpus. Calibration
+    and test families are not used to rank candidates.
+    """
+    protected={r["family"] for r in rows if r["split"]!="train"}
+    selected=acquire_observable_batch(models,pool,tol,budget,excluded_families=protected)
+    new=[];fail=[]
+    ids={r["id"] for r in rows}
+    for x in selected:
+        try:
+            result=oracle(x["record"])
+            result=result if isinstance(result,list) else [result]
+            if not result:raise ValueError("empty oracle result")
+            seen=set()
+            for r in result:
+                if r["family"]!=x["record"]["family"] or r["family"] in protected or r["split"]!="train" or r["id"] in ids or r["id"] in seen:raise ValueError("invalid or protected oracle record")
+                seen.add(r["id"])
+            ids.update(seen);new.extend(result)
+        except Exception as exc:fail.append(dict(id=x["id"],error=str(exc)))
+    return list(rows)+new,dict(selected=[{k:v for k,v in x.items() if k!="record"} for x in selected],added=len(new),failures=fail)
