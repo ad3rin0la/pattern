@@ -57,3 +57,23 @@ def fit_field_tensors(points,energies,*,max_condition=1e6):
             t[ix]=ex[a]*math.prod(math.factorial(i) for i in a)/math.factorial(k)
         T.append(t)
     return T,dict(condition=cond,fit_rmse=float((X@c-y).square().mean().sqrt()),constant=float(c[0]))
+
+
+def weighted_tensor_basis(V,Q,w,j):
+    """Contract rank channels first; symmetrize only the final 3^j tensor."""
+    I=torch.eye(3,dtype=V.dtype,device=V.device)
+    if j==1:return torch.einsum("r,ri->i",w[:,0],V)
+    if j==2:return torch.einsum("r,rij->ij",w[:,0],Q)+w[:,1].sum()*I+torch.einsum("r,ri,rj->ij",w[:,2],V,V)
+    if j==3:
+        a=torch.einsum("r,ri,rjk->ijk",w[:,0],V,Q)
+        b=torch.einsum("r,ri,jk->ijk",w[:,1],V,I)
+        c=torch.einsum("r,ri,rj,rk->ijk",w[:,2],V,V,V)
+        return symmetrize(a+b+c)
+    if j==4:
+        a=torch.einsum("r,rij,rkl->ijkl",w[:,0],Q,Q)
+        b=torch.einsum("r,rij,kl->ijkl",w[:,1],Q,I)
+        c=w[:,2].sum()*outer(I,I)
+        d=torch.einsum("r,ri,rj,rkl->ijkl",w[:,3],V,V,Q)
+        e=torch.einsum("r,ri,rj,rk,rl->ijkl",w[:,4],V,V,V,V)
+        return symmetrize(a+b+c+d+e)
+    raise ValueError("invalid response degree")
