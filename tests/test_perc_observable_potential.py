@@ -53,3 +53,17 @@ def test_symmetric_tt_order_and_bond_caps():
     caps={"spin":(3,2),"response2":(2,3)}
     fd=-(m(z,R+dr,g,context="a",field=.1,caps=caps)-m(z,R-dr,g,context="a",field=.1,caps=caps))/2e-5
     torch.testing.assert_close(f[1,0],fd,atol=1e-7,rtol=1e-6)
+
+
+def test_calibration_fails_closed():
+    from tope.quantum.perc.observable_calibration import calibrate_observables,choose_observable_chart
+    names=("energy","spin2")
+    rows=[dict(group=str(i),actual={"energy":.3,"spin2":.5},predicted={"energy":.2,"spin2":.4}) for i in range(25)]
+    c=calibrate_observables(rows,names)
+    assert c.accepted({"energy":.2,"spin2":.4})[0]
+    assert not c.accepted({"energy":.2})[0]
+    short=calibrate_observables(rows[:2],names)
+    assert not short.accepted({"energy":.1,"spin2":.1})[0]
+    ref=lambda R:R.sum()
+    out=choose_observable_chart([("low",1.,ref)],{"low":short},{"low":{"energy":.1,"spin2":.1}},reference=ref)
+    assert out["backend"]=="reference"
