@@ -121,6 +121,15 @@ def train_observables(rows,*,caps=None,width=16,epochs=50,lr=.002,seed=0,tol=Non
     if any(not math.isfinite(v) or v<=0 for v in tol.values()):raise ValueError("positive finite tolerances")
     torch.manual_seed(seed)
     model=ObservablePERC(width,caps,contexts,adaptive=adaptive).double()
+    # Train-only composition offset for absolute periodic labels; never
+    # fit offsets to validation/test energies. The offset has zero force.
+    with torch.no_grad():
+        for ci,ctx in enumerate(contexts):
+            a=[r for r in rows if r["split"]=="train" and r["context"]==ctx and r.get("absolute") and r.get("energy") is not None]
+            if a:
+                X=torch.stack([torch.bincount(torch.tensor(r["z"]),minlength=119).double() for r in a])
+                y=torch.tensor([r["energy"] for r in a],dtype=torch.double)
+                model.absolute_offsets[ci]=torch.linalg.pinv(X)@y
     opt=torch.optim.Adam(model.parameters(),lr=lr)
     parts={s:[r for r in rows if r["split"]==s] for s in ("train","validation","test")}
     best=None;score=float("inf");history=[]
@@ -142,4 +151,5 @@ def train_observables(rows,*,caps=None,width=16,epochs=50,lr=.002,seed=0,tol=Non
     def joint(part):
         subset=[r for r in part if all(r.get(k) is not None for k in ('energy','forces','spin_coefficients','response'))]
         return evaluate(model,subset,tol,caps=selected) if subset else None
+    model.selected_caps=selected
     return model,dict(joint_validation=joint(parts['validation']),joint_test=joint(parts['test']),contexts=contexts,tolerances=tol,selected_caps=selected,validation_full=full,validation=validation,test=test,cap_search=search,training_history=history)
