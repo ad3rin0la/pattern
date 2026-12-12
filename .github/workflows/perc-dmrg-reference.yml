@@ -1,0 +1,41 @@
+name: PERC independent DMRG reference pilot
+on:
+  push:
+    branches: ['claude/pattern']
+    paths:
+      - '.github/workflows/perc-dmrg-reference.yml'
+      - 'benchmarks/data/perc_dmrg_reference_manifest.json'
+  workflow_dispatch:
+jobs:
+  dmrg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'numpy<2' scipy pyscf block2 git+https://github.com/pyscf/dmrgscf
+      - name: Configure serial DMRG backend
+        run: |
+          python - <<'PY'
+          import pathlib, site, shutil
+          root=next(pathlib.Path(p)/"pyscf"/"dmrgscf" for p in site.getsitepackages() if (pathlib.Path(p)/"pyscf"/"dmrgscf").exists())
+          exe=shutil.which("block2main")
+          assert exe
+          (root/"settings.py").write_text("BLOCKEXE="+repr(exe)+"\nBLOCKEXE_COMPRESS_NEVPT="+repr(exe)+"\nMPIPREFIX=''\n")
+          PY
+      - name: DMRG-SCF and DMRG-NEVPT2 fragment reference
+        run: python benchmarks/perc_reference_manifest.py --manifest benchmarks/data/perc_dmrg_reference_manifest.json --output dmrg-references.jsonl --failures dmrg-failures.json --block2 "$(which block2main)" --bond-dim 64
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dmrg-reference
+          path: |
+            dmrg-references.jsonl
+            dmrg-failures.json
