@@ -43,12 +43,18 @@ class ObservableResolution(nn.Module):
         return o,g
 
 class ObservableHead(nn.Module):
-    def __init__(self,width,order,rank):
-        super().__init__();self.order=order;self.rank=rank
+    def __init__(self,width,order,rank,representation='cp'):
+        super().__init__();self.order=order;self.rank=rank;self.representation=representation
         self.resolution=ObservableResolution(width,order,rank)
-        self.factor=nn.ModuleList(nn.Linear(width,rank) for _ in range(order-1))
-        self.read=nn.ModuleList(nn.Sequential(nn.Linear(2*width+4,width),nn.SiLU(),nn.Linear(width,rank)) for _ in range(order-1))
+        if representation=='tt':
+            from .observable_tt import TensorTrainCellHead
+            self.tt=nn.ModuleList(TensorTrainCellHead(width,k,rank) for k in range(2,order+1))
+        elif representation=='cp':
+            self.factor=nn.ModuleList(nn.Linear(width,rank) for _ in range(order-1))
+            self.read=nn.ModuleList(nn.Sequential(nn.Linear(2*width+4,width),nn.SiLU(),nn.Linear(width,rank)) for _ in range(order-1))
+        else:raise ValueError('unknown tensor representation')
     def coefficient(self,h,idx,geo,k,g):
+        if self.representation=='tt':return self.tt[k-2](h[idx],geo,g)
         v=torch.tanh(self.factor[k-2](h[idx])).prod(1)
         return (v*self.read[k-2](geo)*g).sum(-1)/math.sqrt(self.rank)
 
@@ -60,7 +66,7 @@ class ObservablePERC(nn.Module):
     Direction is a unit Cartesian vector. External field polynomial is
     a local expansion around zero, not a strong-field electronic solver.
     """
-    def __init__(self,width=24,caps=None,contexts=("fci",),max_terms=20000,adaptive=True):
+    def __init__(self,width=24,caps=None,contexts=("fci",),max_terms=20000,adaptive=True,representations=None):
         super().__init__();self.width=width;self.caps=dict(DEFAULT_CAPS if caps is None else caps)
         if set(self.caps)!=set(CHANNELS) or any(not 2<=k<=6 or r<1 for k,r in self.caps.values()):raise ValueError("invalid observable caps")
         self.contexts=tuple(contexts);self.max_terms=max_terms;self.adaptive=adaptive
@@ -68,7 +74,10 @@ class ObservablePERC(nn.Module):
         self.atom=nn.Embedding(119,width);self.ctx=nn.Embedding(len(contexts),width)
         self.internal=nn.Sequential(nn.Linear(4,width),nn.SiLU(),nn.Linear(width,width))
         self.pair=nn.Sequential(nn.Linear(4,width),nn.SiLU(),nn.Linear(width,width))
-        self.heads=nn.ModuleDict({m:ObservableHead(width,*self.caps[m]) for m in CHANNELS})
+        self.representations={m:'cp' for m in CHANNELS}
+        self.representations.update(representations or {})
+        if set(self.representations)!=set(CHANNELS):raise ValueError('unknown observable representation')
+        self.heads=nn.ModuleDict({m:ObservableHead(width,*self.caps[m],self.representations[m]) for m in CHANNELS})
         self.directional=nn.Linear(width,1,bias=False)
         self.atom_reference=nn.Linear(width,1)
         self.register_buffer('absolute_offsets',torch.zeros(len(contexts),119))
@@ -130,7 +139,7 @@ class ObservablePERC(nn.Module):
                 o,g=gates[m];weight=o[k-2]*g[k-2]
                 response=m.startswith("response")
                 ge=torch.cat((common,(even if response else zero)[:,None],(asym.square() if response else zero)[:,None]),-1)
-                v=head.coefficient(H,idx,ge,k,weight)/(1+ds.mean(1))**((k-1)/2)
+                v=o[k-2]*head.coefficient(H,idx,ge,k,g[k-2])/(1+ds.mean(1))**((k-1)/2)
                 if response and int(m[-1])%2:v=v*asym
                 tables[m].update(zip(keys,v.unbind()));activity=activity+weight.sum()*len(keys)
         zero=R.sum()*0
