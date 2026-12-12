@@ -112,10 +112,9 @@ def hierarchical_channels(v,complex,max_order):
 def tt_distinct_contract(cores,weights=None,*,max_order=8):
     """Sum a general ordered TT over distinct indices, symmetrized by k!.
 
-    Dynamic programming over occupied mode masks costs O(N*2^k*k)
-    state updates (bond contractions also depend on ranks). Each state
-    stores partially contracted TT with unassigned orbital axes intact;
-    implementation uses explicit rank-edge products, capped by k/rank.
+    Equality-partition inclusion-exclusion costs Bell(k) tensor-network
+    contractions. Intermediate sizes depend on the einsum contraction path;
+    this is a bounded-order reference, not a linear-scaling TT solver.
     For scalable symmetric CP use hierarchical_channels instead.
     """
     from math import factorial
