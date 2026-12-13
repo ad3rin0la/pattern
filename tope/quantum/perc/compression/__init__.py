@@ -40,3 +40,6 @@ from .reference_extensions import (CorrelatedReference,native_correlated,correla
 from .joint_resolution import JointPolicy
 
 from .geometric import GeometricCompression, compress_geometric, mean_width
+
+from .observable_resources import (Observable, ResourceCandidate, ResourcePlan, product_observable,
+    optimize_observable_resources, optimize_independent_observables)
