@@ -171,7 +171,7 @@ def test_predict_delta_g_unfold_uses_spd_pathway():
     coords = rng.normal(scale=4.0, size=(10, 3))
     residues = []
     for i in range(10):
-        a = AtomRecord("CA", "C", coords[i], "A", "ALA", 100 + i)
+        a = AtomRecord(serial=i + 1, name="CA", element="C", coord=coords[i], chain_id="A", residue_name="ALA", residue_number=100 + i)
         residues.append(ResidueRecord(
             chain_id="A", residue_name="ALA", residue_number=100 + i,
             ca_coord=coords[i], n_atoms=1, atoms=[a],

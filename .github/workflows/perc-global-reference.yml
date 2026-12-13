@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install 'numpy<2' scipy pytest pyscf
+      - run: pip install 'numpy<2' scipy 'opt-einsum>=3.3' 'sympy>=1.12' pytest pyscf
       - name: Global regression and periodic validation
         run: |
           PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_global_manybody.py','tests/test_perc_global_reference.py','tests/test_perc_multimodal.py']))"

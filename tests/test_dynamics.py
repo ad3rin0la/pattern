@@ -36,7 +36,7 @@ def _toy_site(n: int = 6) -> ActiveSite:
     coords = _toy_cluster(n)
     residues = []
     for i in range(n):
-        a = AtomRecord("CA", "C", coords[i], "A", "ALA", 100 + i)
+        a = AtomRecord(serial=i + 1, name="CA", element="C", coord=coords[i], chain_id="A", residue_name="ALA", residue_number=100 + i)
         residues.append(ResidueRecord(
             chain_id="A", residue_name="ALA", residue_number=100 + i,
             ca_coord=coords[i], n_atoms=1, atoms=[a],

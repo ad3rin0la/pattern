@@ -262,6 +262,11 @@ class PipelineConfig:  # noqa: D401
     data_root: Path = DATA_ROOT
 
 
-# Backwards-compatible alias.
-CurationConfig = PipelineConfig
+class CurationConfig(PipelineConfig):
+    """Pipeline configuration accepting the legacy CLI output directory."""
+
+    def __init__(self, *args, output_dir=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if output_dir is not None:
+            self.data_root = Path(output_dir)
 

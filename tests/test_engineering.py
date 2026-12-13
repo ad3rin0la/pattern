@@ -29,12 +29,12 @@ def _make_site() -> ActiveSite:
     ]
     for name, num, cat, side_elem in spec:
         atoms = [
-            AtomRecord("N", "N", np.array([num + 0.0, 0., 0.]), "A", name, num),
-            AtomRecord("CA", "C", np.array([num + 1.0, 0., 0.]), "A", name, num),
-            AtomRecord("C", "C", np.array([num + 2.0, 0., 0.]), "A", name, num),
-            AtomRecord("O", "O", np.array([num + 2.0, 1., 0.]), "A", name, num),
-            AtomRecord("CB", "C", np.array([num + 1.0, 1., 0.]), "A", name, num),
-            AtomRecord("CG", side_elem, np.array([num + 1.0, 2., 0.]), "A", name, num),
+            AtomRecord(serial=num * 10 + 1, name="N", element="N", coord=np.array([num + 0.0, 0., 0.]), chain_id="A", residue_name=name, residue_number=num),
+            AtomRecord(serial=num * 10 + 2, name="CA", element="C", coord=np.array([num + 1.0, 0., 0.]), chain_id="A", residue_name=name, residue_number=num),
+            AtomRecord(serial=num * 10 + 3, name="C", element="C", coord=np.array([num + 2.0, 0., 0.]), chain_id="A", residue_name=name, residue_number=num),
+            AtomRecord(serial=num * 10 + 4, name="O", element="O", coord=np.array([num + 2.0, 1., 0.]), chain_id="A", residue_name=name, residue_number=num),
+            AtomRecord(serial=num * 10 + 5, name="CB", element="C", coord=np.array([num + 1.0, 1., 0.]), chain_id="A", residue_name=name, residue_number=num),
+            AtomRecord(serial=num * 10 + 6, name="CG", element=side_elem, coord=np.array([num + 1.0, 2., 0.]), chain_id="A", residue_name=name, residue_number=num),
         ]
         for a in atoms:
             a.is_catalytic = cat

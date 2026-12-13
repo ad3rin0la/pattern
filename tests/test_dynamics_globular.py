@@ -34,7 +34,7 @@ def _alpha_helix_coords(n_res: int = 20) -> np.ndarray:
 def _site_from_coords(coords: np.ndarray) -> ActiveSite:
     residues = []
     for i, c in enumerate(coords):
-        atom = AtomRecord("CA", "C", c, "A", "ALA", 100 + i)
+        atom = AtomRecord(serial=i + 1, name="CA", element="C", coord=c, chain_id="A", residue_name="ALA", residue_number=100 + i)
         residues.append(ResidueRecord(
             chain_id="A", residue_name="ALA", residue_number=100 + i,
             ca_coord=c, n_atoms=1, atoms=[atom],

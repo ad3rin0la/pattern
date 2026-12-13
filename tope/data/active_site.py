@@ -80,6 +80,7 @@ class AtomRecord:
     b_factor: float = 0.0
     is_hetero: bool = False
     is_catalytic: bool = False
+    role: str = ""
 
     @property
     def residue_id(self) -> str:
@@ -453,6 +454,9 @@ class ActiveSiteExtractor:
                         name = a.get_name()
                         elem = next((c for c in name if c.isalpha()), "C")
                     atom_records.append(AtomRecord(
+                        serial=int(a.get_serial_number() or 0),
+                        occupancy=float(a.get_occupancy() if a.get_occupancy() is not None else 1.0),
+                        is_hetero=bool(residue.id[0].strip()),
                         name=a.get_name(),
                         element=elem.upper(),
                         coord=np.array(a.get_vector().get_array(), dtype=np.float64),

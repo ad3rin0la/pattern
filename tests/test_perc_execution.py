@@ -115,7 +115,7 @@ def test_h2_energy_force(backend):
 def test_resident_tree(backend, mpo):
     from tope.quantum.perc.compression.spin_tree import balanced, spin_site
     from tope.quantum.perc.compression.su2_dmrg import SU2TreeDMRG, _MPO
-    from test_perc_native_su2_dmrg import spin_pair, dense
+    from tope.quantum.perc.compression.reduced_benchmark_helpers import spin_pair, dense
 
     terms = sum((spin_pair(4, i, i+1) for i in range(3)), [])
     target = torch.linalg.eigvalsh(dense(terms))[0]

@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install 'numpy<2' scipy pyscf block2 git+https://github.com/pyscf/dmrgscf
+      - run: pip install 'numpy<2' scipy 'opt-einsum>=3.3' 'sympy>=1.12' pyscf block2 git+https://github.com/pyscf/dmrgscf
       - name: Configure serial DMRG backend
         run: |
           python - <<'PY'

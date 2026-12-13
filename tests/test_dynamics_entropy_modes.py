@@ -38,7 +38,7 @@ def _site_from_coords(coords):
         ResidueRecord(
             chain_id="A", residue_name="ALA", residue_number=100 + i,
             ca_coord=c, n_atoms=1,
-            atoms=[AtomRecord("CA", "C", c, "A", "ALA", 100 + i)],
+            atoms=[AtomRecord(serial=i + 1, name="CA", element="C", coord=c, chain_id="A", residue_name="ALA", residue_number=100 + i)],
         )
         for i, c in enumerate(coords)
     ]

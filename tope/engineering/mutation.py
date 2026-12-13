@@ -133,6 +133,9 @@ def apply_mutations(
             if atom.name.upper() not in _BACKBONE_ATOMS:
                 continue
             kept_atoms.append(AtomRecord(
+                serial=atom.serial,
+                occupancy=atom.occupancy,
+                is_hetero=atom.is_hetero,
                 name=atom.name,
                 element=atom.element,
                 coord=np.array(atom.coord, dtype=np.float64),
