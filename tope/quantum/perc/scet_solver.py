@@ -89,6 +89,7 @@ def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=N
         raise ValueError("invalid native SCET controls")
     z=torch.as_tensor(z,dtype=torch.long);R=torch.as_tensor(R)
     groups=tuple(tuple(g) for g in groups);n=len(groups)
+    seeds=tuple(canonical(s) for s in seeds)
     initial=AdaptiveComplex.build(n)
     first=FragmentChart(groups,initial,method)
     q=(0,)*n if fragment_charges is None else tuple(fragment_charges)
@@ -123,7 +124,8 @@ def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=N
         remaining=set(candidates)-c.active
         inc=state[2]
         def priority(s):
-            lower=[float(inc[t][0].abs())+(float(inc[t][1].norm()) if forces else 0.)
+            lower=[max(float(inc[t][0].abs())/max(energy_tol,1e-30),
+                       float(inc[t][1].norm())/max(force_tol,1e-30) if forces else 0.)
                    for t in combinations(s,len(s)-1) if t in inc and len(t)>1]
             dist=float(torch.pdist(centers[list(s)]).max())
             return (len(s),-max(lower,default=0.),dist,s)

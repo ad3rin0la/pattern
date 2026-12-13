@@ -40,6 +40,7 @@ def scet_schmidt_search(source,positions,*,target,native_kernel,correlation=None
     if source.n<2:raise ValueError("at least two spatial orbitals required")
     x=torch.as_tensor(positions,dtype=torch.float64).detach().cpu()
     if x.shape!=(source.n,3):raise ValueError("orbital centroids required")
+    cells=tuple(s for s in AdaptiveComplex.build(source.n,cells).active if len(s)>1)
     pilot_tree=balanced(range(source.n))
     pilot=joint_schmidt_search(source,x,target=target,native_kernel=native_kernel,tree=pilot_tree,
                               audit_reference=audit_reference,correlation=correlation,cells=cells,**options)

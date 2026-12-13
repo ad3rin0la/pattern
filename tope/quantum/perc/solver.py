@@ -70,7 +70,8 @@ class PERCSolver:
             return SolverResult(e.detach(),None if f is None else f.detach(),method,"learned",self.reference,d)
         if method=="scet_fragment":
             from .scet_solver import plan_native_fragments
-            chart,state,d=plan_native_fragments(self,z,R,charge=charge,spin=spin,forces=forces,**options)
+            fragment_method=options.pop('fragment_method','rhf')
+            chart,state,d=plan_native_fragments(self,z,R,charge=charge,spin=spin,forces=forces,method=fragment_method,**options)
             if not d["converged"]:raise RuntimeError("SCET native audit failed: "+str(d))
             e,f,_=state
             return SolverResult(e,f,method,"native-scet",d["reference"],d)

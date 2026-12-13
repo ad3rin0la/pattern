@@ -50,3 +50,24 @@ def test_existing_policy_and_response():
     K=np.array([[4.,1.],[1.,3.]])
     b=np.array([1.,2.]);ans=scet_response(K,np.array([[0.,1.],[1.,0.]]),b)
     assert np.allclose(ans.action,np.linalg.solve(K,b))
+
+def test_actual_native_schmidt_integration(tmp_path):
+    from tope.quantum.perc.compression.direct_integrals import IntegralColumns
+    from tope.quantum.perc.compression.weighted_complementary import GroupedWigner,build_weighted
+    from tope.quantum.perc.scet_dmrg import scet_schmidt_search
+    from tope.quantum.perc.compression.benchmark_su2_dmrg import compact
+    n=3
+    h=torch.diag(torch.tensor([-1.,0.,1.],dtype=torch.double))
+    g=torch.zeros((n,)*4,dtype=torch.double)
+    source=IntegralColumns.dense(h,g,.1)
+    kernel=GroupedWigner(build_weighted(tmp_path/"scet.so"),allow_fallback=True)
+    R=torch.tensor([[0.,0.,0.],[1.,0.,0.],[2.,0.,0.]],dtype=torch.double)
+    corr=torch.tensor([[0.,0.,1.],[0.,0.,0.],[1.,0.,0.]],dtype=torch.double)
+    number=compact(n,[(1.,[(s,1),(s,0)]) for s in (0,1)])
+    _,_,row,records,truth=scet_schmidt_search(source,R,target=(2,0,0),native_kernel=kernel,
+        correlation=corr,max_topologies=2,caps=(2,),operator_budgets=(),state_budgets=(),
+        sweeps=2,energy_tol=1e-7,observables={"occupation":number},tolerances={"occupation":1e-7},
+        audit_reference={"energy":-1.9,"occupation":2.})
+    assert row["feasible"] and row["scet_topologies"]==2 and row["independent_reference"]
+    assert abs(row["energy"]+1.9)<1e-7
+    assert len({x["scet_tree"] for x in records})==2

@@ -57,7 +57,8 @@ operator tail, Schur lifting, cycle detection and conservative dynamics.
 ## Native solver integration
 
 `PERCSolver().solve(z,R,method="scet_fragment",groups=...)` plans a
-finite-system isolated-subset expansion from a bounded connected graph and
+finite-system isolated-subset expansion (set fragment_method='rks' or
+'dmrg' for alternate native solvers) from a bounded connected graph and
 audits the result against a full native RHF (default), RKS or DMRG solve.
 Input geometry and force tolerance are in angstrom and eV/angstrom. The
 fragment charge convention is explicit; basis options indexed by atoms
