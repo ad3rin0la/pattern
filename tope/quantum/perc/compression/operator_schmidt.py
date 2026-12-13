@@ -385,7 +385,7 @@ def prune_state_sectors(model,*,discarded_weight,minimum=1):
     return out,report
 
 @torch.no_grad()
-def joint_schmidt_search(source,positions,*,target,native_kernel,tree=None,caps=(1,2),operator_budgets=(0.,),state_budgets=(0.,),observables=None,tolerances=None,energy_tol=1e-6,sweeps=3,refine_sweeps=1,workspace=8_000_000,coefficient_weight=.03,weights=(1.,.1,.01),runtime_weight=0.,geometry_weight=.1,correlation_weight=.1,topology_weight=.1,correlation=None,cells=(),force_root=False,local_exact=False,projected=False,pair_budgets=(),audit_reference=None,**kwargs):
+def joint_schmidt_search(source,positions,*,target,native_kernel,tree=None,caps=(1,2),operator_budgets=(0.,),state_budgets=(0.,),observables=None,tolerances=None,energy_tol=1e-6,sweeps=3,refine_sweeps=1,workspace=8_000_000,coefficient_weight=.03,weights=(1.,.1,.01),runtime_weight=0.,geometry_weight=.1,correlation_weight=.1,topology_weight=.1,correlation=None,cells=(),force_root=False,local_exact=False,projected=False,pair_budgets=(),audit_reference=None,warm_model=None,transport_max_dim=4096,**kwargs):
     """Joint bounded search over operator Schmidt and state irrep ranks.
     Full unscreened energy and all observables are independently audited.
     Reference is high-cap variational state unless explicitly supplied.
@@ -397,7 +397,19 @@ def joint_schmidt_search(source,positions,*,target,native_kernel,tree=None,caps=
     if any(w>=1 for w in state_budgets):raise ValueError('state budgets must be below one')
     t=balanced(range(source.n)) if tree is None else tree;original=weighted_tree(source,t,native_kernel)
     def solve(H,cap,cls=SchmidtSU2):
-        m=cls([orbital_site()]*source.n,t,target,cap,native_kernel=native_kernel,**kwargs);start=time.perf_counter();m.sweep(H,sweeps);return m,(time.perf_counter()-start)/max(1,len(m.history))
+        m=cls([orbital_site()]*source.n,t,target,cap,native_kernel=native_kernel,**kwargs)
+        start=time.perf_counter()
+        if warm_model is not None and transport_max_dim>0:
+            from .state_transport import transport_state
+            try:
+                m,report=transport_state(warm_model,t,cap=cap,max_dim=transport_max_dim,destination=m,min_fidelity=.999999)
+                m.topology_transport=report
+            except (ValueError,RuntimeError) as exc:
+                # Rebuild because a failed projection may have mutated destination.
+                m=cls([orbital_site()]*source.n,t,target,cap,native_kernel=native_kernel,**kwargs)
+                m.topology_transport={"rejected":str(exc)}
+        m.sweep(H,sweeps)
+        return m,(time.perf_counter()-start)/max(1,len(m.history))
     ref,rt=solve(original,max(caps));truth={'energy':ref.expectation(original),**{k:ref.expectation(o) for k,o in obs.items()}}
     if audit_reference is not None:
         if set(audit_reference)!=set(truth) or any(not math.isfinite(float(v)) for v in audit_reference.values()):raise ValueError('external reference keys mismatch')
@@ -414,7 +426,7 @@ def joint_schmidt_search(source,positions,*,target,native_kernel,tree=None,caps=
                 if l<0:continue
                 fs=_group_rows(e,H.channels[l],H.channels[r])
             groups+=len(fs);coeff+=sum(len(a)+len(b) for _,a,b in fs)
-        cost=sum(w*v for w,v in zip(weights,(res['reduced_parameters'],groups,coeff)))+runtime_weight*seconds+geometry_weight*res["geometry"]+correlation_weight*res["correlation"]+topology_weight*res["topology"];row=dict(stage=tag,operator_budget=budget,cap=cap,state_budget=state_budget,energy=vals['energy'],errors=err,values=vals,feasible=ok,cost=cost,contraction_groups=groups,coefficient_entries=coeff,seconds_per_sweep=seconds,sector_changes=report,max_local_dimension=max(sum(x.numel() for x in n.blocks.values()) for n in m.nodes),**res,operator=stats);records.append(row)
+        cost=sum(w*v for w,v in zip(weights,(res['reduced_parameters'],groups,coeff)))+runtime_weight*seconds+geometry_weight*res["geometry"]+correlation_weight*res["correlation"]+topology_weight*res["topology"];row=dict(stage=tag,operator_budget=budget,cap=cap,state_budget=state_budget,energy=vals['energy'],errors=err,values=vals,feasible=ok,cost=cost,contraction_groups=groups,coefficient_entries=coeff,seconds_per_sweep=seconds,sector_changes=report,max_local_dimension=max(sum(x.numel() for x in n.blocks.values()) for n in m.nodes),**res,operator=stats);row['state_transport']=getattr(m,'topology_transport',None);records.append(row)
         if ok and (best is None or (cost,vals['energy'])<best[:2]):best=(cost,vals['energy'],m,H,row)
     def state_variants(m,H,tag,budget,cap,seconds):
         audit(m,H,tag,budget,cap,0.,[],seconds)
@@ -639,7 +651,7 @@ def spin_tree_from_complex(complex,correlation):
     return convert(hierarchy.root)
 
 def adaptive_schmidt_search(source,positions,*,target,native_kernel,correlation=None,cells=(),
-                        max_topologies=3,correlation_threshold=.05,audit_reference=None,**options):
+                        max_topologies=3,correlation_threshold=.05,audit_reference=None,transport_max_dim=4096,**options):
     """Rebuild and optimize native SU(2) trees, all against one reference.
 
     The existing joint_schmidt_search varies state/Schmidt ranks. adaptive energetic topology uses
@@ -651,7 +663,7 @@ def adaptive_schmidt_search(source,positions,*,target,native_kernel,correlation=
     from .weighted_complementary import orbital_information
     if max_topologies<1 or not math.isfinite(correlation_threshold) or correlation_threshold<0:
         raise ValueError("invalid adaptive energetic topology DMRG controls")
-    if "tree" in options:raise ValueError("adaptive energetic topology owns candidate trees")
+    if "tree" in options or "warm_model" in options:raise ValueError("adaptive energetic topology owns candidate trees and warm states")
     if source.n<2:raise ValueError("at least two spatial orbitals required")
     x=torch.as_tensor(positions,dtype=torch.float64).detach().cpu()
     if x.shape!=(source.n,3):raise ValueError("orbital centroids required")
@@ -681,7 +693,7 @@ def adaptive_schmidt_search(source,positions,*,target,native_kernel,correlation=
         seen.add(t)
         try:
             r=joint_schmidt_search(source,x,target=target,native_kernel=native_kernel,tree=t,
-                               correlation=a,cells=active,audit_reference=truth,**options)
+                               correlation=a,cells=active,audit_reference=truth,warm_model=pilot[0],transport_max_dim=transport_max_dim,**options)
         except (ValueError,RuntimeError) as exc:
             records.append(dict(selected_tree=repr(t),stage="topology_rejected",reason=str(exc)));continue
         records.extend(dict(row,selected_tree=repr(t),stage_context="common") for row in r[3])

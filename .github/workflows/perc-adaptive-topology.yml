@@ -6,6 +6,7 @@ on:
       - 'tope/quantum/perc/**'
       - 'tests/test_perc_adaptive_topology.py'
       - 'tests/test_perc_topology_solver.py'
+      - 'tests/test_perc_topology_development.py'
       - 'benchmarks/perc_adaptive_topology.py'
       - '.github/workflows/perc-adaptive-topology.yml'
   pull_request:

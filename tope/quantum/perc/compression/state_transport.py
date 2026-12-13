@@ -21,7 +21,7 @@ def dense_tree_state(model,*,max_dim=4096):
     return out/out.norm()
 
 @torch.no_grad()
-def transport_state(model,tree,*,cap=None,max_dim=4096,min_fidelity=1-1e-10):
+def transport_state(model,tree,*,cap=None,max_dim=4096,min_fidelity=1-1e-10,destination=None):
     """Project in the new SU(2) fusion basis; return native model, audit.
     No optimization sweep is performed: fidelity measures actual transfer."""
     if not 0<=min_fidelity<=1:raise ValueError("invalid fidelity")
@@ -32,8 +32,10 @@ def transport_state(model,tree,*,cap=None,max_dim=4096,min_fidelity=1-1e-10):
     # Backend-specific options are deliberately not guessed: deepcopy and
     # reconstruct using native base class for a reference transfer.
     from .su2_dmrg import SU2TreeDMRG
-    out=SU2TreeDMRG(model.sites,tree,model.target,cap,local_limit=model.local_limit,
+    out=destination if destination is not None else SU2TreeDMRG(model.sites,tree,model.target,cap,local_limit=model.local_limit,
                     local_elements=model.local_elements,batch=model.batch)
+    if out.sites!=model.sites or out.tree!=tree or out.target!=model.target or out.cap!=cap:
+        raise ValueError('incompatible native destination')
     def copy_blocks(dst,src):
         if dst.leaf is not None:return
         copy_blocks(dst.left,src.left);copy_blocks(dst.right,src.right)

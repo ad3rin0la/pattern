@@ -99,3 +99,46 @@ def device_connected_cells(nsites,pairs,*,max_order=4,max_candidates=100000,bloc
         rows.append(merged);count+=len(merged)
         if not len(merged):break
     return tuple(rows)
+
+@dataclass(frozen=True)
+class GroupedOmissionCalibration:
+    """One-sided grouped split-conformal inflation of predicted norm bounds.
+
+    Calibration record: (group_id, predicted, measured), with dictionaries
+    keyed by observable. Include outside-tail and all omitted-cell records,
+    including adaptive refinement stages, in the same group. Simultaneous
+    coverage is conditional on exchangeable independent groups and frozen
+    predictor; it is NOT a deterministic guarantee.
+    """
+    margins: dict
+    alpha: float
+    groups: int
+
+    @classmethod
+    def fit(cls,records,*,alpha=.1,training_groups=()):
+        if not 0<alpha<1:raise ValueError("invalid alpha")
+        group={};keys=None
+        for g,p,y in records:
+            if g in training_groups:raise ValueError("training/calibration leakage")
+            if not p or set(p)!=set(y) or (keys is not None and set(p)!=keys):
+                raise ValueError("observable mismatch")
+            keys=set(p)
+            q=group.setdefault(g,{o:0. for o in keys})
+            for o in keys:
+                if not all(math.isfinite(v) and v>=0 for v in (p[o],y[o])):raise ValueError("invalid error label")
+                q[o]=max(q[o],y[o]-p[o])
+        if not group:raise ValueError("empty calibration")
+        # Bonferroni across observables; max over stages/cells per group.
+        k=math.ceil((len(group)+1)*(1-alpha/len(keys)))
+        margins={o:sorted(v[o] for v in group.values())[k-1] if k<=len(group) else math.inf for o in keys}
+        return cls(margins,alpha,len(group))
+
+    def inflate(self,predictions):
+        return {o:float(v)+self.margins[o] for o,v in predictions.items()}
+
+    def provider(self,predictor):
+        """Bind a frozen predictor(c,state,electronic) -> (bounds,tail)."""
+        def evaluate(c,state,electronic):
+            b,t=predictor(c,state,electronic)
+            return {s:self.inflate(v) for s,v in b.items()},self.inflate(t)
+        return evaluate

@@ -82,7 +82,7 @@ class PERCSolver:
                 if public in tol:
                     if internal in config:raise ValueError("duplicate tolerance")
                     config[internal]=tol[public]
-            for k in ("fragment_charges","cutoff","max_order","max_candidates","max_subsets","seeds","batch","energy_tol","force_tol","subset_options","full_options","correlation","bound_provider","bound_kind"):
+            for k in ("fragment_charges","cutoff","max_order","max_candidates","max_subsets","seeds","batch","energy_tol","force_tol","subset_options","full_options","correlation","bound_provider","bound_kind","electronic_bound_provider","candidate_device"):
                 if k in options:
                     if k in config:raise ValueError("duplicate topology option: "+k)
                     config[k]=options.pop(k)
@@ -195,7 +195,7 @@ class PERCSolver:
             from .gradients import rhf_analytic_forces
             if forces:result,f,mm=rhf_analytic_forces(zs,x,**kw)
             else:result=molecular_rhf(zs,x,**kw);f=None
-            e=result.energy;diag["density"]=result.density
+            e=result.energy;diag["density"]=result.density;diag["scf_residual"]=result.residual
         elif method in ("rks","dmrg","polarizable_rhf"):
             from .dft import molecular_rks
             from .compression.reference_extensions import native_correlated
@@ -263,7 +263,7 @@ class FragmentChart:
         if self.method not in ("rhf","rks","dmrg"):
             raise ValueError("native closed-shell fragment method required")
 
-    def evaluate(self,solver,z,R,*,forces=True,fragment_charges=None,subset_options=None,options=None,cache=None,max_subsets=1000):
+    def evaluate(self,solver,z,R,*,forces=True,fragment_charges=None,subset_options=None,options=None,cache=None,max_subsets=1000,electronic_state=None):
         """Exact Mobius coefficients on active support; cache is geometry-local."""
         z=torch.as_tensor(z,dtype=torch.long);R=torch.as_tensor(R)
         if len(z)!=sum(map(len,self.groups)) or R.shape!=(len(z),3):raise ValueError("chart atom count mismatch")
@@ -289,6 +289,8 @@ class FragmentChart:
                     f[ids]=result.forces.to(f)
                 if e.ndim or not torch.isfinite(e) or not torch.isfinite(f).all():raise RuntimeError("nonfinite subset")
                 cache[c]=(e,f)
+                if electronic_state is not None:
+                    electronic_state[c]={k:v.detach().clone() if isinstance(v,torch.Tensor) else v for k,v in result.diagnostics.items() if k in ('density','scf_residual','natural_occupations','correlation_energy')}
             e,f=cache[c]
             for s in faces(c):
                 if s==c:continue
@@ -301,7 +303,7 @@ class FragmentChart:
 def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=None,forces=True,
                           method="rhf",cutoff=5.,max_order=3,max_candidates=1000,max_subsets=1000,
                           seeds=(),batch=4,energy_tol=.01,force_tol=.02,options=None,
-                          subset_options=None,full_options=None,correlation=None,bound_provider=None,bound_kind=None):
+                          subset_options=None,full_options=None,correlation=None,bound_provider=None,bound_kind=None,electronic_bound_provider=None,candidate_device=None):
     """Prospective connected support with independent full-native point audit.
 
     Cheap geometric/correlation edges propose cells; evaluated lower-order
@@ -319,17 +321,26 @@ def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=N
     q=(0,)*n if fragment_charges is None else tuple(fragment_charges)
     if len(q)!=n or sum(q)!=charge or any(int(v)!=v for v in q):raise ValueError("fragment charge sum mismatch")
     centers=torch.stack([R[list(g)].mean(0) for g in groups])
-    pairs=device_pairs(centers,cutoff,max_edges=max_candidates).cpu().tolist()
+    device=centers.device if candidate_device is None else torch.device(candidate_device)
+    pairs=device_pairs(centers.to(device),cutoff,max_edges=max_candidates)
     if correlation is not None:
         a=torch.as_tensor(correlation,device=R.device)
         if a.shape!=(n,n) or not torch.isfinite(a).all() or (a<0).any() or not torch.allclose(a,a.T):raise ValueError("invalid correlation matrix")
         # Explicit nonzero supplied affinities may introduce nonlocal pairs.
         i,j=torch.where(torch.triu(a,diagonal=1)>0)
         if len(i)>max_candidates:raise ValueError("correlation edge budget exceeded")
-        pairs.extend(torch.stack((i,j),1).cpu().tolist())
-    candidates=connected_candidates(n,pairs,max_order=max_order,max_candidates=max_candidates,seeds=seeds)
+        pairs=torch.cat((pairs,torch.stack((i,j),1).to(device)),dim=0)
+    if seeds:
+        candidates=connected_candidates(n,pairs.cpu().tolist(),max_order=max_order,max_candidates=max_candidates,seeds=seeds)
+    else:
+        from .topology_refinement import device_connected_cells
+        by_order=device_connected_cells(n,pairs,max_order=max_order,max_candidates=max_candidates)
+        candidates=tuple(tuple(c) for rows in by_order for c in rows.cpu().tolist())
     kw=dict(options or {})
-    cache={}
+    cache={};electronic={}
+    if electronic_bound_provider is not None:
+        if bound_provider is not None:raise ValueError('choose one bound provider')
+        bound_provider=lambda c,state:electronic_bound_provider(c,state,electronic)
     full=None
     if bound_provider is None:
         full=solver.solve_fixed(z,R,method=method,charge=charge,spin=0,forces=forces,**{**kw,**dict(full_options or {})})
@@ -337,7 +348,8 @@ def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=N
         raise ValueError('declare certified or calibrated bound scope')
     def evaluate(c):
         return FragmentChart(groups,c,method).evaluate(solver,z,R,forces=forces,fragment_charges=q,
-                    subset_options=subset_options,options=kw,cache=cache,max_subsets=max_subsets)
+                    subset_options=subset_options,options=kw,cache=cache,max_subsets=max_subsets,
+                    electronic_state=electronic if electronic_bound_provider is not None else None)
     if bound_provider is not None:
         from .topology_refinement import refine_with_bounds
         tol={"energy":energy_tol}
@@ -350,7 +362,7 @@ def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=N
                        batch=batch,max_iterations=len(candidates)+1,max_faces=max_subsets)
         info=dict(converged=result.converged and audit.passed,reason=result.reason,
                   bounds=audit.bounds,bound_kind=bound_kind,missing_bounds=audit.missing,
-                  reference_solves=0,subset_solves=len(cache),candidate_count=len(candidates),
+                  reference_solves=0,candidate_device=str(device),electronic_feedback=electronic_bound_provider is not None,subset_solves=len(cache),candidate_count=len(candidates),
                   active_count=len(result.complex.active),active_cells=sorted(result.complex.active),
                   history=result.history,reference="isolated native "+method+"; "+bound_kind+" supplied omission bounds",
                   pointwise_only=True)
@@ -385,7 +397,7 @@ def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=N
     de,df=errors(result.state)
     info=dict(converged=result.converged,reason=result.reason,energy_error_eV=de,
               force_error_eV_A=df if forces else None,subset_solves=len(cache),
-              reference_solves=1,candidate_count=len(candidates),active_count=len(result.complex.active),
+              reference_solves=1,candidate_device=str(device),candidate_count=len(candidates),active_count=len(result.complex.active),
               active_cells=sorted(result.complex.active),history=result.history,
               reference="full native "+method+"; no counterpoise",pointwise_only=True)
     return FragmentChart(groups,result.complex,method),result.state,info
