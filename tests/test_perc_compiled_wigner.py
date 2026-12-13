@@ -5,13 +5,9 @@ from tope.quantum.perc.compression.compiled_wigner import CompiledSU2,Environmen
 from tope.quantum.perc.compression.direct_integrals import IntegralColumns,pivoted_columns,FactorHamiltonian,one_body_channels
 from tope.quantum.perc.compression.su2_dmrg import ProductTerm
 from tope.quantum.perc.compression.spin_tree import spin_site,orbital_site,chain,balanced
-from test_perc_native_su2_dmrg import spin_pair,hubbard,dense
+from tope.quantum.perc.compression.reduced_benchmark_helpers import spin_pair,hubbard,dense,dense_mpo
 D=torch.float64
 
-def dense_mpo(w):
-    x=w.cores[0][0]
-    for a in w.cores[1:]:x=torch.einsum('apq,abrs->bprqs',x,a).reshape(a.shape[1],x.shape[1]*a.shape[2],x.shape[2]*a.shape[3])
-    return x[0]
 
 def test_cached_action_metric():
     n=4;h=sum((spin_pair(n,i,i+1) for i in range(n-1)),[]);m=CompiledSU2([spin_site()]*n,chain(range(n)),(0,0,0),2)

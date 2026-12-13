@@ -8,8 +8,7 @@ from tope.quantum.perc.compression.recursive_hamiltonian import RecursiveHamilto
 from tope.quantum.perc.compression.active_space import project_active_space
 from tope.quantum.perc.compression.global_response import global_field_response,cross_overlap
 from tope.quantum.perc.compression.spin_tree import spin_site,orbital_site,chain,balanced
-from test_perc_native_su2_dmrg import spin_pair,hubbard,dense
-from test_perc_compiled_wigner import dense_mpo
+from tope.quantum.perc.compression.reduced_benchmark_helpers import spin_pair,hubbard,dense,dense_mpo
 D=torch.float64
 
 @pytest.fixture(scope='session')

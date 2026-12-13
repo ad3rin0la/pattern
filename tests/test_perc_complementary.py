@@ -4,7 +4,7 @@ from pathlib import Path
 from tope.quantum.perc.compression.complementary import *
 from tope.quantum.perc.compression.direct_integrals import IntegralColumns
 from tope.quantum.perc.compression.metal_benchmark import unpack,reference
-from test_perc_native_su2_dmrg import dense, jw
+from tope.quantum.perc.compression.reduced_benchmark_helpers import dense, jw
 from tope.quantum.perc.compression.su2_dmrg import ProductTerm
 from itertools import product
 LIB=None

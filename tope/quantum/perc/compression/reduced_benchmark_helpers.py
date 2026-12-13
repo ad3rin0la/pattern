@@ -35,3 +35,7 @@ def hubbard(n,U=4.,edges=None):
     for i in range(n):out.append(ProductTerm(U,jw(2*n,[(2*i,True),(2*i,False),(2*i+1,True),(2*i+1,False)])))
     return out
 
+def dense_mpo(w):
+    x=w.cores[0][0]
+    for a in w.cores[1:]:x=torch.einsum('apq,abrs->bprqs',x,a).reshape(a.shape[1],x.shape[1]*a.shape[2],x.shape[2]*a.shape[3])
+    return x[0]
