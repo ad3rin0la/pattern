@@ -96,3 +96,7 @@ from .cartesian_response import field_energy, fit_field_tensors
 from .spin_tensor_reference import SpinMoments, fci_spin_state
 __all__ += ["HierarchicalObservablePERC","fit_hierarchical","acquire_observable_batch","active_learning_round",
             "RHFBaseline","delta_record","physical_cartesian_response","field_energy","fit_field_tensors","SpinMoments","fci_spin_state"]
+
+from .mps_solver import su2_dmrg
+from .correlated import molecular_su2_dmrg
+__all__ += ["su2_dmrg", "molecular_su2_dmrg"]

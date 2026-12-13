@@ -111,3 +111,12 @@ def fermion_string(n, factors, *, dtype=torch.float64, device=None):
         for i in range(p): result[i]=result[i]@z
         result[p]=result[p]@(annih.mH if create else annih)
     return tuple(result)
+
+
+def su2_dmrg(hamiltonian, sites, positions, **kwargs):
+    """Native spin-adapted tree sweeps; returns audited DMRGResult.
+
+    Supports product terms and contiguous-tree MPOs. See compression/NATIVE_SU2_DMRG.md.
+    """
+    from .compression.su2_dmrg import adaptive_su2_dmrg
+    return adaptive_su2_dmrg(hamiltonian, sites, positions, **kwargs)

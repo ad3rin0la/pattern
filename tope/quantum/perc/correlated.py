@@ -163,3 +163,12 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
         e=energy(tensors);history.append(e)
         if len(history)>1 and abs(history[-1]-history[-2])<tolerance: break
     return history[-1],_split_spin_sites(tensors),history
+
+
+def molecular_su2_dmrg(terms, occupations, positions, *, twoS, **kwargs):
+    """Spin-adapted molecular tree DMRG on native spin-orbital terms/MPOs.
+
+    Occupations determine N and M; twoS fixes total spin. Returns DMRGResult.
+    """
+    from .compression.su2_dmrg import molecular_su2_dmrg as solve
+    return solve(terms, occupations, positions, twoS=twoS, **kwargs)
