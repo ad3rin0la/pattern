@@ -119,6 +119,9 @@ def su2_dmrg(hamiltonian, sites, positions, **kwargs):
     Supports product terms and contiguous-tree MPOs. See compression/NATIVE_SU2_DMRG.md.
     """
     engine = kwargs.pop("engine", "reference")
+    if engine == "native":
+        from .compression.native_wigner import adaptive_native_dmrg
+        return adaptive_native_dmrg(hamiltonian, sites, positions, **kwargs)
     if engine == "compiled":
         from .compression.compiled_wigner import adaptive_compiled_dmrg
         return adaptive_compiled_dmrg(hamiltonian, sites, positions, **kwargs)

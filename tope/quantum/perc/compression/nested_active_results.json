@@ -1,0 +1,56 @@
+[
+  {
+    "active": [
+      10,
+      11
+    ],
+    "n": 2,
+    "electrons": 2,
+    "exact": -107.37795414015498,
+    "spin_dimension": 3,
+    "factors": 3,
+    "stored_elements": 704,
+    "avoided_raw_square_elements": 2464,
+    "native_energy": -107.37795414015498,
+    "error": 0.0,
+    "sweep_converged": true,
+    "seconds": 0.09971417299993846
+  },
+  {
+    "active": [
+      10,
+      9,
+      11,
+      2
+    ],
+    "n": 4,
+    "electrons": 4,
+    "exact": -107.80591232452979,
+    "spin_dimension": 20,
+    "factors": 10,
+    "stored_elements": 16560,
+    "avoided_raw_square_elements": 626800,
+    "native_energy": -107.80590585916515,
+    "error": 6.46536463477787e-06,
+    "sweep_converged": false,
+    "seconds": 10.410302932999912
+  },
+  {
+    "active": [
+      10,
+      9,
+      13,
+      11,
+      2,
+      19
+    ],
+    "n": 6,
+    "electrons": 6,
+    "exact": -108.1440152302028,
+    "spin_dimension": 175,
+    "factors": 21,
+    "stored_elements": 118544,
+    "avoided_raw_square_elements": 12175024,
+    "seconds": 1.542794558999958
+  }
+]

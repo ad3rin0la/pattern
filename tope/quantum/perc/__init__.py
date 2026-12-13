@@ -106,3 +106,9 @@ __all__ += ["adaptive_reduced_dmrg", "molecular_reduced_dmrg"]
 
 from .compression.compiled_wigner import adaptive_compiled_dmrg, molecular_compiled_dmrg, integral_direct_dmrg
 __all__ += ["adaptive_compiled_dmrg", "molecular_compiled_dmrg", "integral_direct_dmrg"]
+
+from .compression.native_wigner import NativeWigner, build_wigner, adaptive_native_dmrg, molecular_native_dmrg
+from .compression.recursive_hamiltonian import native_integral_dmrg, joint_native_search
+from .compression.active_space import project_active_space
+from .compression.global_response import global_field_response
+__all__ += ["NativeWigner", "build_wigner", "adaptive_native_dmrg", "molecular_native_dmrg", "native_integral_dmrg", "joint_native_search", "project_active_space", "global_field_response"]
