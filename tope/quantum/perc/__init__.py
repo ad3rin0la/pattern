@@ -146,3 +146,9 @@ __all__ += ["Representation","select_representation","refine_with_bounds","devic
 
 from .topology_refinement import GroupedOmissionCalibration
 __all__ += ['GroupedOmissionCalibration']
+
+from .topology_learning import LogRidge, electronic_features, representation_features, learned_representation_search
+from .device_contractions import incidence_apply, grouped_bilinear
+from .compression.local_transport import local_transport
+from .reactive_boundary import link_boundary_resolution
+__all__ += ["LogRidge","electronic_features","representation_features","learned_representation_search","incidence_apply","grouped_bilinear","local_transport","link_boundary_resolution"]

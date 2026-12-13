@@ -134,13 +134,23 @@ class PERCSolver:
         from .qmmm import native_qmmm_resolution
         return native_qmmm_resolution(self,z,**options)
 
-    def optimize_representation(self,candidates,evaluate,tolerances,**options):
+    def optimize_representation(self,candidates,evaluate,tolerances,*,learned_model=None,context=(),**options):
+        if learned_model is not None:
+            from .topology_learning import learned_representation_search
+            return learned_representation_search(learned_model,candidates,context,evaluate,tolerances,**options)
         from .topology_refinement import select_representation
         return select_representation(candidates,evaluate,tolerances,**options)
 
-    def transport_state(self,model,tree,**options):
+    def transport_state(self,model,tree,*,local=False,**options):
+        if local:
+            from .compression.local_transport import local_transport
+            return local_transport(model,tree,**options)
         from .compression.state_transport import transport_state
         return transport_state(model,tree,**options)
+
+    def boundary_resolution(self,z,**options):
+        from .reactive_boundary import link_boundary_resolution
+        return link_boundary_resolution(self,z,**options)
 
     def adaptive_qmmm(self,z,**options):
         from .qmmm import adaptive_qmmm

@@ -210,3 +210,6 @@ def adaptive_qmmm(solver,z,*,core,fragments,fragment_charges,atomic_mm_charges,
     return Policy()
 
 __all__ += ["adaptive_qmmm"]
+
+from .reactive_boundary import link_boundary_resolution
+__all__ += ["link_boundary_resolution"]
