@@ -138,3 +138,8 @@ from .solver import FragmentChart, plan_native_fragments, topology_policy
 from .compression.operator_schmidt import adaptive_schmidt_search, topology_adaptive_dmrg
 from .qmmm import native_qmmm_resolution
 __all__ += ["FragmentChart","plan_native_fragments","topology_policy","adaptive_schmidt_search","topology_adaptive_dmrg","native_qmmm_resolution"]
+
+from .topology_refinement import Representation, select_representation, refine_with_bounds, device_connected_cells
+from .compression.state_transport import transport_state
+from .qmmm import adaptive_qmmm
+__all__ += ["Representation","select_representation","refine_with_bounds","device_connected_cells","transport_state","adaptive_qmmm"]

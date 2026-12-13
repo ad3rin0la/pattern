@@ -78,7 +78,8 @@ def solve_case(source, positions, kernel, *, target=(6,0,0), caps=(1,2,4), sweep
     return dict(exact_energy_Ha=e,selected=result,records=records,reference=truth,determinant_dimension=dim,spin_dimension=sd,sweep_converged=model.converged)
 
 
-def run(manifest_path, report, library, *, sweeps=5, adaptive_topology=True):
+def run(manifest_path, report, library, *, sweeps=5, adaptive_topology=True, compare=False):
+    import time
     import torch
     from .direct_integrals import IntegralColumns
     from .weighted_complementary import GroupedWigner
@@ -105,7 +106,13 @@ def run(manifest_path, report, library, *, sweeps=5, adaptive_topology=True):
     save()
     for entry,source,offset in prepared:
         try:
+            start=time.perf_counter()
             r=solve_case(source,entry['orbital_centroids_A'],kernel,sweeps=sweeps,adaptive_topology=adaptive_topology)
+            r['elapsed_seconds']=time.perf_counter()-start
+            if compare:
+                start=time.perf_counter()
+                fixed=solve_case(source,entry['orbital_centroids_A'],kernel,sweeps=sweeps,adaptive_topology=not adaptive_topology)
+                r['comparison']=dict(adaptive_topology=not adaptive_topology,elapsed_seconds=time.perf_counter()-start,selected=fixed['selected'],same_reference=abs(fixed['exact_energy_Ha']-r['exact_energy_Ha'])<1e-10)
             row=dict(frame=entry['frame'],status='audited',**r,embedding_offset_Ha=offset,reference_total_Ha=r['exact_energy_Ha']+offset,selected_total_Ha=r['selected']['energy']+offset)
         except (ValueError,RuntimeError) as exc: row=dict(frame=entry['frame'],status='blocked',reason=str(exc))
         out['frames'].append(row);save()
@@ -121,11 +128,11 @@ def run(manifest_path, report, library, *, sweeps=5, adaptive_topology=True):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='mode',required=True)
     g=sub.add_parser('geometry');g.add_argument('full_xyz');g.add_argument('qm_xyz');g.add_argument('--output',required=True)
-    r=sub.add_parser('solve');r.add_argument('manifest');r.add_argument('--library',default='/tmp/perc_ca.so');r.add_argument('--build',action='store_true');r.add_argument('--fixed-topology',action='store_true');r.add_argument('--sweeps',type=int,default=5);r.add_argument('--output',required=True)
+    r=sub.add_parser('solve');r.add_argument('manifest');r.add_argument('--library',default='/tmp/perc_ca.so');r.add_argument('--build',action='store_true');r.add_argument('--fixed-topology',action='store_true');r.add_argument('--compare',action='store_true');r.add_argument('--sweeps',type=int,default=5);r.add_argument('--output',required=True)
     a=p.parse_args()
     if a.mode=='geometry': Path(a.output).write_text(json.dumps(geometry(a.full_xyz,a.qm_xyz),indent=2)+'\n')
     else:
         if a.build:
             from .weighted_complementary import build_weighted
             build_weighted(a.library)
-        run(a.manifest,a.output,a.library,sweeps=a.sweeps,adaptive_topology=not a.fixed_topology)
+        run(a.manifest,a.output,a.library,sweeps=a.sweeps,adaptive_topology=not a.fixed_topology,compare=a.compare)

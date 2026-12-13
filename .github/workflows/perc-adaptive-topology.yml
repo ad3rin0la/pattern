@@ -33,7 +33,7 @@ jobs:
       - run: pip install 'numpy<2' scipy 'opt-einsum>=3.3' 'sympy>=1.12' pytest 'pyscf>=2.3'
       - name: adaptive energetic topology numerical regressions
         run: |
-          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py']))"
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py','tests/test_perc_topology_development.py']))"
       - name: Finite-universe independent molecular audits
         run: |
           mkdir -p artifacts

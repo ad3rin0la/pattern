@@ -142,3 +142,71 @@ def topology_verlet_step(policy,R,P,masses,dt,*,audit=True):
     return verlet_step(policy,R,P,masses,dt,audit=audit)
 
 __all__ += ["native_qmmm_resolution","topology_verlet_step"]
+
+
+def adaptive_qmmm(solver,z,*,core,fragments,fragment_charges,atomic_mm_charges,
+                  mm_residual,anchor,inner,outer,reference,energy_tol,force_tol,
+                  max_charts=32,options=None):
+    """Conservative whole-fragment promotion via fixed-union charts.
+
+    Each fragment has a smooth distance-to-anchor gate. All 2**n charts
+    are predefined (bounded), only nonzero weights evaluated. MM residual
+    callback(qm_indices,R) owns boundary and MM terms and common energy zero.
+    Closed-shell charge-valid charts only; no bond cutting/link atoms.
+    """
+    import math
+    from itertools import product
+    from .compression.smooth_resolution import smooth_gate,audit_result,AdaptiveResult
+    z=torch.as_tensor(z,dtype=torch.long);core=tuple(sorted(core));fragments=tuple(tuple(sorted(g)) for g in fragments)
+    q=tuple(fragment_charges);mmq=torch.as_tensor(atomic_mm_charges,dtype=torch.double)
+    if not core or len(set(core))!=len(core) or len(q)!=len(fragments)+1 or any(int(v)!=v for v in q) or mmq.shape!=(len(z),) or not torch.isfinite(mmq).all():
+        raise ValueError("invalid fragment partition/charges")
+    ids=[*core,*(i for g in fragments for i in g)]
+    if len(set(ids))!=len(ids) or min(ids)<0 or max(ids)>=len(z) or any(not g for g in fragments) or anchor not in core:
+        raise ValueError("invalid promotion sites")
+    if not (0<inner<outer) or not all(math.isfinite(v) for v in (inner,outer)) or len(fragments)>=max_charts.bit_length() or 2**len(fragments)>max_charts:
+        raise ValueError("invalid region budget")
+    if reference is None:raise ValueError("independent chart audit required")
+    for g,c in zip((core,*fragments),q):
+        if (int(z[list(g)].sum())-int(c))%2 or abs(float(mmq[list(g)].sum())-c)>1e-7:
+            raise ValueError("closed-shell fragments with matched net charges required")
+    charts=[]
+    for bits in product((0,1),repeat=len(fragments)):
+        qm=tuple(sorted(core+tuple(i for b,g in zip(bits,fragments) if b for i in g)))
+        mm=tuple(i for i in range(len(z)) if i not in qm)
+        charge=q[0]+sum(c for b,c in zip(bits,q[1:]) if b)
+        residual=lambda R,qm=qm:mm_residual(qm,R)
+        if mm:
+            chart=native_qmmm_resolution(solver,z,qm_sites=qm,mm_charges=mmq[list(mm)],qm_charge=charge,
+                    mm_energy_forces=residual,name=str(bits),options=options)
+        else:
+            def full(R,charge=charge,residual=residual):
+                a=solver.solve_fixed(z,R,method="rhf",charge=charge,forces=True,**dict(options or {}))
+                e,f=residual(R)
+                return a.energy.to(R)+e,a.forces.to(R)+f
+            chart=Resolution(str(bits),2,1,0,full)
+        charts.append((bits,chart))
+    class Policy:
+        def evaluate(self,R,*,audit=False):
+            with torch.enable_grad():
+                x=R.detach().requires_grad_(True)
+                gates=[1-smooth_gate((x[list(g)].mean(0)-x[anchor]).square().sum(),inner**2,outer**2) for g in fragments]
+                weights=torch.stack([math.prod((v if b else 1-v) for b,v in zip(bits,gates))*x.new_ones(()) for bits,_ in charts])
+                dw=torch.stack([torch.autograd.grad(w+x.sum()*0,x,retain_graph=True)[0] for w in weights]).detach()
+            weights=weights.detach();E=R.new_zeros(());F=torch.zeros_like(R);switch=torch.zeros_like(R);active=[]
+            for i,(_,chart) in enumerate(charts):
+                if weights[i]==0 and not dw[i].any():continue
+                e,f=chart.energy_forces(R)
+                e=torch.as_tensor(e,dtype=R.dtype,device=R.device);f=torch.as_tensor(f,dtype=R.dtype,device=R.device)
+                if e.ndim or f.shape!=R.shape or not torch.isfinite(e) or not torch.isfinite(f).all():raise RuntimeError("invalid region chart")
+                E+=weights[i]*e;F+=weights[i]*f;switch-=e*dw[i];active.append(chart.name)
+            F+=switch;report=None
+            if audit:
+                report=audit_result(E,F,switch,reference,R,energy_tol=energy_tol,force_tol=force_tol)
+                if not report.accepted:raise RuntimeError("adaptive QM/MM audit failed")
+            return AdaptiveResult(E,F,weights,switch,tuple(active),report)
+        def energy_forces(self,R):
+            a=self.evaluate(R);return a.energy,a.forces
+    return Policy()
+
+__all__ += ["adaptive_qmmm"]

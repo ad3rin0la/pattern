@@ -82,7 +82,7 @@ class PERCSolver:
                 if public in tol:
                     if internal in config:raise ValueError("duplicate tolerance")
                     config[internal]=tol[public]
-            for k in ("fragment_charges","cutoff","max_order","max_candidates","max_subsets","seeds","batch","energy_tol","force_tol","subset_options","full_options","correlation"):
+            for k in ("fragment_charges","cutoff","max_order","max_candidates","max_subsets","seeds","batch","energy_tol","force_tol","subset_options","full_options","correlation","bound_provider","bound_kind"):
                 if k in options:
                     if k in config:raise ValueError("duplicate topology option: "+k)
                     config[k]=options.pop(k)
@@ -133,6 +133,18 @@ class PERCSolver:
         """Construct a native fixed-region energy chart for conservative adaptation."""
         from .qmmm import native_qmmm_resolution
         return native_qmmm_resolution(self,z,**options)
+
+    def optimize_representation(self,candidates,evaluate,tolerances,**options):
+        from .topology_refinement import select_representation
+        return select_representation(candidates,evaluate,tolerances,**options)
+
+    def transport_state(self,model,tree,**options):
+        from .compression.state_transport import transport_state
+        return transport_state(model,tree,**options)
+
+    def adaptive_qmmm(self,z,**options):
+        from .qmmm import adaptive_qmmm
+        return adaptive_qmmm(self,z,**options)
 
     def _solve_fixed(self,z,R,*,method="auto",forces=True,charge=0,spin=0,**options):
         z=torch.as_tensor(z,dtype=torch.long);R=torch.as_tensor(R)
@@ -289,7 +301,7 @@ class FragmentChart:
 def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=None,forces=True,
                           method="rhf",cutoff=5.,max_order=3,max_candidates=1000,max_subsets=1000,
                           seeds=(),batch=4,energy_tol=.01,force_tol=.02,options=None,
-                          subset_options=None,full_options=None,correlation=None):
+                          subset_options=None,full_options=None,correlation=None,bound_provider=None,bound_kind=None):
     """Prospective connected support with independent full-native point audit.
 
     Cheap geometric/correlation edges propose cells; evaluated lower-order
@@ -317,12 +329,32 @@ def plan_native_fragments(solver,z,R,*,groups,charge=0,spin=0,fragment_charges=N
         pairs.extend(torch.stack((i,j),1).cpu().tolist())
     candidates=connected_candidates(n,pairs,max_order=max_order,max_candidates=max_candidates,seeds=seeds)
     kw=dict(options or {})
-    # Full system options can supply a full atom-specific basis separately.
-    full=solver.solve_fixed(z,R,method=method,charge=charge,spin=0,forces=forces,**{**kw,**dict(full_options or {})})
     cache={}
+    full=None
+    if bound_provider is None:
+        full=solver.solve_fixed(z,R,method=method,charge=charge,spin=0,forces=forces,**{**kw,**dict(full_options or {})})
+    elif bound_kind not in ('certified','calibrated'):
+        raise ValueError('declare certified or calibrated bound scope')
     def evaluate(c):
         return FragmentChart(groups,c,method).evaluate(solver,z,R,forces=forces,fragment_charges=q,
                     subset_options=subset_options,options=kw,cache=cache,max_subsets=max_subsets)
+    if bound_provider is not None:
+        from .topology_refinement import refine_with_bounds
+        tol={"energy":energy_tol}
+        if forces:tol["forces"]=force_tol
+        def safe_evaluate(c):
+            # Do not accidentally solve the complete system as a subset.
+            if tuple(range(n)) in c.closure:raise RuntimeError("reference-free support reached full system")
+            return evaluate(c)
+        result,audit=refine_with_bounds(initial,candidates,safe_evaluate,bound_provider,tol,
+                       batch=batch,max_iterations=len(candidates)+1,max_faces=max_subsets)
+        info=dict(converged=result.converged and audit.passed,reason=result.reason,
+                  bounds=audit.bounds,bound_kind=bound_kind,missing_bounds=audit.missing,
+                  reference_solves=0,subset_solves=len(cache),candidate_count=len(candidates),
+                  active_count=len(result.complex.active),active_cells=sorted(result.complex.active),
+                  history=result.history,reference="isolated native "+method+"; "+bound_kind+" supplied omission bounds",
+                  pointwise_only=True)
+        return FragmentChart(groups,result.complex,method),result.state,info
     def errors(state):
         e,f,_=state
         de=float((e-full.energy.to(e)).abs())
