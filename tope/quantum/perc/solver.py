@@ -47,6 +47,10 @@ class PERCSolver:
         report that choice. Never infer fragment charges or a new PES.
         Tolerances are absolute eV and eV/angstrom for this molecular API.
         """
+        z=torch.as_tensor(z,dtype=torch.long);R=torch.as_tensor(R)
+        if not R.is_floating_point():R=R.double()
+        if z.ndim!=1 or not len(z) or R.shape!=(len(z),3) or ((z<1)|(z>118)).any() or not torch.isfinite(R).all():
+            raise ValueError("invalid molecular geometry")
         if not isinstance(adaptive_topology,bool):
             raise ValueError("adaptive_topology must be boolean")
         config=dict(topology_options or {})
@@ -59,8 +63,6 @@ class PERCSolver:
         if set(tol)-{"energy","forces"} or any(not math.isfinite(v) or v<0 for v in tol.values()):
             raise ValueError("molecular topology tolerances support finite energy and forces only")
         if "forces" in tol and not forces:raise ValueError("force audit requires forces=True")
-        if method in ("scet_fragment","scet_policy"):
-            raise ValueError("use the unified method and topology_options instead of the retired topology method names")
         chosen=method
         if chosen=="auto" and self.model is None:chosen="rhf" if spin==0 else "pyscf:uhf"
         if "policy" in config:
@@ -99,6 +101,38 @@ class PERCSolver:
     def solve_fixed(self,z,R,**options):
         """Independent fixed-representation reference, never adapt recursively."""
         return self.solve(z,R,adaptive_topology=False,**options)
+
+    def solve_active_space(self,source,positions,*,target,native_kernel,adaptive_topology=True,**options):
+        """Native SU(2) active-space solve, in Hartree (centroids in angstrom).
+
+        By default select correlation-informed trees and operator/state ranks
+        under common observable tolerances. Fixed topology is an explicit
+        reference control. Return the underlying model, operator, selected
+        diagnostics, candidate records, and reference values.
+        """
+        from .compression.operator_schmidt import adaptive_schmidt_search,joint_schmidt_search
+        if not isinstance(adaptive_topology,bool):raise ValueError("adaptive_topology must be boolean")
+        if adaptive_topology:
+            return adaptive_schmidt_search(source,positions,target=target,native_kernel=native_kernel,**options)
+        return joint_schmidt_search(source,positions,target=target,native_kernel=native_kernel,**options)
+
+    def solve_response(self,K,sources,*,affinity=None,adaptive_topology=True,dofs=1,max_groups=64,
+                       vertices=None,frequencies=None,mass=None,damping=None,shift=0.,rtol=1e-9):
+        """Full-operator response with optional physical hierarchy preconditioner."""
+        from .hierarchical_response import topology_response,HierarchicalResponse,nonlinear_response
+        if not isinstance(adaptive_topology,bool):raise ValueError("adaptive_topology must be boolean")
+        if adaptive_topology and affinity is not None:
+            return topology_response(K,affinity,sources,dofs=dofs,max_groups=max_groups,vertices=vertices,
+                frequencies=frequencies,mass=mass,damping=damping,shift=shift,rtol=rtol)
+        engine=HierarchicalResponse(K,mass=mass,damping=damping)
+        if vertices is not None:
+            return nonlinear_response(engine,sources,vertices,frequencies=frequencies,shift=shift,rtol=rtol)
+        return engine.solve(sources,shift=shift,rtol=rtol)
+
+    def qmmm_resolution(self,z,**options):
+        """Construct a native fixed-region energy chart for conservative adaptation."""
+        from .qmmm import native_qmmm_resolution
+        return native_qmmm_resolution(self,z,**options)
 
     def _solve_fixed(self,z,R,*,method="auto",forces=True,charge=0,spin=0,**options):
         z=torch.as_tensor(z,dtype=torch.long);R=torch.as_tensor(R)

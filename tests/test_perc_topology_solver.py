@@ -32,7 +32,7 @@ def test_device_edges_and_orbital_tree():
 def test_native_qmmm_full_force():
     solver=PERCSolver();z=[1,1,1]
     R=torch.tensor([[0.,0.,0.],[0.,0.,.74],[0.,0.,3.]],dtype=torch.double)
-    chart=native_qmmm_resolution(solver,z,qm_sites=[0,1],mm_charges=[.2],qm_charge=0,
+    chart=solver.qmmm_resolution(z,qm_sites=[0,1],mm_charges=[.2],qm_charge=0,
           mm_energy_forces=lambda r:(r.new_zeros(()),torch.zeros_like(r)),name="qmmm")
     e,f=chart.energy_forces(R);h=1e-4
     d=torch.zeros_like(R);d[2,2]=h
@@ -48,8 +48,10 @@ def test_existing_policy_and_response():
     r=solver.solve(z,R,topology_options={"policy":p})
     assert r.diagnostics["audit"].accepted
     K=np.array([[4.,1.],[1.,3.]])
-    b=np.array([1.,2.]);ans=topology_response(K,np.array([[0.,1.],[1.,0.]]),b)
+    b=np.array([1.,2.]);ans=solver.solve_response(K,b,affinity=np.array([[0.,1.],[1.,0.]]))
     assert np.allclose(ans.action,np.linalg.solve(K,b))
+    fixed=solver.solve_response(K,b,adaptive_topology=False)
+    assert np.allclose(ans.action,fixed.action)
 
 def test_actual_native_schmidt_integration(tmp_path):
     from tope.quantum.perc.compression.direct_integrals import IntegralColumns
@@ -64,7 +66,7 @@ def test_actual_native_schmidt_integration(tmp_path):
     R=torch.tensor([[0.,0.,0.],[1.,0.,0.],[2.,0.,0.]],dtype=torch.double)
     corr=torch.tensor([[0.,0.,1.],[0.,0.,0.],[1.,0.,0.]],dtype=torch.double)
     number=compact(n,[(1.,[(s,1),(s,0)]) for s in (0,1)])
-    _,_,row,records,truth=adaptive_schmidt_search(source,R,target=(2,0,0),native_kernel=kernel,
+    _,_,row,records,truth=PERCSolver().solve_active_space(source,R,target=(2,0,0),native_kernel=kernel,
         correlation=corr,max_topologies=2,caps=(2,),operator_budgets=(),state_budgets=(),
         sweeps=2,energy_tol=1e-7,observables={"occupation":number},tolerances={"occupation":1e-7},
         audit_reference={"energy":-1.9,"occupation":2.})

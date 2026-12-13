@@ -63,7 +63,7 @@ def solve_case(source, positions, kernel, *, target=(6,0,0), caps=(1,2,4), sweep
     import torch
     from .metal_benchmark import reference
     from .benchmark_su2_dmrg import compact
-    from .operator_schmidt import joint_schmidt_search
+    from ..solver import PERCSolver
     n=source.n; x=torch.as_tensor(positions,dtype=torch.float64)
     if x.shape != (n,3) or not torch.isfinite(x).all(): raise ValueError('provide physical orbital centroids, (n,3) in angstrom')
     row=fci_row(source,target); v,ops,e,dim,sd=reference(row)
@@ -74,11 +74,7 @@ def solve_case(source, positions, kernel, *, target=(6,0,0), caps=(1,2,4), sweep
         ts +=[(.5,[(2*i,1),(2*i+1,0),(2*j+1,1),(2*j,0)]),(.5,[(2*i+1,1),(2*i,0),(2*j,1),(2*j+1,0)])]
         obs[f'spin{i}_{j}']=compact(n,ts)
     truth={'energy':e,**{k:float(torch.vdot(v[ops[k].indices],ops[k].matrix@v[ops[k].indices])) for k in obs}}
-    search=joint_schmidt_search
-    if adaptive_topology:
-        from .operator_schmidt import adaptive_schmidt_search
-        search=adaptive_schmidt_search
-    model,op,result,records,_=search(source,x,target=target,native_kernel=kernel,caps=caps,sweeps=sweeps,local_limit=local_limit,observables=obs,tolerances={k:1e-4 for k in obs},energy_tol=1e-5,audit_reference=truth,operator_budgets=operator_budgets,state_budgets=state_budgets,refine_sweeps=0)
+    model,op,result,records,_=PERCSolver().solve_active_space(source,x,adaptive_topology=adaptive_topology,target=target,native_kernel=kernel,caps=caps,sweeps=sweeps,local_limit=local_limit,observables=obs,tolerances={k:1e-4 for k in obs},energy_tol=1e-5,audit_reference=truth,operator_budgets=operator_budgets,state_budgets=state_budgets,refine_sweeps=0)
     return dict(exact_energy_Ha=e,selected=result,records=records,reference=truth,determinant_dimension=dim,spin_dimension=sd,sweep_converged=model.converged)
 
 

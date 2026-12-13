@@ -1,6 +1,6 @@
 # PERC: self-consistent energetic topology
 
-Experimental reference layer, without Topotein. The interaction support is
+Core experimental representation and solver policy, without Topotein. The interaction support is
 an immutable face-closed simplicial complex with a separate active operator
 mask. Physical scores are normalized by caller-provided units and thresholds.
 Connected candidate discovery is bounded and can miss nonlocal interactions;
@@ -17,7 +17,7 @@ native SU(2) DMRG tree or a proof of wavefunction accuracy. Schur reduction
 is exact for the supplied nonsingular eliminated block, with source
 correction and lifting. Frame alignment assumes a common whitened metric.
 
-adaptive energetic topology outer iterations require an explicit solve, proposal and independent
+Self-consistent topology outer iterations require an explicit solve, proposal and independent
 audit callback. They report cycles, iteration exhaustion and audited
 stability. There is no automatic convergence proof or universal tail bound.
 Omitted-cell audits are conditional on valid supplied norm bounds; missing
@@ -91,8 +91,8 @@ the existing joint operator/state rank search under a common audit
 reference. Its reference is variational unless an independent reference is
 supplied. `topology_adaptive_dmrg` also passes correlation-informed trees into
 the existing reduced-engine rotation search. Arbitrary warm-state transfer
-and scalable MI remain open. Carbonic anhydrase electronic runner accepts
-default adaptive topology (use `--fixed-topology` as the reference) for supplied provenance-checked embedded CAS Hamiltonians;
+and scalable MI remain open. The carbonic anhydrase electronic runner uses
+adaptive topology by default (use `--fixed-topology` as the reference) for supplied provenance-checked embedded CAS Hamiltonians;
 the real embedded integrals and independent embedding energies are still
 required. No enzyme PES has been reproduced by this change.
 
@@ -111,3 +111,5 @@ Additional integration regressions: tests/test_perc_topology_solver.py.
 ## Unified execution contract
 
 Adaptive topology is intrinsic to PERC's public solver dispatch. Native calculations with a supplied chemically valid fragment partition adapt by default; a frozen audited chart policy is selected through topology_options. Other calculations retain their full representation and report why, rather than silently introducing fragmentation. Use solve_fixed or adaptive_topology=False for reference controls. Energy/force tolerances are supported by the molecular entry point; spin and response tolerances belong to the corresponding operator or response solvers. The previous separate execution method names and modules are retired. No global performance, universal convergence or production reactive dynamics claim follows from this consolidation.
+
+The unified solver also exposes solve_active_space (adaptive orbital tree and rank search by default, Hartree), solve_response (full operator with optional affinity-driven coarse preconditioner), and qmmm_resolution (fixed-region native chart builder). Each retains independent fixed controls; the benchmark and integration regressions exercise these methods.
