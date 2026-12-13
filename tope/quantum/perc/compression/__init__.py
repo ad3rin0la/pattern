@@ -72,3 +72,7 @@ from .global_response import TreeResponse, global_field_response, cross_overlap
 from .complementary import (GroupedWigner, build_complementary, complementary_cut,
     ComplementarySU2, adaptive_complementary_dmrg)
 from .seniority_zero import solve_pairs
+
+from .weighted_complementary import (WeightedTree, WeightedSU2, build_weighted,
+    weighted_tree, canonicalize_leaf_channels, adaptive_weighted_dmrg, warm_rank,
+    orbital_information, screen_integrals, screened_weighted_search)

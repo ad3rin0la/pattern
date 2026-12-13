@@ -115,3 +115,8 @@ __all__ += ["NativeWigner", "build_wigner", "adaptive_native_dmrg", "molecular_n
 
 from .compression.complementary import adaptive_complementary_dmrg
 __all__ += ["adaptive_complementary_dmrg"]
+
+from .compression.weighted_complementary import (WeightedSU2, build_weighted, weighted_tree,
+    adaptive_weighted_dmrg, warm_rank, orbital_information, screened_weighted_search)
+__all__ += ["WeightedSU2", "build_weighted", "weighted_tree", "adaptive_weighted_dmrg",
+            "warm_rank", "orbital_information", "screened_weighted_search"]

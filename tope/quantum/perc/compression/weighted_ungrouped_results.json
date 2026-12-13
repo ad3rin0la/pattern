@@ -1,0 +1,130 @@
+[
+  {
+    "system": "archived4",
+    "cap": 1,
+    "energy": -116.15470980307931,
+    "exact": -116.15474998779433,
+    "error": 4.018471501865406e-05,
+    "seconds": 2.6374007660001553,
+    "converged": true,
+    "history": [
+      -116.1547094835949,
+      -116.15470980307263,
+      -116.15470980307931
+    ],
+    "max_charge_error": 0.0006992760538682141,
+    "max_spin_error": 5.018158606908361e-05,
+    "canonical_terms": 360,
+    "max_channels": 46,
+    "total_channels": 211,
+    "transition_count": 444,
+    "root_child_channels": 92,
+    "channels_by_node": [
+      24,
+      35,
+      46,
+      35,
+      24,
+      46,
+      1
+    ]
+  },
+  {
+    "system": "archived4",
+    "cap": 2,
+    "energy": -116.154749416971,
+    "exact": -116.15474998779433,
+    "error": 5.708233317136546e-07,
+    "seconds": 3.3289656319998358,
+    "converged": true,
+    "history": [
+      -116.15474941129206,
+      -116.15474941696628,
+      -116.154749416971
+    ],
+    "max_charge_error": 2.0037987312981898e-05,
+    "max_spin_error": 1.2669589642850046e-05,
+    "canonical_terms": 360,
+    "max_channels": 46,
+    "total_channels": 211,
+    "transition_count": 444,
+    "root_child_channels": 92,
+    "channels_by_node": [
+      24,
+      35,
+      46,
+      35,
+      24,
+      46,
+      1
+    ]
+  },
+  {
+    "system": "nested6",
+    "cap": 1,
+    "energy": -108.14383145562388,
+    "exact": -108.1440152302028,
+    "error": 0.00018377457891460836,
+    "seconds": 26.335998122000092,
+    "converged": false,
+    "history": [
+      -108.14308405297213,
+      -108.14382294921904,
+      -108.14383145562388
+    ],
+    "max_charge_error": 0.0015340862488908424,
+    "max_spin_error": 0.016741698638175595,
+    "canonical_terms": 1818,
+    "max_channels": 92,
+    "total_channels": 566,
+    "transition_count": 2135,
+    "root_child_channels": 184,
+    "channels_by_node": [
+      32,
+      43,
+      43,
+      91,
+      92,
+      43,
+      43,
+      32,
+      54,
+      92,
+      1
+    ]
+  },
+  {
+    "system": "nested6",
+    "cap": 2,
+    "energy": -108.14399188047366,
+    "exact": -108.1440152302028,
+    "error": 2.3349729133315122e-05,
+    "seconds": 39.614615058000254,
+    "converged": false,
+    "history": [
+      -108.14342660915975,
+      -108.14398950690057,
+      -108.14399188047366
+    ],
+    "max_charge_error": 0.00038073411648809063,
+    "max_spin_error": 0.004558121707319451,
+    "canonical_terms": 1818,
+    "max_channels": 92,
+    "total_channels": 566,
+    "transition_count": 2135,
+    "root_child_channels": 184,
+    "channels_by_node": [
+      32,
+      43,
+      43,
+      91,
+      92,
+      43,
+      43,
+      32,
+      54,
+      92,
+      1
+    ]
+  }
+]

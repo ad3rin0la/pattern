@@ -1,0 +1,69 @@
+{
+  "synthetic": true,
+  "orbitals": 20,
+  "seconds": 1.7615616390003197,
+  "canonical_terms": 233000,
+  "max_channels": 862,
+  "total_channels": 5486,
+  "transition_count": 253687,
+  "root_child_channels": 1724,
+  "channels_by_node": [
+    16,
+    16,
+    110,
+    16,
+    16,
+    16,
+    147,
+    227,
+    272,
+    16,
+    16,
+    147,
+    16,
+    16,
+    16,
+    147,
+    227,
+    483,
+    862,
+    16,
+    16,
+    147,
+    16,
+    16,
+    16,
+    147,
+    227,
+    483,
+    16,
+    16,
+    147,
+    16,
+    16,
+    16,
+    110,
+    148,
+    272,
+    862,
+    1
+  ],
+  "raw_total_channels": 7124,
+  "ranks": [
+    {
+      "cap": 1,
+      "max_local_reduced_dimension": 252,
+      "reduced_coefficients": 1013
+    },
+    {
+      "cap": 2,
+      "max_local_reduced_dimension": 1803,
+      "reduced_coefficients": 5758
+    },
+    {
+      "cap": 4,
+      "max_local_reduced_dimension": 13653,
+      "reduced_coefficients": 34010
+    }
+  ]
+}

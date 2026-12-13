@@ -1,0 +1,17 @@
+{
+  "source": "https://github.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/blob/main/Fe2S2_and_Fe4S4/Fe2S2/fe2s2",
+  "git_blob_sha": "40d15c3ba7b65d45f7c118bdda2801a2faae4fe1",
+  "method": "Independent JavaScript implementation of native weighted compiler recurrence using complete source FCIDUMP fetched by GitHub connector; raw spin-orbital labels, before shared irreducible leaf basis",
+  "orbitals": 20,
+  "electrons": 30,
+  "old_root_word_labels": 49242,
+  "new_root_child_channels": 1724,
+  "max_channels_per_node": 862,
+  "total_channels": 7124,
+  "canonical_terms": 233000,
+  "transitions": 238125,
+  "channel_counts_postorder": [88,99,110,99,99,99,147,227,272,99,99,147,99,99,99,147,227,483,862,99,99,147,99,99,99,147,227,483,99,99,147,99,99,88,110,148,272,862,1],
+  "full_native_sweep_completed": false,
+  "blockers": ["Complete FCIDUMP accessible to connector but download to execution container failed", "At caps 2 and 4, balanced-tree local reduced dimensions exceed previous local_limit=512; full native sweeps unvalidated"],
+  "reference_energy_hartree": -116.6056091
+}
