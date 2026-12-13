@@ -64,6 +64,17 @@ class PERC:
         if len({c.sites for c in self.couplings}) != len(self.couplings):
             raise ValueError("expected at most one coupling per subset")
 
+    def adaptive_support(self, min_energy=0.0, min_response=0.0, **options):
+        """Return the adaptive interaction complex in contiguous site indices.
+
+        self.sites defines the reversible external-ID to internal-index map.
+        Physical active cells remain distinct from required closure faces.
+        """
+        from .adaptive_complex import AdaptiveComplex
+        index={site:i for i,site in enumerate(self.sites)}
+        return AdaptiveComplex.build(len(index),
+            [tuple(index[i] for i in c.sites) for c in self.active(min_energy,min_response)],**options)
+
     def active(self, min_energy=0.0, min_response=0.0):
         """Select physical cells by two magnitude thresholds."""
         return tuple(

@@ -1,4 +1,4 @@
-# Native self-consistent energetic topology (SCET)
+# PERC: self-consistent energetic topology
 
 Experimental reference layer, without Topotein. The interaction support is
 an immutable face-closed simplicial complex with a separate active operator
@@ -17,7 +17,7 @@ native SU(2) DMRG tree or a proof of wavefunction accuracy. Schur reduction
 is exact for the supplied nonsingular eliminated block, with source
 correction and lifting. Frame alignment assumes a common whitened metric.
 
-SCET outer iterations require an explicit solve, proposal and independent
+adaptive energetic topology outer iterations require an explicit solve, proposal and independent
 audit callback. They report cycles, iteration exhaustion and audited
 stability. There is no automatic convergence proof or universal tail bound.
 Omitted-cell audits are conditional on valid supplied norm bounds; missing
@@ -49,15 +49,15 @@ operator tail, Schur lifting, cycle detection and conservative dynamics.
 * Native correlation-guided tree DMRG rewiring with Fe-S regression and
   comparison against the fixed native solver.
 * Carbonic anhydrase: independently reproduce the embedded CAS(6e,6o)
-  integrals and ten-frame PES before SCET refinement. No computed enzyme
+  integrals and ten-frame PES before adaptive energetic topology refinement. No computed enzyme
   barrier, force or spin result is claimed.
 * Reactive adaptive QM/MM dynamics with chart transition, charge/spin and
   boundary audits, and full multiscale protein/transporter response.
 
 ## Native solver integration
 
-`PERCSolver().solve(z,R,method="scet_fragment",groups=...)` plans a
-finite-system isolated-subset expansion (set fragment_method='rks' or
+`PERCSolver().solve(z,R,method="rhf",groups=...)` plans a
+finite-system isolated-subset expansion (set method='rks' or
 'dmrg' for alternate native solvers) from a bounded connected graph and
 audits the result against a full native RHF (default), RKS or DMRG solve.
 Input geometry and force tolerance are in angstrom and eV/angstrom. The
@@ -70,35 +70,35 @@ FragmentChart from plan_native_fragments must be independently validated.
 
 ```python
 from tope.quantum.perc import PERCSolver
-from tope.quantum.perc.scet_solver import plan_native_fragments
+from tope.quantum.perc.solver import plan_native_fragments
 solver = PERCSolver()
 result = solver.solve([1,1,1,1], [[0,0,0],[0,0,.74],[0,0,4],[0,0,4.74]],
-                      method="scet_fragment", groups=[[0,1],[2,3]],
+                      method="rhf", groups=[[0,1],[2,3]],
                       cutoff=8., max_order=2, forces=False)
 ```
 
 `solver_resolution` binds native or trained local multimodal solver
 options to fixed energy charts. `fragment_resolution` binds fixed fragment
-complexes. `scet_policy` uses existing SmoothResolution transition forces
-and a reference callback; unified `method="scet_policy"` audits the actual
+complexes. `topology_policy` uses existing SmoothResolution transition forces
+and a reference callback; unified `topology_options={"policy": policy}` audits the actual
 blended energy and forces. Never use pointwise topology selection as an MD
 force without chart blending. Numerical precision, electronic method, order
 and rank are actual solver choices, not jointly trained automatic decisions.
 
-`scet_schmidt_search` rebuilds native orbital trees using pilot mutual
+`adaptive_schmidt_search` rebuilds native orbital trees using pilot mutual
 information and active interaction cells, reoptimizes each tree and uses
 the existing joint operator/state rank search under a common audit
 reference. Its reference is variational unless an independent reference is
-supplied. `scet_weighted_dmrg` also passes correlation-informed trees into
+supplied. `topology_adaptive_dmrg` also passes correlation-informed trees into
 the existing reduced-engine rotation search. Arbitrary warm-state transfer
 and scalable MI remain open. Carbonic anhydrase electronic runner accepts
-`--scet` for supplied provenance-checked embedded CAS Hamiltonians;
+default adaptive topology (use `--fixed-topology` as the reference) for supplied provenance-checked embedded CAS Hamiltonians;
 the real embedded integrals and independent embedding energies are still
 required. No enzyme PES has been reproduced by this change.
 
 `device_pairs` uses bounded blocks on the coordinate device (quadratic
 work; CUDA/MPS execution not benchmarked). Combinatorial discovery still
-uses CPU metadata. `scet_response` derives a coarse preconditioner for
+uses CPU metadata. `topology_response` derives a coarse preconditioner for
 the existing full residual-checked linear/nonlinear response solve.
 `native_qmmm_resolution` combines native electrostatic RHF energies and
 QM/MM forces with an explicit user-supplied MM/boundary residual; the
@@ -106,4 +106,8 @@ fixed chart can be mixed using the existing conservative policy and
 integrator. It does not generate link atoms, choose reactive charge states,
 or provide validated adaptive-boundary or polarizable MM forces.
 
-Additional integration regressions: tests/test_perc_scet_solver.py.
+Additional integration regressions: tests/test_perc_topology_solver.py.
+
+## Unified execution contract
+
+Adaptive topology is intrinsic to PERC's public solver dispatch. Native calculations with a supplied chemically valid fragment partition adapt by default; a frozen audited chart policy is selected through topology_options. Other calculations retain their full representation and report why, rather than silently introducing fragmentation. Use solve_fixed or adaptive_topology=False for reference controls. Energy/force tolerances are supported by the molecular entry point; spin and response tolerances belong to the corresponding operator or response solvers. The previous separate execution method names and modules are retired. No global performance, universal convergence or production reactive dynamics claim follows from this consolidation.

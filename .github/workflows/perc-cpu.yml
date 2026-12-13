@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install native compiler and BLAS
+        run: sudo apt-get update && sudo apt-get install -y build-essential libopenblas-dev
       - name: Install CPU numerical dependencies
         run: |
           python -m pip install --upgrade pip

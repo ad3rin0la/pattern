@@ -5,7 +5,7 @@ on:
     paths:
       - 'tope/quantum/perc/**'
       - 'tests/test_perc_adaptive_topology.py'
-      - 'tests/test_perc_scet_solver.py'
+      - 'tests/test_perc_topology_solver.py'
       - 'benchmarks/perc_adaptive_topology.py'
       - '.github/workflows/perc-adaptive-topology.yml'
   pull_request:
@@ -28,11 +28,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y build-essential libopenblas-dev
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install 'numpy<2' scipy 'opt-einsum>=3.3' 'sympy>=1.12' pytest 'pyscf>=2.3'
-      - name: SCET numerical regressions
+      - name: adaptive energetic topology numerical regressions
         run: |
-          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_scet_solver.py']))"
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py']))"
       - name: Finite-universe independent molecular audits
         run: |
           mkdir -p artifacts
@@ -42,5 +43,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scet-reference-audits
+          name: perc-topology-reference-audits
           path: artifacts/

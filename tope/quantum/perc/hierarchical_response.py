@@ -130,3 +130,17 @@ def nonlinear_response(response,sources,vertices,*,frequencies=None,shift=0.,rto
             ans=response.solve(b,omega=sum(w[i] for i in s),shift=shift,rtol=rtol)
             out[s]=ans.action;reports[s]=ans
     return out,reports
+
+
+# Native topology-conditioned response preconditioning.
+from .hierarchical_partition import correlation_hierarchy
+
+def topology_response(K,affinity,sources,*,dofs=1,max_groups=64,vertices=None,frequencies=None,
+                  mass=None,damping=None,shift=0.,rtol=1e-9):
+    """Full-operator residual remains checked; hierarchy only preconditions."""
+    hierarchy=correlation_hierarchy(affinity)
+    coarse=aggregation(hierarchy,dofs=dofs,max_groups=max_groups)
+    solver=HierarchicalResponse(K,mass=mass,damping=damping,coarse=coarse)
+    if vertices is None:
+        return solver.solve(sources,shift=shift,rtol=rtol)
+    return nonlinear_response(solver,sources,vertices,frequencies=frequencies,shift=shift,rtol=rtol)

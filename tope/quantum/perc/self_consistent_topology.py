@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import math
 
 @dataclass(frozen=True)
-class SCETResult:
+class TopologyResult:
     complex: object
     state: object
     converged: bool
@@ -27,9 +27,9 @@ def self_consistent_topology(initial,solve,propose,audit,*,max_iterations=20,sta
         history.append((len(c.active),float(residual),bool(passed),same))
         if same:
             stable=stable+1 if passed and residual<=state_tol else 0
-            if stable>=stable_steps:return SCETResult(c,state,True,tuple(history),"audited stable")
+            if stable>=stable_steps:return TopologyResult(c,state,True,tuple(history),"audited stable")
         else:
             stable=0;seen.add(c.active)
-            if nxt.active in seen:return SCETResult(c,state,False,tuple(history),"topology cycle")
+            if nxt.active in seen:return TopologyResult(c,state,False,tuple(history),"topology cycle")
         if len(history)<max_iterations:c=nxt
-    return SCETResult(c,state,False,tuple(history),"iteration limit")
+    return TopologyResult(c,state,False,tuple(history),"iteration limit")

@@ -134,7 +134,7 @@ __all__ += ["QMResult", "ElectronicCCANNAdapter", "Block2Adapter"]
 from .adaptive_topology import AdaptiveComplex, AdaptiveCellPotential, self_consistent_topology
 __all__ += ['AdaptiveComplex', 'AdaptiveCellPotential', 'self_consistent_topology']
 
-from .scet_solver import FragmentChart, plan_native_fragments, scet_policy
-from .scet_dmrg import scet_schmidt_search, scet_weighted_dmrg
-from .scet_qmmm import native_qmmm_resolution
-__all__ += ["FragmentChart","plan_native_fragments","scet_policy","scet_schmidt_search","scet_weighted_dmrg","native_qmmm_resolution"]
+from .solver import FragmentChart, plan_native_fragments, topology_policy
+from .compression.operator_schmidt import adaptive_schmidt_search, topology_adaptive_dmrg
+from .qmmm import native_qmmm_resolution
+__all__ += ["FragmentChart","plan_native_fragments","topology_policy","adaptive_schmidt_search","topology_adaptive_dmrg","native_qmmm_resolution"]
