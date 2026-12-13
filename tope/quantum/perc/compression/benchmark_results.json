@@ -1,0 +1,322 @@
+[
+  {
+    "case": "H2 R=1.4",
+    "reference_energy": -1.137275943617066,
+    "reference_spin": -0.45899793504395286,
+    "reference_ranks": [
+      2,
+      4,
+      2
+    ],
+    "reference_bytes": 320,
+    "selected_chart": "spin_grouped",
+    "ranks": [
+      2,
+      2,
+      2
+    ],
+    "precision": "float32",
+    "bytes": 96,
+    "geometry": 4.199999999999999,
+    "topology": 4.199999999999999,
+    "errors": {
+      "energy": 4.440892098500626e-16,
+      "spin": 8.570424925302689e-10,
+      "charge": 2.220446049250313e-16,
+      "spin_residual": 9.894372077395809e-16,
+      "number_residual": 2.890525026290136e-16,
+      "force": 4.093269057037219e-10
+    },
+    "contraction_precision": {
+      "energy": "float32",
+      "spin": "float32",
+      "charge": "float32",
+      "spin_residual": "float32",
+      "number_residual": "float64",
+      "force": "float32"
+    },
+    "contraction_errors": {
+      "energy": 1.0981158471423669e-07,
+      "spin": 1.2733814003240695e-11,
+      "charge": 5.960464521947983e-08,
+      "spin_residual": 9.616816309438121e-16,
+      "number_residual": 2.890525026290136e-16,
+      "force": 1.3452357006983606e-08
+    },
+    "feasible": 4,
+    "evaluated": 40
+  },
+  {
+    "case": "H2 R=2.5",
+    "reference_energy": -1.030474001073848,
+    "reference_spin": -0.5795694067570931,
+    "reference_ranks": [
+      2,
+      4,
+      2
+    ],
+    "reference_bytes": 320,
+    "selected_chart": "interleaved",
+    "ranks": [
+      2,
+      4,
+      2
+    ],
+    "precision": "float32",
+    "bytes": 160,
+    "geometry": 5.0,
+    "topology": 10.0,
+    "errors": {
+      "energy": 2.220446049250313e-16,
+      "spin": 1.06697728430305e-09,
+      "charge": 3.3306690738754696e-16,
+      "spin_residual": 4.2816878510574704e-16,
+      "number_residual": 3.2517682089083237e-17,
+      "force": 5.784904222316811e-10
+    },
+    "contraction_precision": {
+      "energy": "float32",
+      "spin": "float32",
+      "charge": "float32",
+      "spin_residual": "float64",
+      "number_residual": "float64",
+      "force": "float32"
+    },
+    "contraction_errors": {
+      "energy": 6.566046617528798e-08,
+      "spin": 7.400251189615403e-09,
+      "charge": 1.1920928977282585e-07,
+      "spin_residual": 4.2816878510574704e-16,
+      "number_residual": 3.2517682089083237e-17,
+      "force": 6.072885250230087e-10
+    },
+    "feasible": 4,
+    "evaluated": 40
+  },
+  {
+    "case": "H2 R=4.0",
+    "reference_energy": -0.9437784716239616,
+    "reference_spin": -0.7254209472392321,
+    "reference_ranks": [
+      2,
+      4,
+      2
+    ],
+    "reference_bytes": 320,
+    "selected_chart": "interleaved",
+    "ranks": [
+      2,
+      4,
+      2
+    ],
+    "precision": "float32",
+    "bytes": 160,
+    "geometry": 8.0,
+    "topology": 16.0,
+    "errors": {
+      "energy": 3.3306690738754696e-16,
+      "spin": 2.1100454716815875e-09,
+      "charge": 2.220446049250313e-16,
+      "spin_residual": 5.100508776900286e-18,
+      "number_residual": 3.727978849589977e-17,
+      "force": 1.3917436439414566e-09
+    },
+    "contraction_precision": {
+      "energy": "float32",
+      "spin": "float32",
+      "charge": "float32",
+      "spin_residual": "float32",
+      "number_residual": "float64",
+      "force": "float32"
+    },
+    "contraction_errors": {
+      "energy": 1.0284274409855243e-07,
+      "spin": 4.604029824051281e-09,
+      "charge": 5.960464477539063e-08,
+      "spin_residual": 1.059812409611548e-15,
+      "number_residual": 3.727978849589977e-17,
+      "force": 2.6199874006427315e-09
+    },
+    "feasible": 4,
+    "evaluated": 40
+  },
+  {
+    "case": "H2 R=6.0",
+    "reference_energy": -0.9334021769910866,
+    "reference_spin": -0.7494738862237806,
+    "reference_ranks": [
+      2,
+      4,
+      2
+    ],
+    "reference_bytes": 320,
+    "selected_chart": "interleaved",
+    "ranks": [
+      2,
+      4,
+      2
+    ],
+    "precision": "float32",
+    "bytes": 160,
+    "geometry": 12.0,
+    "topology": 24.0,
+    "errors": {
+      "energy": 1.1102230246251565e-16,
+      "spin": 1.2915446490069371e-11,
+      "charge": 1.1102230246251565e-16,
+      "spin_residual": 2.371480513539269e-16,
+      "number_residual": 8.047713308344357e-17,
+      "force": 1.1183277611251374e-11
+    },
+    "contraction_precision": {
+      "energy": "float32",
+      "spin": "float32",
+      "charge": "float32",
+      "spin_residual": "float64",
+      "number_residual": "float32",
+      "force": "float32"
+    },
+    "contraction_errors": {
+      "energy": 3.6806047098991712e-09,
+      "spin": 1.6423212789717923e-08,
+      "charge": 5.960464466436832e-08,
+      "spin_residual": 2.371480513539269e-16,
+      "number_residual": 2.7476618026966064e-16,
+      "force": 2.3939235251242696e-11
+    },
+    "feasible": 4,
+    "evaluated": 40
+  },
+  {
+    "case": "Hubbard U/t=2.0",
+    "reference_energy": -1.2360679774997891,
+    "reference_spin": -0.5427050983124839,
+    "reference_ranks": [
+      2,
+      4,
+      2
+    ],
+    "reference_bytes": 320,
+    "selected_chart": "spin_grouped",
+    "ranks": [
+      2,
+      2,
+      2
+    ],
+    "precision": "float32",
+    "bytes": 96,
+    "geometry": 3.0,
+    "topology": 3.0,
+    "errors": {
+      "energy": 1.1102230246251565e-15,
+      "spin": 9.277946189101272e-09,
+      "charge": 0.0,
+      "spin_residual": 1.0368189387945142e-15,
+      "number_residual": 2.287792386355918e-16
+    },
+    "contraction_precision": {
+      "energy": "float32",
+      "spin": "float32",
+      "charge": "float32",
+      "spin_residual": "float64",
+      "number_residual": "float64"
+    },
+    "contraction_errors": {
+      "energy": 8.637887893847562e-08,
+      "spin": 3.926097058570832e-08,
+      "charge": 1.1920928977282585e-07,
+      "spin_residual": 1.0368189387945142e-15,
+      "number_residual": 2.287792386355918e-16
+    },
+    "feasible": 4,
+    "evaluated": 40
+  },
+  {
+    "case": "Hubbard U/t=8.0",
+    "reference_energy": -0.47213595499957944,
+    "reference_spin": -0.7104101966249685,
+    "reference_ranks": [
+      2,
+      4,
+      2
+    ],
+    "reference_bytes": 320,
+    "selected_chart": "spin_grouped",
+    "ranks": [
+      2,
+      2,
+      2
+    ],
+    "precision": "float32",
+    "bytes": 96,
+    "geometry": 3.0,
+    "topology": 3.0,
+    "errors": {
+      "energy": 6.106226635438361e-15,
+      "spin": 3.5408905807443602e-09,
+      "charge": 2.220446049250313e-16,
+      "spin_residual": 2.823855639662467e-15,
+      "number_residual": 3.790538798538576e-16
+    },
+    "contraction_precision": {
+      "energy": "float32",
+      "spin": "float32",
+      "charge": "float32",
+      "spin_residual": "float64",
+      "number_residual": "float64"
+    },
+    "contraction_errors": {
+      "energy": 4.707809827531051e-07,
+      "spin": 4.068734849038691e-08,
+      "charge": 1.1920928955078125e-07,
+      "spin_residual": 2.823855639662467e-15,
+      "number_residual": 3.790538798538576e-16
+    },
+    "feasible": 4,
+    "evaluated": 40
+  },
+  {
+    "case": "Hubbard U/t=20.0",
+    "reference_energy": -0.19803902718556976,
+    "reference_spin": -0.7427177533840954,
+    "reference_ranks": [
+      2,
+      4,
+      2
+    ],
+    "reference_bytes": 320,
+    "selected_chart": "spin_grouped",
+    "ranks": [
+      2,
+      2,
+      2
+    ],
+    "precision": "float32",
+    "bytes": 96,
+    "geometry": 3.0,
+    "topology": 3.0,
+    "errors": {
+      "energy": 1.201816424156732e-14,
+      "spin": 2.0995382099542326e-09,
+      "charge": 4.440892098500626e-16,
+      "spin_residual": 2.5883416867353294e-15,
+      "number_residual": 4.642931131862085e-16
+    },
+    "contraction_precision": {
+      "energy": "float32",
+      "spin": "float32",
+      "charge": "float32",
+      "spin_residual": "float64",
+      "number_residual": "float64"
+    },
+    "contraction_errors": {
+      "energy": 6.833361268776539e-07,
+      "spin": 4.91404715807775e-08,
+      "charge": 1.1920928955078125e-07,
+      "spin_residual": 2.5883416867353294e-15,
+      "number_residual": 4.642931131862085e-16
+    },
+    "feasible": 4,
+    "evaluated": 40
+  }
+]

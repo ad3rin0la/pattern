@@ -43,3 +43,6 @@ from .geometric import GeometricCompression, compress_geometric, mean_width
 
 from .observable_resources import (Observable, ResourceCandidate, ResourcePlan, product_observable,
     optimize_observable_resources, optimize_independent_observables)
+
+from .variational_resources import (Target, ChargeLayout, Chart, Fit, path_layout, target_values,
+    fit_cores, search_resources, order_charts, contract_fit, ResourcePredictor, conservative_energy)

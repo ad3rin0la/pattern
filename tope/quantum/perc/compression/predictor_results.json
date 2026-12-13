@@ -1,0 +1,11 @@
+{
+  "train_groups": 3,
+  "calibration_groups": 1,
+  "test_groups": 3,
+  "test_candidates": 120,
+  "empirical_upper_coverage": 1.0,
+  "feasible_candidates": 12,
+  "predicted_feasible": 0,
+  "false_predicted_feasible": 0,
+  "note": "Ranking only; acceptance always independently audited. Tiny cross-family benchmark, no statistical guarantee."
+}
