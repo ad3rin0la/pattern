@@ -1,0 +1,43 @@
+{
+  "doi": "10.1021/acs.jctc.5c00022",
+  "full_xyz": "ct5c00022_si_001.txt",
+  "qm_xyz": "ct5c00022_si_002.txt",
+  "frames": [
+    {
+      "frame": 5,
+      "fcidump": "frame5/FCIDUMP",
+      "fcidump_sha256": "REPLACE_WITH_REAL_SHA256",
+      "geometry_sha256": "be40b3a602c6ed2856eadd543d1ebdb500ae7d76b557b2b0003f26d99b246bf6",
+      "embedding_method": "REPLACE_WITH_VERIFIED_METHOD",
+      "basis": "pcseg-1",
+      "active_orbital_definition": "REPLACE_WITH_ORBITAL_AND_CHARGE_SPIN_METADATA",
+      "energy_convention": "embedded_active_hamiltonian_plus_separate_offset_Ha",
+      "embedding_offset_Ha": null,
+      "orbital_centroids_A": null
+    },
+    {
+      "frame": 0,
+      "fcidump": "frame0/FCIDUMP",
+      "fcidump_sha256": "REPLACE_WITH_REAL_SHA256",
+      "geometry_sha256": "be40b3a602c6ed2856eadd543d1ebdb500ae7d76b557b2b0003f26d99b246bf6",
+      "embedding_method": "REPLACE_WITH_VERIFIED_METHOD",
+      "basis": "pcseg-1",
+      "active_orbital_definition": "REPLACE_WITH_ORBITAL_AND_CHARGE_SPIN_METADATA",
+      "energy_convention": "embedded_active_hamiltonian_plus_separate_offset_Ha",
+      "embedding_offset_Ha": null,
+      "orbital_centroids_A": null
+    },
+    {
+      "frame": 8,
+      "fcidump": "frame8/FCIDUMP",
+      "fcidump_sha256": "REPLACE_WITH_REAL_SHA256",
+      "geometry_sha256": "be40b3a602c6ed2856eadd543d1ebdb500ae7d76b557b2b0003f26d99b246bf6",
+      "embedding_method": "REPLACE_WITH_VERIFIED_METHOD",
+      "basis": "pcseg-1",
+      "active_orbital_definition": "REPLACE_WITH_ORBITAL_AND_CHARGE_SPIN_METADATA",
+      "energy_convention": "embedded_active_hamiltonian_plus_separate_offset_Ha",
+      "embedding_offset_Ha": null,
+      "orbital_centroids_A": null
+    }
+  ]
+}

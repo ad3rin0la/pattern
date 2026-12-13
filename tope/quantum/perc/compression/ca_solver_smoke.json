@@ -1,0 +1,255 @@
+{
+  "exact_energy_Ha": -0.828427124746189,
+  "selected": {
+    "stage": "collective",
+    "operator_budget": 0.0,
+    "cap": 1,
+    "state_budget": 0.0,
+    "energy": -0.8284271247461905,
+    "errors": {
+      "energy": 1.5543122344752192e-15,
+      "q0": 2.220446049250313e-16,
+      "q1": 4.440892098500626e-16,
+      "spin0_1": 5.551115123125783e-16
+    },
+    "values": {
+      "energy": -0.8284271247461905,
+      "q0": 0.9999999999999998,
+      "q1": 1.0,
+      "spin0_1": -0.6401650429449555
+    },
+    "feasible": true,
+    "cost": 4.04,
+    "contraction_groups": 7,
+    "coefficient_entries": 34,
+    "seconds_per_sweep": 0.021808859999993047,
+    "sector_changes": [],
+    "max_local_dimension": 3,
+    "reduced_parameters": 3,
+    "expanded_parameters": 16,
+    "max_magnetic_rank": 1,
+    "geometry": 0.0,
+    "topology": 0.0,
+    "correlation": 0.0,
+    "operator": {
+      "canonical_terms": 6,
+      "max_channels": 11,
+      "total_channels": 23,
+      "transition_count": 21,
+      "root_child_channels": 22,
+      "channels_by_node": [
+        11,
+        11,
+        1
+      ],
+      "raw_total_channels": 13,
+      "collective_groups": 7,
+      "collective_coefficients": 34,
+      "active_sparse_transitions": 0,
+      "operator_bound": 6.875039683207689e-15,
+      "operator_bound_kind": "global_frobenius"
+    }
+  },
+  "records": [
+    {
+      "stage": "sparse",
+      "operator_budget": 0.0,
+      "cap": 1,
+      "state_budget": 0.0,
+      "energy": -0.8284271247461901,
+      "errors": {
+        "energy": 1.1102230246251565e-15,
+        "q0": 6.661338147750939e-16,
+        "q1": 6.661338147750939e-16,
+        "spin0_1": 5.551115123125783e-16
+      },
+      "values": {
+        "energy": -0.8284271247461901,
+        "q0": 1.0000000000000002,
+        "q1": 1.0000000000000002,
+        "spin0_1": -0.6401650429449555
+      },
+      "feasible": true,
+      "cost": 4.42,
+      "contraction_groups": 11,
+      "coefficient_entries": 32,
+      "seconds_per_sweep": 0.01881994949999921,
+      "sector_changes": [],
+      "max_local_dimension": 3,
+      "reduced_parameters": 3,
+      "expanded_parameters": 16,
+      "max_magnetic_rank": 1,
+      "geometry": 0.0,
+      "topology": 0.0,
+      "correlation": 0.0,
+      "operator": {
+        "canonical_terms": 6,
+        "max_channels": 11,
+        "total_channels": 23,
+        "transition_count": 21,
+        "root_child_channels": 22,
+        "channels_by_node": [
+          11,
+          11,
+          1
+        ],
+        "raw_total_channels": 13
+      }
+    },
+    {
+      "stage": "sparse",
+      "operator_budget": 0.0,
+      "cap": 2,
+      "state_budget": 0.0,
+      "energy": -0.8284271247461901,
+      "errors": {
+        "energy": 1.1102230246251565e-15,
+        "q0": 6.661338147750939e-16,
+        "q1": 6.661338147750939e-16,
+        "spin0_1": 5.551115123125783e-16
+      },
+      "values": {
+        "energy": -0.8284271247461901,
+        "q0": 1.0000000000000002,
+        "q1": 1.0000000000000002,
+        "spin0_1": -0.6401650429449555
+      },
+      "feasible": true,
+      "cost": 4.42,
+      "contraction_groups": 11,
+      "coefficient_entries": 32,
+      "seconds_per_sweep": 0.024945446000003813,
+      "sector_changes": [],
+      "max_local_dimension": 3,
+      "reduced_parameters": 3,
+      "expanded_parameters": 16,
+      "max_magnetic_rank": 1,
+      "geometry": 0.0,
+      "topology": 0.0,
+      "correlation": 0.0,
+      "operator": {
+        "canonical_terms": 6,
+        "max_channels": 11,
+        "total_channels": 23,
+        "transition_count": 21,
+        "root_child_channels": 22,
+        "channels_by_node": [
+          11,
+          11,
+          1
+        ],
+        "raw_total_channels": 13
+      }
+    },
+    {
+      "stage": "collective",
+      "operator_budget": 0.0,
+      "cap": 1,
+      "state_budget": 0.0,
+      "energy": -0.8284271247461905,
+      "errors": {
+        "energy": 1.5543122344752192e-15,
+        "q0": 2.220446049250313e-16,
+        "q1": 4.440892098500626e-16,
+        "spin0_1": 5.551115123125783e-16
+      },
+      "values": {
+        "energy": -0.8284271247461905,
+        "q0": 0.9999999999999998,
+        "q1": 1.0,
+        "spin0_1": -0.6401650429449555
+      },
+      "feasible": true,
+      "cost": 4.04,
+      "contraction_groups": 7,
+      "coefficient_entries": 34,
+      "seconds_per_sweep": 0.021808859999993047,
+      "sector_changes": [],
+      "max_local_dimension": 3,
+      "reduced_parameters": 3,
+      "expanded_parameters": 16,
+      "max_magnetic_rank": 1,
+      "geometry": 0.0,
+      "topology": 0.0,
+      "correlation": 0.0,
+      "operator": {
+        "canonical_terms": 6,
+        "max_channels": 11,
+        "total_channels": 23,
+        "transition_count": 21,
+        "root_child_channels": 22,
+        "channels_by_node": [
+          11,
+          11,
+          1
+        ],
+        "raw_total_channels": 13,
+        "collective_groups": 7,
+        "collective_coefficients": 34,
+        "active_sparse_transitions": 0,
+        "operator_bound": 6.875039683207689e-15,
+        "operator_bound_kind": "global_frobenius"
+      }
+    },
+    {
+      "stage": "collective",
+      "operator_budget": 0.0,
+      "cap": 2,
+      "state_budget": 0.0,
+      "energy": -0.8284271247461905,
+      "errors": {
+        "energy": 1.5543122344752192e-15,
+        "q0": 2.220446049250313e-16,
+        "q1": 4.440892098500626e-16,
+        "spin0_1": 5.551115123125783e-16
+      },
+      "values": {
+        "energy": -0.8284271247461905,
+        "q0": 0.9999999999999998,
+        "q1": 1.0,
+        "spin0_1": -0.6401650429449555
+      },
+      "feasible": true,
+      "cost": 4.04,
+      "contraction_groups": 7,
+      "coefficient_entries": 34,
+      "seconds_per_sweep": 0.018946214000010286,
+      "sector_changes": [],
+      "max_local_dimension": 3,
+      "reduced_parameters": 3,
+      "expanded_parameters": 16,
+      "max_magnetic_rank": 1,
+      "geometry": 0.0,
+      "topology": 0.0,
+      "correlation": 0.0,
+      "operator": {
+        "canonical_terms": 6,
+        "max_channels": 11,
+        "total_channels": 23,
+        "transition_count": 21,
+        "root_child_channels": 22,
+        "channels_by_node": [
+          11,
+          11,
+          1
+        ],
+        "raw_total_channels": 13,
+        "collective_groups": 7,
+        "collective_coefficients": 34,
+        "active_sparse_transitions": 0,
+        "operator_bound": 6.875039683207689e-15,
+        "operator_bound_kind": "global_frobenius"
+      }
+    }
+  ],
+  "reference": {
+    "energy": -0.828427124746189,
+    "q0": 0.9999999999999996,
+    "q1": 0.9999999999999996,
+    "spin0_1": -0.6401650429449549
+  },
+  "determinant_dimension": 4,
+  "spin_dimension": 3,
+  "sweep_converged": true,
+  "scope": "synthetic Hubbard dimer software regression only; not carbonic anhydrase"
+}
