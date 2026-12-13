@@ -1,10 +1,10 @@
-"""Run from the repository root with python -m pesc_solver_validation."""
+"""Run from the repository root with python -m perc_solver_validation."""
 import tempfile
 
 import numpy as np
 import torch
 from pyblock2.driver.core import DMRGDriver, SymmetryTypes
-from tope.quantum.pesc import ElectronicCCANNAdapter, Block2Adapter
+from tope.quantum.perc import ElectronicCCANNAdapter, Block2Adapter
 
 
 def validate():

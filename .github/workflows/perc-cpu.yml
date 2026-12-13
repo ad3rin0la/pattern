@@ -1,7 +1,11 @@
 name: PERC CPU reference and native validation
 on:
   push:
-    branches: [feat/pesc-operator-foundation]
+    branches: [claude/pattern]
+    paths:
+      - 'tope/quantum/perc/**'
+      - 'benchmarks/perc_cpu.py'
+      - '.github/workflows/perc-cpu.yml'
   pull_request:
     branches: [claude/pattern]
   workflow_dispatch:

@@ -1,9 +1,9 @@
 # PERC: native quantum and generalized physical-operator foundation
 
-This consolidates the former PESC QM/MM research branch under the canonical
-`tope.quantum.perc` namespace. External PennyLane SCF and block2 bridges are
-not carried over: the canonical solver is native PyTorch. The experimental
-old branch remains intact. Existing PESC public names remain aliases.
+`tope.quantum.perc` is the sole package namespace. Native PyTorch and C++
+solvers are primary; optional PennyLane SCF and block2 bridges are retained
+in `perc.qmmm` only as independent reference adapters. The former compatibility
+package has been removed.
 
 ## Implemented reference components
 * `electronic.rhf`: integral-driven real closed-shell RHF, density residual,

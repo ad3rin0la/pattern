@@ -338,8 +338,10 @@ and scaling benchmarks remain open. Calibration is distribution-dependent;
 neither compression quality nor empirical ensemble coverage guarantees
 physical accuracy.
 
-The former `tope.quantum.pesc` import path and `PESC` class name remain
-available for compatibility. New code should use `tope.quantum.perc`.
+PERC is the sole package namespace. The former compatibility package and class
+alias have been removed; migrate existing imports to `tope.quantum.perc` and
+use `PERC`. Optional external QM/MM reference adapters are available in
+`tope.quantum.perc.qmmm`; native PERC solvers remain primary.
 
 ### Relativistic Clifford holography
 
@@ -599,10 +601,10 @@ tope/
 ├── attribution/             # Phase 4: Interpretability
 │   └── attribution.py       # Multi-scale attribution & OOD
 ├── quantum/                 # Electronic cochains, gauge and response
-│   ├── perc/                # Native quantum and physical-cell modeling
-│   │   ├── compression/     # Compressed operators and adaptive resolution
-│   │   └── native/          # Optional C++ Gaussian backend
-│   └── pesc/                # Legacy compatibility namespace
+│   └── perc/                # Native quantum and physical-cell modeling
+│       ├── compression/     # Compressed operators and adaptive resolution
+│       ├── native/          # Optional C++ Gaussian backend
+│       └── qmmm.py          # Optional external reference adapters
 ├── simulation/              # Tensorized dynamics and trajectory coding
 ├── compression/             # Gyrotensor and other compression primitives
 ├── chemistry/               # Transition-state utilities

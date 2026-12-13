@@ -1,10 +1,10 @@
 # PERC — Persistent Energetic Response Complex
 
 The experimental `tope.quantum.perc` package accepts effective couplings on
-arbitrary subsets of sites. PERC is the renamed PESC implementation; existing
-`tope.quantum.pesc` imports remain compatible. The current implementation
-focuses on effective energetic couplings and electronic response; QM/MM,
-electronic-structure solvers and reactive MD are research directions.
+arbitrary subsets of sites. PERC is the sole namespace for energetic coupling,
+electronic response and native electronic-structure solvers. The separate legacy
+package has been removed; migrate imports to `tope.quantum.perc` and use `PERC`.
+Complete QM/MM and reactive molecular dynamics remain research directions.
 Supply sparse coefficients directly when available,
 or recover every coefficient from a complete binary energy table.
 
@@ -71,3 +71,13 @@ Run `python -m pytest -o addopts='' tests/test_perc.py`.
 
 For the underlying CCNN operations, see the TDL book's
 [Hasse graph interpretation of CCNNs](https://tdlbook.org/hasse-graph-interpretation-of-ccnns).
+
+## Optional independent QM/MM reference adapters
+
+`tope.quantum.perc.qmmm` retains `ElectronicCCANNAdapter`, `Block2Adapter` and
+`QMResult` for independent numerical validation. Install optional PennyLane and
+block2 separately and run `python -m perc_solver_validation` from the repository
+root. The SCF adapter accepts coordinates in bohr and fixed point charges and
+returns energy in hartree, density and orbitals. It does not supply analytic SCF
+gradients or complete QM/MM embedding. Native PERC solvers are preferred;
+`ReactiveHamiltonian` and `HigherOrderEmbedding` are shared native classes.

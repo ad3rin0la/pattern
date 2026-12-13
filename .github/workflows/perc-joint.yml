@@ -1,7 +1,7 @@
 name: PERC joint resolution benchmark
 on:
   push:
-    branches: [feat/pesc-operator-foundation]
+    branches: [claude/pattern]
     paths:
       - 'benchmarks/perc_joint_resolution.py'
       - 'tope/quantum/perc/compression/joint_resolution.py'

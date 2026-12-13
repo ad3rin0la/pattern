@@ -125,3 +125,7 @@ from .compression.operator_schmidt import SchmidtSU2, ProjectedSU2, joint_schmid
 from .compression.pair_schmidt import pair_collective
 from .compression.selective_rank import selective_rank_plan, grow_selective
 __all__ += ["SchmidtSU2", "ProjectedSU2", "joint_schmidt_search", "prune_state_sectors", "pair_collective", "selective_rank_plan", "grow_selective"]
+
+# Optional independent QM/MM reference bridges (no external imports at import time).
+from .qmmm import QMResult, ElectronicCCANNAdapter, Block2Adapter
+__all__ += ["QMResult", "ElectronicCCANNAdapter", "Block2Adapter"]

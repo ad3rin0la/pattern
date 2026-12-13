@@ -1,4 +1,4 @@
-"""Differentiable higher-order energy and embedding primitives migrated from PESC."""
+"""Differentiable higher-order energy and embedding primitives."""
 from typing import Sequence
 import torch
 from torch import Tensor, nn
@@ -36,7 +36,7 @@ class ReactiveHamiltonian(nn.Module):
 
 
 class HigherOrderEmbedding(nn.Module):
-    """Embed arbitrary PESC hyperedges into site responses."""
+    """Embed arbitrary PERC hyperedges into site responses."""
 
     def __init__(self, feature_dim: int, output_dim: int, max_order: int = 4):
         super().__init__()

@@ -117,12 +117,11 @@ def test_nth_order_tones_merge_coherently_with_gradient(order):
     assert torch.isfinite(u.grad).all()
 
 
-def test_legacy_pesc_imports():
-    from tope.quantum.pesc import PESC as legacy_class
-    from tope.quantum.pesc.complex import PESC as legacy_complex_class
-    from tope.quantum.pesc.layers import QCCANN as legacy_layer
-    from tope.quantum.pesc.response import dyson as legacy_dyson
+def test_canonical_perc_imports():
+    from tope.quantum.perc.complex import PERC as complex_class
+    from tope.quantum.perc.layers import QCCANN as layer
+    from tope.quantum.perc.response import dyson as response
 
-    assert legacy_class is legacy_complex_class is PERC
-    assert legacy_layer is QCCANN
-    assert legacy_dyson is dyson
+    assert complex_class is PERC
+    assert layer is QCCANN
+    assert response is dyson
