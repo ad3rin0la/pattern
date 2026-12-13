@@ -7,6 +7,7 @@ on:
       - 'tests/test_perc_adaptive_topology.py'
       - 'tests/test_perc_topology_solver.py'
       - 'tests/test_perc_topology_development.py'
+      - 'tests/test_perc_topology_advanced.py'
       - 'benchmarks/perc_adaptive_topology.py'
       - 'benchmarks/perc_topology_performance.py'
       - '.github/workflows/perc-adaptive-topology.yml'
@@ -36,7 +37,7 @@ jobs:
       - run: pip install 'numpy<2' scipy 'opt-einsum>=3.3' 'sympy>=1.12' pytest 'pyscf>=2.3'
       - name: adaptive energetic topology numerical regressions
         run: |
-          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py','tests/test_perc_topology_development.py']))"
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py','tests/test_perc_topology_development.py','tests/test_perc_topology_advanced.py']))"
       - name: Finite-universe independent molecular audits
         run: |
           mkdir -p artifacts
@@ -45,6 +46,8 @@ jobs:
           python benchmarks/perc_adaptive_topology.py --system hydrogen --forces --output artifacts/hydrogen.json
       - name: Held-out native matched-accuracy timing
         run: python benchmarks/perc_topology_performance.py --repeat 2 --output artifacts/native-topology-timing.json
+      - name: Train native topology models and measure size scaling
+        run: python benchmarks/perc_topology_learning.py --repeat 2 --output artifacts/topology-learning
       - uses: actions/upload-artifact@v4
         if: always()
         with:
