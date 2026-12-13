@@ -143,3 +143,6 @@ from .topology_refinement import Representation, select_representation, refine_w
 from .compression.state_transport import transport_state
 from .qmmm import adaptive_qmmm
 __all__ += ["Representation","select_representation","refine_with_bounds","device_connected_cells","transport_state","adaptive_qmmm"]
+
+from .topology_refinement import GroupedOmissionCalibration
+__all__ += ['GroupedOmissionCalibration']

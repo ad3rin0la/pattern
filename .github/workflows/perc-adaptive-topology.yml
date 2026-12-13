@@ -8,12 +8,14 @@ on:
       - 'tests/test_perc_topology_solver.py'
       - 'tests/test_perc_topology_development.py'
       - 'benchmarks/perc_adaptive_topology.py'
+      - 'benchmarks/perc_topology_performance.py'
       - '.github/workflows/perc-adaptive-topology.yml'
   pull_request:
     paths:
       - 'tope/quantum/perc/**'
       - 'tests/test_perc_adaptive_topology.py'
       - 'benchmarks/perc_adaptive_topology.py'
+      - 'benchmarks/perc_topology_performance.py'
       - '.github/workflows/perc-adaptive-topology.yml'
   workflow_dispatch:
 jobs:
@@ -41,6 +43,8 @@ jobs:
           python benchmarks/perc_adaptive_topology.py --system water --output artifacts/water.json
           python benchmarks/perc_adaptive_topology.py --system electrolyte --output artifacts/electrolyte.json
           python benchmarks/perc_adaptive_topology.py --system hydrogen --forces --output artifacts/hydrogen.json
+      - name: Held-out native matched-accuracy timing
+        run: python benchmarks/perc_topology_performance.py --repeat 2 --output artifacts/native-topology-timing.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
