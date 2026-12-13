@@ -38,3 +38,5 @@ from .reference_extensions import (CorrelatedReference,native_correlated,correla
     native_fragment_energy,precision_audit,compressed_rank_reference)
 
 from .joint_resolution import JointPolicy
+
+from .geometric import GeometricCompression, compress_geometric, mean_width
