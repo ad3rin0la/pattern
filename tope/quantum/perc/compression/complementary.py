@@ -187,7 +187,11 @@ class WordEnvironment:
         if not coeff:raise ValueError('empty coupled word')
         self.coeff=torch.tensor(coeff,dtype=D)
         self.env=NativeEnvironment(model,(self.coeff,tuple(torch.stack([v[i] for v in ops]) for i in range(len(model.sites)))),kernel=model.native_kernel)
-    def reduced(self):
+    def reduced(self, *, execution=None):
+        if execution is not None:
+            blocks = {k: v[..., self.rank] for k, v in self.env.upward(self.node).items()
+                      if k[2] == self.rank}
+            return execution.reduced_blocks(self.coeff, blocks)
         out={}
         for k,v in self.env.upward(self.node).items():
             if k[2]==self.rank:out[k]=torch.einsum('t,tij->ij',self.coeff,v[...,self.rank])
