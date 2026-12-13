@@ -103,3 +103,6 @@ __all__ += ["su2_dmrg", "molecular_su2_dmrg"]
 
 from .compression.reduced_engine import adaptive_reduced_dmrg, molecular_reduced_dmrg
 __all__ += ["adaptive_reduced_dmrg", "molecular_reduced_dmrg"]
+
+from .compression.compiled_wigner import adaptive_compiled_dmrg, molecular_compiled_dmrg, integral_direct_dmrg
+__all__ += ["adaptive_compiled_dmrg", "molecular_compiled_dmrg", "integral_direct_dmrg"]

@@ -59,3 +59,7 @@ from .reduced_engine import (MatrixFreeSU2, ReorderedSU2, adaptive_reduced_dmrg,
     molecular_reduced_dmrg, reduced_expectation, observable_truncate, rotate_right,
     recouple6, recouple9, reorder_mpo)
 from .native_blocks import NativeGram, build_native
+
+from .compiled_wigner import (CompiledSU2, adaptive_compiled_dmrg, molecular_compiled_dmrg,
+    integral_direct_dmrg, canonical_center, local_response, response_target_bond)
+from .direct_integrals import IntegralColumns, DensityFactors, FactorHamiltonian, pivoted_columns

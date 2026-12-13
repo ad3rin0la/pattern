@@ -1,0 +1,17 @@
+{
+  "environment": {"torch": "2.10.0+cpu", "threads": 1, "cuda_available": false},
+  "six_spin_chain": [
+    {"backend": "magnetic", "energy": -2.4935771338879262, "seconds": 0.24441865500000404, "matvecs": 68},
+    {"backend": "reduced_autograd", "energy": -2.493577133887926, "seconds": 9.457523797000022, "matvecs": 68},
+    {"backend": "compiled", "energy": -2.4935771338879245, "seconds": 1.0606263469999817, "matvecs": 68, "upward_builds": 58, "downward_builds": 26, "path_hits": 5058, "path_misses": 227}
+  ],
+  "hubbard_two_orbitals": {"factors": 2, "max_matrix_error": 3.552713678800501e-15, "energy": -0.8284271247461916},
+  "local_response": {"system": "4-spin Heisenberg chain, perturb first exchange coupling", "local_dimension": 2, "relative_residual": 4.577566798522238e-16, "response_norm": 0.14433756729740643, "second_derivative": -0.07216878364870322, "finite_difference_dt_0.001": -0.07216879982507862},
+  "Fe2S2_CAS4e4o": {"factors": 10, "residual_diagonal_max": 1.110223024625156e-16, "components_including_constant": 12, "stored_mpo_elements": 122096, "mpo_operator_bound": 3.785205644113055e-14, "sector_max_matrix_error": 1.4210854715202004e-14, "FCI_reference_energy": -116.15474998779433, "factorized_H_on_FCI_state": -116.15474998779418, "compiled_sweep": "timeout after 28 seconds, no energy reported"},
+  "Fe2S2_CAS30e20o": {"source": "https://github.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/blob/master/Fe2S2_and_Fe4S4/Fe2S2/fe2s2", "source_git_blob": "40d15c3ba7b65d45f7c118bdda2801a2faae4fe1", "method": "Independent JS pivoted Cholesky diagnostic from GitHub-retrieved FCIDUMP, not a DMRG calculation", "pair_dimension": 210, "two_electron_records": 22155, "most_negative_residual_diagonal": -1.1102230246251565e-16, "published_active_energy": -116.6056091, "factorization": [
+    {"tolerance": 0.0001, "rank": 111, "residual_max": 0.00008110532214852733, "residual_trace": 0.0029403243522884725},
+    {"tolerance": 0.000001, "rank": 195, "residual_max": 9.334600524002756e-7, "residual_trace": 0.000006091796691351912},
+    {"tolerance": 1e-8, "rank": 210, "residual_max": 1.1102230246251413e-16, "residual_trace": 4.524719111172132e-16}
+  ], "full_dmrg_energy": null},
+  "tests": {"new": 10, "previous": 17, "passed": 27, "full_repository_ci": false}
+}
