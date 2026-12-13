@@ -339,6 +339,11 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
                 ao.angular == (0, 0, 0) for ao in aos):
             col = _s_metric(pairs, execution, update_block)
             diag = col()
+        elif execution is not None and not screening_threshold and all(
+                sum(ao.angular) <= 2 for ao in aos):
+            from .device_gaussian import GaussianPairs
+            col = GaussianPairs(aos, execution.tensor(torch.from_numpy(R)), update_block).metric
+            diag = col()
         else:
             diag=np.asarray([element(x,x) for x in range(len(pairs))])
             root=np.sqrt(np.maximum(diag,0.));active=root*root.max()>screening_threshold

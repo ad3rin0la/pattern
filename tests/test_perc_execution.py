@@ -109,3 +109,110 @@ def test_h2_energy_force(backend):
     assert abs(row["energy_Ha"] - ref["energy_Ha"]) < (1e-5 if single else 1e-10)
     key = "force_z_atom2_Ha_bohr"
     assert abs(row[key] - ref[key]) < (5e-4 if single else 1e-9)
+
+
+@pytest.mark.parametrize("mpo", [False, True])
+def test_resident_tree(backend, mpo):
+    from tope.quantum.perc.compression.spin_tree import balanced, spin_site
+    from tope.quantum.perc.compression.su2_dmrg import SU2TreeDMRG, _MPO
+    from test_perc_native_su2_dmrg import spin_pair, dense
+
+    terms = sum((spin_pair(4, i, i+1) for i in range(3)), [])
+    target = torch.linalg.eigvalsh(dense(terms))[0]
+    op = terms
+    if mpo:
+        w = [torch.stack(s) for s in zip(*(t.operators for t in terms))]
+        c = torch.tensor([t.coefficient for t in terms], dtype=torch.double)
+        eye = torch.eye(len(c), dtype=torch.double)
+        op = _MPO(((c[:, None, None]*w[0])[None], *(
+            eye[:, :, None, None]*a[:, None] for a in w[1:-1]), w[-1][:, None]))
+    model = SU2TreeDMRG([spin_site()]*4, balanced(range(4)), (0,0,0), batch=4)
+    energy = model.sweep(op, 4, execution=backend)
+    tol = 2e-5 if backend.dtype == torch.float32 else 1e-10
+    assert abs(energy - target) < tol
+    assert abs(model.expectation(terms) - target) < tol
+
+
+def test_cartesian_device(backend):
+    from tope.quantum.perc.device_gaussian import device_integrals
+    from tope.quantum.perc.integrals import Shell, molecular_integrals
+
+    xyz = torch.tensor([[0., .2, -.1], [.35, -.1, 1.5]], dtype=torch.double)
+    shells = [Shell(0, 0, (1.,), (1.,)), Shell(1, 1, (.8,), (1.,)),
+              Shell(0, 2, (.5,), (1.,))]
+    ref = molecular_integrals([1, 1], xyz, shells=shells)
+    mol = device_integrals([1, 1], backend.tensor(xyz), shells=shells)
+    for field in ("overlap", "kinetic", "attraction", "eri"):
+        check(backend, getattr(mol, field), getattr(ref, field))
+    chol = molecular_integrals([1, 1], xyz, shells=shells, execution=backend,
+                               eri_format="cholesky", cholesky_tolerance=(
+                                   3e-6 if backend.dtype == torch.float32 else 1e-11))
+    check(backend, chol.eri.dense(), ref.eri)
+
+
+@pytest.mark.parametrize("polarized", [False, True])
+def test_device_analytic(backend, polarized):
+    from tope.quantum.perc.gradients import device_rhf_forces, rhf_analytic_forces
+    from tope.quantum.perc.integrals import Shell, molecular_rhf
+
+    xyz = torch.tensor([[0., 0., 0.], [.3, -.2, 1.4]], dtype=torch.double)
+    shells = [Shell(i, 0, (1.,), (1.,)) for i in range(2)] + [
+        Shell(1, 1, (.7,), (1.,))] if polarized else None
+    res, f = device_rhf_forces([1, 1], xyz, backend, shells=shells)
+    cpu, forces, _ = rhf_analytic_forces([1, 1], xyz, shells=shells,
+                                         scf_options={"tolerance": 1e-10})
+    check(backend, res.energy, cpu.energy)
+    check(backend, f, forces)
+    check(backend, f.sum(0), torch.zeros(3, dtype=torch.double))
+    step = 1e-4
+    energies = []
+    for sign in (-1, 1):
+        displaced = xyz.clone()
+        displaced[1, 2] += sign*step
+        energies.append(molecular_rhf([1, 1], displaced, shells=shells).energy)
+    fd = (energies[0]-energies[1])/(2*step)
+    assert abs(float(f[1, 2])-float(fd)) < (3e-5 if backend.dtype == torch.float32 else 1e-7)
+
+
+def test_tree_force(backend):
+    from benchmarks.perc_gpu import energy
+    from tope.quantum.perc.gradients import device_tree_forces
+
+    e, f = device_tree_forces([1, 1], [[0., 0., 0.], [0., 0., 1.4]], backend)
+    step = 1e-4
+    reference = (energy(1.4-step, None)-energy(1.4+step, None))/(2*step)
+    assert abs(float(e)-energy(1.4, None)) < (1e-5 if backend.dtype == torch.float32 else 1e-10)
+    assert abs(float(f[1, 2])-reference) < (3e-5 if backend.dtype == torch.float32 else 1e-7)
+    check(backend, f.sum(0), torch.zeros(3, dtype=torch.double))
+
+
+def test_h4_stationary_tree(backend):
+    """Weak Schmidt channels previously lost ~9e-4 Ha on FP32 Metal."""
+    from itertools import product
+    from tope.quantum.perc.correlated import molecular_terms, ao_to_mo
+    from tope.quantum.perc.integrals import molecular_integrals
+    from tope.quantum.perc.gradients import device_tree_forces
+
+    xyz = torch.tensor([[0., 0., i*1.5] for i in range(4)], dtype=torch.double)
+    states = torch.tensor([s for s in product(range(2), repeat=8)
+                           if sum(s[::2]) == sum(s[1::2]) == 2])
+
+    def exact(displacement):
+        coords = xyz.clone()
+        coords[1, 2] += displacement
+        mol = molecular_integrals([1]*4, coords)
+        s, u = torch.linalg.eigh(mol.overlap)
+        terms = molecular_terms(*ao_to_mo(mol.core, mol.eri, u*s.rsqrt()))
+        # Independent 36-state spin projection, without SU(2) tree truncation.
+        matrix = torch.ones(len(terms), len(states), len(states), dtype=torch.double)
+        for bits, ops in zip(states.T, zip(*(term.operators for term in terms))):
+            matrix *= torch.stack(ops)[:, bits[:, None], bits[None, :]]
+        coeff = torch.tensor([term.coefficient for term in terms], dtype=torch.double)
+        return torch.linalg.eigvalsh(torch.einsum("t,tij->ij", coeff, matrix))[0] + mol.constant
+
+    e, f = device_tree_forces([1]*4, xyz, backend)
+    check(backend, e, exact(0.))
+    step = 1e-4
+    reference = (exact(-step)-exact(step))/(2*step)
+    assert abs(float(f[1, 2])-float(reference)) < (3e-5 if backend.dtype == torch.float32 else 1e-7)
+    check(backend, f, -f.cpu().double().flip(0))
