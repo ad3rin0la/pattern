@@ -133,3 +133,8 @@ __all__ += ["QMResult", "ElectronicCCANNAdapter", "Block2Adapter"]
 # Native adaptive energetic topology planning primitives.
 from .adaptive_topology import AdaptiveComplex, AdaptiveCellPotential, self_consistent_topology
 __all__ += ['AdaptiveComplex', 'AdaptiveCellPotential', 'self_consistent_topology']
+
+from .scet_solver import FragmentChart, plan_native_fragments, scet_policy
+from .scet_dmrg import scet_schmidt_search, scet_weighted_dmrg
+from .scet_qmmm import native_qmmm_resolution
+__all__ += ["FragmentChart","plan_native_fragments","scet_policy","scet_schmidt_search","scet_weighted_dmrg","native_qmmm_resolution"]

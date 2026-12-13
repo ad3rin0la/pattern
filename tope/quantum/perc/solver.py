@@ -68,6 +68,18 @@ class PERCSolver:
             if forces:e,f,d=self.model.energy_forces(z,x,charge=charge,spin=spin,**options)
             else:e,d=self.model(z,x,charge=charge,spin=spin,diagnostics=True,**options);f=None
             return SolverResult(e.detach(),None if f is None else f.detach(),method,"learned",self.reference,d)
+        if method=="scet_fragment":
+            from .scet_solver import plan_native_fragments
+            chart,state,d=plan_native_fragments(self,z,R,charge=charge,spin=spin,forces=forces,**options)
+            if not d["converged"]:raise RuntimeError("SCET native audit failed: "+str(d))
+            e,f,_=state
+            return SolverResult(e,f,method,"native-scet",d["reference"],d)
+        if method=="scet_policy":
+            policy=options.pop("policy")
+            if options or not self.reference:raise ValueError("SCET policy requires explicit reference convention")
+            a=policy.evaluate(R,audit=True)
+            return SolverResult(a.energy,a.forces if forces else None,method,"adaptive-scet",self.reference,
+                                dict(active=a.active,weights=a.weights,audit=a.audit,transition_forces=a.transition_forces))
         if method=="adaptive":
             # Accept an existing frozen SmoothResolution or JointPolicy.
             policy=options.pop("policy")

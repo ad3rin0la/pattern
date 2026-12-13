@@ -5,6 +5,7 @@ on:
     paths:
       - 'tope/quantum/perc/**'
       - 'tests/test_perc_adaptive_topology.py'
+      - 'tests/test_perc_scet_solver.py'
       - 'benchmarks/perc_adaptive_topology.py'
       - '.github/workflows/perc-adaptive-topology.yml'
   pull_request:
@@ -31,7 +32,7 @@ jobs:
       - run: pip install 'numpy<2' scipy 'opt-einsum>=3.3' 'sympy>=1.12' pytest 'pyscf>=2.3'
       - name: SCET numerical regressions
         run: |
-          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py']))"
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_scet_solver.py']))"
       - name: Finite-universe independent molecular audits
         run: |
           mkdir -p artifacts

@@ -59,7 +59,7 @@ def fci_row(source, target):
     return dict(n=n,na=(N+M)//2,nb=(N-M)//2,twoS=S,ec=float(source.constant),h=[float(source.h[i,j]) for i,j in pairs],g=[float(cols[i,j]) for i in range(len(pairs)) for j in range(i+1)])
 
 
-def solve_case(source, positions, kernel, *, target=(6,0,0), caps=(1,2,4), sweeps=5, local_limit=512, operator_budgets=(0.,), state_budgets=(0.,1e-7)):
+def solve_case(source, positions, kernel, *, target=(6,0,0), caps=(1,2,4), sweeps=5, local_limit=512, operator_budgets=(0.,), state_budgets=(0.,1e-7), scet=False):
     import torch
     from .metal_benchmark import reference
     from .benchmark_su2_dmrg import compact
@@ -74,11 +74,15 @@ def solve_case(source, positions, kernel, *, target=(6,0,0), caps=(1,2,4), sweep
         ts +=[(.5,[(2*i,1),(2*i+1,0),(2*j+1,1),(2*j,0)]),(.5,[(2*i+1,1),(2*i,0),(2*j,1),(2*j+1,0)])]
         obs[f'spin{i}_{j}']=compact(n,ts)
     truth={'energy':e,**{k:float(torch.vdot(v[ops[k].indices],ops[k].matrix@v[ops[k].indices])) for k in obs}}
-    model,op,result,records,_=joint_schmidt_search(source,x,target=target,native_kernel=kernel,caps=caps,sweeps=sweeps,local_limit=local_limit,observables=obs,tolerances={k:1e-4 for k in obs},energy_tol=1e-5,audit_reference=truth,operator_budgets=operator_budgets,state_budgets=state_budgets,refine_sweeps=0)
+    search=joint_schmidt_search
+    if scet:
+        from ..scet_dmrg import scet_schmidt_search
+        search=scet_schmidt_search
+    model,op,result,records,_=search(source,x,target=target,native_kernel=kernel,caps=caps,sweeps=sweeps,local_limit=local_limit,observables=obs,tolerances={k:1e-4 for k in obs},energy_tol=1e-5,audit_reference=truth,operator_budgets=operator_budgets,state_budgets=state_budgets,refine_sweeps=0)
     return dict(exact_energy_Ha=e,selected=result,records=records,reference=truth,determinant_dimension=dim,spin_dimension=sd,sweep_converged=model.converged)
 
 
-def run(manifest_path, report, library, *, sweeps=5):
+def run(manifest_path, report, library, *, sweeps=5, scet=False):
     import torch
     from .direct_integrals import IntegralColumns
     from .weighted_complementary import GroupedWigner
@@ -105,7 +109,7 @@ def run(manifest_path, report, library, *, sweeps=5):
     save()
     for entry,source,offset in prepared:
         try:
-            r=solve_case(source,entry['orbital_centroids_A'],kernel,sweeps=sweeps)
+            r=solve_case(source,entry['orbital_centroids_A'],kernel,sweeps=sweeps,scet=scet)
             row=dict(frame=entry['frame'],status='audited',**r,embedding_offset_Ha=offset,reference_total_Ha=r['exact_energy_Ha']+offset,selected_total_Ha=r['selected']['energy']+offset)
         except (ValueError,RuntimeError) as exc: row=dict(frame=entry['frame'],status='blocked',reason=str(exc))
         out['frames'].append(row);save()
@@ -121,11 +125,11 @@ def run(manifest_path, report, library, *, sweeps=5):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='mode',required=True)
     g=sub.add_parser('geometry');g.add_argument('full_xyz');g.add_argument('qm_xyz');g.add_argument('--output',required=True)
-    r=sub.add_parser('solve');r.add_argument('manifest');r.add_argument('--library',default='/tmp/perc_ca.so');r.add_argument('--build',action='store_true');r.add_argument('--sweeps',type=int,default=5);r.add_argument('--output',required=True)
+    r=sub.add_parser('solve');r.add_argument('manifest');r.add_argument('--library',default='/tmp/perc_ca.so');r.add_argument('--build',action='store_true');r.add_argument('--scet',action='store_true');r.add_argument('--sweeps',type=int,default=5);r.add_argument('--output',required=True)
     a=p.parse_args()
     if a.mode=='geometry': Path(a.output).write_text(json.dumps(geometry(a.full_xyz,a.qm_xyz),indent=2)+'\n')
     else:
         if a.build:
             from .weighted_complementary import build_weighted
             build_weighted(a.library)
-        run(a.manifest,a.output,a.library,sweeps=a.sweeps)
+        run(a.manifest,a.output,a.library,sweeps=a.sweeps,scet=a.scet)

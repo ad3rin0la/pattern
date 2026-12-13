@@ -53,3 +53,56 @@ operator tail, Schur lifting, cycle detection and conservative dynamics.
   barrier, force or spin result is claimed.
 * Reactive adaptive QM/MM dynamics with chart transition, charge/spin and
   boundary audits, and full multiscale protein/transporter response.
+
+## Native solver integration
+
+`PERCSolver().solve(z,R,method="scet_fragment",groups=...)` plans a
+finite-system isolated-subset expansion from a bounded connected graph and
+audits the result against a full native RHF (default), RKS or DMRG solve.
+Input geometry and force tolerance are in angstrom and eV/angstrom. The
+fragment charge convention is explicit; basis options indexed by atoms
+must be supplied per subset. This is an isolated-fragment expansion, NOT
+a counterpoise expansion, periodic solver, or an automatic QM/MM partition.
+It raises when the pointwise audit fails. The full audit costs a reference
+solve; no speedup is claimed. For reuse at new geometries, the returned
+FragmentChart from plan_native_fragments must be independently validated.
+
+```python
+from tope.quantum.perc import PERCSolver
+from tope.quantum.perc.scet_solver import plan_native_fragments
+solver = PERCSolver()
+result = solver.solve([1,1,1,1], [[0,0,0],[0,0,.74],[0,0,4],[0,0,4.74]],
+                      method="scet_fragment", groups=[[0,1],[2,3]],
+                      cutoff=8., max_order=2, forces=False)
+```
+
+`solver_resolution` binds native or trained local multimodal solver
+options to fixed energy charts. `fragment_resolution` binds fixed fragment
+complexes. `scet_policy` uses existing SmoothResolution transition forces
+and a reference callback; unified `method="scet_policy"` audits the actual
+blended energy and forces. Never use pointwise topology selection as an MD
+force without chart blending. Numerical precision, electronic method, order
+and rank are actual solver choices, not jointly trained automatic decisions.
+
+`scet_schmidt_search` rebuilds native orbital trees using pilot mutual
+information and active interaction cells, reoptimizes each tree and uses
+the existing joint operator/state rank search under a common audit
+reference. Its reference is variational unless an independent reference is
+supplied. `scet_weighted_dmrg` also passes correlation-informed trees into
+the existing reduced-engine rotation search. Arbitrary warm-state transfer
+and scalable MI remain open. Carbonic anhydrase electronic runner accepts
+`--scet` for supplied provenance-checked embedded CAS Hamiltonians;
+the real embedded integrals and independent embedding energies are still
+required. No enzyme PES has been reproduced by this change.
+
+`device_pairs` uses bounded blocks on the coordinate device (quadratic
+work; CUDA/MPS execution not benchmarked). Combinatorial discovery still
+uses CPU metadata. `scet_response` derives a coarse preconditioner for
+the existing full residual-checked linear/nonlinear response solve.
+`native_qmmm_resolution` combines native electrostatic RHF energies and
+QM/MM forces with an explicit user-supplied MM/boundary residual; the
+fixed chart can be mixed using the existing conservative policy and
+integrator. It does not generate link atoms, choose reactive charge states,
+or provide validated adaptive-boundary or polarizable MM forces.
+
+Additional integration regressions: tests/test_perc_scet_solver.py.
