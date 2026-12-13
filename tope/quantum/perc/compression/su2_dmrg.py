@@ -247,8 +247,11 @@ class SU2TreeDMRG:
     def expectation(self,terms):return self.expectation_prepared(_prepare(terms,self.sites,self.order))
 
     @torch.no_grad()
-    def sweep(self,hamiltonian,sweeps=6,tolerance=1e-9):
+    def sweep(self,hamiltonian,sweeps=6,tolerance=1e-9,*,execution=None):
         if sweeps<1:raise ValueError('positive sweeps required')
+        if execution is not None:
+            from .tree_execution import device_sweep
+            return device_sweep(self, hamiltonian, sweeps, tolerance, execution)
         H=_prepare(hamiltonian,self.sites,self.order);self.converged=False
         for _ in range(sweeps):
             for n in (*self.nodes,*reversed(self.nodes)):

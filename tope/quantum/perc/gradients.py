@@ -111,3 +111,107 @@ def rhf_analytic_forces(atomic_numbers,positions,*,scf_options=None,**options):
                 for axis in range(3):
                     grad[aos[index].atom,axis]+=w*_derivative(args,slot,axis,rep)
     return res,torch.from_numpy(-grad[:len(R)]),torch.from_numpy(-grad[len(R):])
+
+
+def device_rhf_forces(atomic_numbers, positions, execution, *, shells=None,
+                      charge=0, max_ao=10, scf_options=None):
+    """Stationary closed-shell forces in Ha/bohr, including Pulay and nuclei.
+
+    Only isolated molecules with a converged real RHF solution are supported.
+    Differentiate integral contractions, not the SCF iteration or eigensolver.
+    """
+    from .device_gaussian import device_integrals
+    from .compression.cholesky import coulomb_exchange
+
+    opts = dict(scf_options or {})
+    if opts.get("core_correction") is not None:
+        raise ValueError("core correction derivatives not supplied")
+    opts.setdefault("tolerance", 1e-5 if execution.dtype == torch.float32 else 1e-10)
+    xyz = positions if isinstance(positions, torch.Tensor) else torch.as_tensor(positions, dtype=torch.double)
+    r = execution.tensor(xyz).detach().requires_grad_()
+    mol = device_integrals(atomic_numbers, r, shells=shells, charge=charge, max_ao=max_ao)
+    with torch.no_grad():
+        result = rhf(mol.core, mol.eri, mol.overlap, mol.electrons,
+                     constant=mol.constant, execution=execution, **opts)
+        occ = result.orbitals[:, :mol.electrons//2]
+        w = 2*(occ*result.orbital_energies[:mol.electrons//2]) @ occ.T
+    p = result.density
+    j, k = coulomb_exchange(mol.eri, p)
+    lagrangian = mol.constant + (p*(mol.core + .5*j - .25*k) - w*mol.overlap).sum()
+    return result, -torch.autograd.grad(lagrangian, r)[0]
+
+
+def _lowdin_first_order(overlap, execution):
+    """Symmetric inverse square root and its first derivative, including degeneracies."""
+    with torch.no_grad():
+        s, u = execution.eigh(overlap)
+        if s.min() <= 1e-6:
+            raise ValueError("ill-conditioned overlap in tree force calculation")
+        d = s.sqrt()
+        x = (u / d) @ u.T
+        # Divided difference of s**(-1/2), continuous for repeated eigenvalues.
+        kernel = -1 / (d[:, None]*d[None, :]*(d[:, None]+d[None, :]))
+    ds = overlap - overlap.detach()
+    return x + u @ (kernel * (u.T @ ds @ u)) @ u.T
+
+
+def device_tree_forces(atomic_numbers, positions, execution, *, shells=None,
+                       charge=0, two_spin=0, cap=4, sweeps=8):
+    """Energy and first nuclear forces for a stationary real SU(2) tree.
+
+    Small isolated molecules only (2-4 spatial orbitals). Fixed balanced
+    topology and rank. Uses the variational envelope derivative at the
+    converged state, including the geometry-dependent Löwdin transformation.
+    """
+    from .device_gaussian import device_integrals
+    from .mps_solver import fermion_string
+    from .compression.spin_tree import orbital_site, balanced
+    from .compression.su2_dmrg import SU2TreeDMRG, ProductTerm, group_spinorbital_terms
+    from .compression.tree_execution import _Messages
+
+    xyz = positions if isinstance(positions, torch.Tensor) else torch.as_tensor(positions, dtype=torch.double)
+    r = execution.tensor(xyz).detach().requires_grad_()
+    mol = device_integrals(atomic_numbers, r, shells=shells, charge=charge, max_ao=4)
+    n = len(mol.aos)
+    if n < 2:
+        raise ValueError("tree requires at least two spatial orbitals")
+    x = _lowdin_first_order(mol.overlap, execution)
+    h = x.T @ mol.core @ x
+    g = torch.einsum("abcd,ap,bq,cr,ds->pqrs", mol.eri, x, x, x, x)
+    operators, weights = [], []
+
+    def add(weight, *string):
+        operators.append(fermion_string(2*n, string))
+        weights.append(weight)
+
+    add(mol.constant)
+    for i, j in itertools.product(range(2*n), repeat=2):
+        if i % 2 == j % 2:
+            add(h[i//2, j//2], (i, True), (j, False))
+    for i, j, k, l in itertools.product(range(n), repeat=4):
+        for a, b in itertools.product(range(2), repeat=2):
+            add(.5*g[i, j, k, l], (2*i+a, True), (2*k+b, True),
+                (2*l+b, False), (2*j+a, False))
+    coeff = torch.stack(weights)
+    terms = group_spinorbital_terms(ProductTerm(c, o) for c, o in
+                                    zip(coeff.detach().cpu().tolist(), operators))
+    tree = SU2TreeDMRG([orbital_site()]*n, balanced(range(n)),
+                       (mol.electrons, two_spin, two_spin), cap=cap)
+    tol = 5e-6 if execution.dtype == torch.float32 else 1e-11
+    tree.canonicalize()
+    energy = tree.sweep(terms, sweeps, tolerance=tol, execution=execution)
+    if not tree.converged:
+        raise RuntimeError("tree energy did not converge")
+    # Keep even zero-weight strings here: their derivatives may be nonzero.
+    cores = {id(node): execution.tensor(tree._core(node)) for node in tree.nodes}
+    values = []
+    for start in range(0, len(terms), tree.batch):
+        ops = [execution.tensor(torch.stack(site)) for site in
+               zip(*(t.operators for t in terms[start:start+tree.batch]))]
+        messages = _Messages(tree.root, cores, ops, False)
+        values.append(messages.inside(tree.root).flatten())
+    means = torch.cat(values)
+    stationary = coeff @ (means / means[0])
+    if abs(float(stationary.detach())-energy) > 10*tol:
+        raise RuntimeError("tree energy inconsistent with derivative state")
+    return stationary.detach(), -torch.autograd.grad(stationary, r)[0]

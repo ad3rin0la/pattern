@@ -22,7 +22,7 @@ class SCFResult:
 
 def rhf(h: Tensor, eri: Tensor, overlap: Tensor, electrons: int, *,
         constant=0., initial_density=None, max_iter=200, tolerance=1e-9,
-        damping=0.5, core_correction=None):
+        damping=0.5, core_correction=None, execution=None):
     """Solve RHF with symmetric orthogonalization and damped density iteration.
 
     core_correction is a real symmetric one-electron operator; it must not
@@ -42,12 +42,13 @@ def rhf(h: Tensor, eri: Tensor, overlap: Tensor, electrons: int, *,
         h = h + core_correction
     if not torch.allclose(h,h.T) or not torch.allclose(overlap,overlap.T):
         raise ValueError("expected symmetric core and overlap")
-    s,u = torch.linalg.eigh(overlap)
+    eigh = torch.linalg.eigh if execution is None else execution.eigh
+    s,u = eigh(overlap)
     if torch.any(s <= 1e-10):
         raise ValueError("overlap must be positive definite")
     x = (u * s.rsqrt()) @ u.T
     def diagonalize(f):
-        eps,c = torch.linalg.eigh(x.T @ f @ x)
+        eps,c = eigh(x.T @ f @ x)
         c = x @ c
         occ = c[:, :electrons//2]
         return eps,c,2*occ@occ.T
