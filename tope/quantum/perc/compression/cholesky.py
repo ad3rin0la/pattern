@@ -76,7 +76,7 @@ class ERIFactors:
 
 
 def pivoted_cholesky(n,element=None,*,tolerance=1e-8,max_rank=None,require_converged=True,
-                     diagonal=None,column=None,fixed_pivots=None,update_block=8192,screening_threshold=0.):
+                     diagonal=None,column=None,fixed_pivots=None,update_block=8192,screening_threshold=0., execution=None):
     """element(i,j) evaluates a Coulomb metric entry in packed pair coordinates.
 
     Evaluates the diagonal and selected columns only. O(pair_count*rank)
@@ -90,14 +90,23 @@ def pivoted_cholesky(n,element=None,*,tolerance=1e-8,max_rank=None,require_conve
     if limit<1: raise ValueError("rank cap must be positive")
     if element is None and (diagonal is None or column is None):
         raise ValueError("provide scalar callback or both batched callbacks")
-    diag=torch.as_tensor(diagonal() if diagonal is not None else [element(i,i) for i in range(m)],dtype=torch.float64).clone()
+    def metric_tensor(values):
+        if execution is None:
+            return torch.as_tensor(values, dtype=torch.float64).clone()
+        if isinstance(values, torch.Tensor):
+            return execution.tensor(values).clone()
+        return torch.as_tensor(values, dtype=execution.dtype, device=execution.device)
+
+    diag=metric_tensor(diagonal() if diagonal is not None else [element(i,i) for i in range(m)])
+    if diag.dtype == torch.float32 and tolerance < torch.finfo(diag.dtype).eps * float(diag.abs().max()):
+        raise ValueError("requested tolerance below FP32 metric resolution")
     if diag.shape!=(m,): raise ValueError("invalid metric diagonal shape")
     if not torch.isfinite(diag).all() or diag.min() < -tolerance:
         raise ValueError("invalid Coulomb metric diagonal")
     # Project out whole AO-pair rows/columns, not individual entries.
     # D G D remains PSD. Schwarz bounds every discarded entry.
     bound=0.
-    active=torch.ones(m,dtype=torch.bool)
+    active=torch.ones_like(diag,dtype=torch.bool)
     if screening_threshold:
         root=diag.clamp_min(0).sqrt()
         active=root*root.max()>screening_threshold
@@ -117,7 +126,7 @@ def pivoted_cholesky(n,element=None,*,tolerance=1e-8,max_rank=None,require_conve
         if fixed_pivots is None and value<=tolerance: break
         if value<=1e-15*max(1.,float(diag.max())):
             raise RuntimeError("fixed pivot is numerically singular")
-        col=torch.as_tensor(column(pivot) if column is not None else [element(i,pivot) for i in range(m)],dtype=diag.dtype).clone()
+        col=metric_tensor(column(pivot) if column is not None else [element(i,pivot) for i in range(m)])
         if col.shape!=(m,): raise ValueError("invalid metric column shape")
         col=col*active
         if rank:
@@ -127,6 +136,8 @@ def pivoted_cholesky(n,element=None,*,tolerance=1e-8,max_rank=None,require_conve
                 stop=min(m,start+update_block)
                 col[start:stop]-=l[:,start:stop].T@pivot_row
         if not torch.isfinite(col).all(): raise ValueError("invalid metric column")
+        if execution is not None and abs(float(col[pivot])-value) > max(tolerance, 1e-10*value):
+            raise ValueError("inconsistent metric diagonal and pivot column")
         col=col/(value**.5)
         next_residual=residual-col.square()
         if next_residual.min() < -max(tolerance,1e-10*float(diag.abs().max())):
@@ -136,6 +147,8 @@ def pivoted_cholesky(n,element=None,*,tolerance=1e-8,max_rank=None,require_conve
             new=diag.new_empty((capacity,m));new[:rank]=storage[:rank];storage=new
         storage[rank]=col;rank+=1;pivots.append(pivot)
         residual=next_residual.clamp_min(0)
+        if execution is not None:
+            residual[pivot]=0
     error=float(residual.max())
     if require_converged and error>tolerance:
         raise RuntimeError("Cholesky rank cap reached before residual tolerance")

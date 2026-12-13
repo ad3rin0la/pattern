@@ -215,15 +215,42 @@ class MolecularIntegrals:
         return self.kinetic+self.attraction
 
 
+def _s_metric(pairs, execution, block):
+    """Contract (ss|ss) directly on device from Gaussian primitive pairs."""
+    width = max(len(pp) for _, _, pp in pairs)
+    rows = []
+    for _, _, pp in pairs:
+        row = [(p, *center, weight * sum(v for _, v in terms))
+               for weight, (p, center, terms) in pp]
+        rows.append(row + [(1., 0., 0., 0., 0.)] * (width - len(row)))
+    data = torch.tensor(rows, device=execution.device, dtype=execution.dtype)
+
+    def evaluate(pivot=None):
+        parts = []
+        for a in data.split(block):
+            b = a if pivot is None else data[pivot:pivot+1]
+            p, q = a[:, :, None, 0], b[:, None, :, 0]
+            delta = a[:, :, None, 1:4] - b[:, None, :, 1:4]
+            t = (p*q/(p+q)) * delta.square().sum(-1)
+            root = t.clamp_min(1e-8).sqrt()
+            boys0 = torch.where(t < 1e-5, 1 - t/3 + t.square()/10,
+                                (.5 * sqrt(pi)) * torch.erf(root) / root)
+            value = (2*pi**2.5) * boys0 / (p*q*(p+q).sqrt())
+            parts.append((value * a[:, :, None, 4] * b[:, None, :, 4]).sum((1, 2)))
+        return torch.cat(parts)
+
+    return evaluate
+
+
 def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
                         mm_positions=None,mm_charges=None,max_ao=24,eri_format="dense",
                         cholesky_tolerance=1e-8,max_rank=None,backend="python",native_library=None,
-                        fixed_pivots=None,screening_threshold=0.,update_block=8192):
+                        fixed_pivots=None,screening_threshold=0.,update_block=8192,execution=None):
     """Return S, T, V, (pq|rs), nuclear and nucleus/MM constant.
 
     Coordinates in bohr; energy in hartree. Fixed MM point charges contribute
     electronic attraction and nuclear interaction, not MM-MM energy. Output
-    is CPU float64, detached; use finite differences for nuclear forces.
+    is detached CPU float64 except for factors placed by execution; use finite differences for nuclear forces.
     """
     z=tuple(int(x) for x in atomic_numbers)
     if not z or any(x<1 for x in z) or int(charge)!=charge:
@@ -252,6 +279,8 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
     if not 0<n<=max_ao or any(a.atom>=len(z) for a in aos):
         raise ValueError("invalid basis or dense AO limit exceeded")
     centers=list(zip(R,z))+list(zip(M,q))
+    if execution is not None and eri_format != "cholesky":
+        raise ValueError("device factorization requires cholesky")
     if eri_format not in ("dense","cholesky"):
         raise ValueError("unknown ERI representation")
     if screening_threshold and eri_format!="cholesky":
@@ -273,7 +302,7 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
                 eri=pivoted_cholesky(n,None,tolerance=cholesky_tolerance,max_rank=max_rank,
                     diagonal=lambda:diag,column=col,fixed_pivots=fixed_pivots,
                     require_converged=fixed_pivots is None,screening_threshold=screening_threshold,
-                    update_block=update_block)
+                    update_block=update_block,execution=execution)
             else:
                 G=np.empty((n,n,n,n),dtype=np.float64)
                 i,j=np.tril_indices(n)
@@ -306,13 +335,18 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
         return sum(c*d*_repulsion(p,q) for c,p in ab for d,q in cd)
     if eri_format=="cholesky":
         from .compression.cholesky import pivoted_cholesky
-        diag=np.asarray([element(x,x) for x in range(len(pairs))])
-        root=np.sqrt(np.maximum(diag,0.));active=root*root.max()>screening_threshold
-        col=lambda p:np.asarray([element(x,p) if not screening_threshold or (active[x] and active[p]) else 0. for x in range(len(pairs))])
+        if execution is not None and not screening_threshold and all(
+                ao.angular == (0, 0, 0) for ao in aos):
+            col = _s_metric(pairs, execution, update_block)
+            diag = col()
+        else:
+            diag=np.asarray([element(x,x) for x in range(len(pairs))])
+            root=np.sqrt(np.maximum(diag,0.));active=root*root.max()>screening_threshold
+            col=lambda p:np.asarray([element(x,p) if not screening_threshold or (active[x] and active[p]) else 0. for x in range(len(pairs))])
         eri=pivoted_cholesky(n,element,tolerance=cholesky_tolerance,max_rank=max_rank,
             diagonal=lambda:diag,column=col,fixed_pivots=fixed_pivots,
             require_converged=fixed_pivots is None,screening_threshold=screening_threshold,
-            update_block=update_block)
+            update_block=update_block,execution=execution)
     else:
         for x,(i,j,ab) in enumerate(pairs):
             for y,(k,l,cd) in enumerate(pairs[:x+1]):

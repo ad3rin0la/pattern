@@ -46,8 +46,46 @@ def _effective(tensors, terms, i):
     return (out+out.mH)*.5
 
 
+class _SweepEnvironments:
+    """Cache contractions outside the active bond, one batch axis per term."""
+
+    def __init__(self, terms, tensors, execution):
+        self.ops = [execution.tensor(torch.stack(site)) for site in
+                    zip(*(term.operators for term in terms))]
+        self.weights = execution.tensor(torch.stack([
+            torch.as_tensor(t.coefficient) if isinstance(t.coefficient, torch.Tensor)
+            else torch.tensor(float(t.coefficient), dtype=torch.double) for t in terms
+        ]))
+        n = len(tensors)
+        self.left = [None] * (n + 1)
+        self.right = [None] * (n + 1)
+        self.left[0] = self.right[n] = self.weights.new_ones((len(terms), 1, 1))
+        for j in reversed(range(2, n)):
+            self.advance(j, tensors[j], False)
+
+    def advance(self, j, a, forward):
+        if forward:
+            self.left[j+1] = torch.einsum("tab,api,tpq,bqj->tij",
+                                          self.left[j], a, self.ops[j], a)
+        else:
+            self.right[j] = torch.einsum("api,tpq,bqj,tij->tab",
+                                         a, self.ops[j], a, self.right[j+1])
+
+    def effective(self, i):
+        # Contract the term axis by GEMM without a batch of dense Hamiltonians.
+        l = torch.einsum("tab,tpq->tapbq", self.left[i], self.ops[i])
+        r = torch.einsum("trs,tij->trisj", self.ops[i+1], self.right[i+2])
+        a, b = l.shape[1]*l.shape[2], r.shape[1]*r.shape[2]
+        h = (l.flatten(1).T * self.weights) @ r.flatten(1)
+        h = h.reshape(a,a,b,b).transpose(1,2).reshape(a*b,a*b)
+        tol = 2e-5 if h.dtype == torch.float32 else 1e-8
+        if not torch.allclose(h, h.T, atol=tol, rtol=tol):
+            raise ValueError("effective Hamiltonian is not Hermitian")
+        return (h + h.T) * .5
+
+
 def two_site_dmrg(terms, occupations, *, bond_dim=16, sweeps=8,
-                  local_limit=1024, tolerance=1e-9):
+                  local_limit=1024, tolerance=1e-9, execution=None):
     """Optimize a product-state initial MPS with alternating canonical sweeps.
 
     Returns energy, MPS tensors, and sweep energies. Local solves use eigh;
@@ -65,11 +103,14 @@ def two_site_dmrg(terms, occupations, *, bond_dim=16, sweeps=8,
         if any(o.shape!=(d,d) or o.dtype!=ref.dtype or o.device!=ref.device
                for o,d in zip(term.operators,dims)):
             raise ValueError("inconsistent local operators")
+    if execution is not None:
+        ref = execution.tensor(ref)
     tensors=[]
     for d,k in zip(dims,occupations):
         if not 0<=k<d:
             raise ValueError("invalid occupation")
         a=ref.new_zeros((1,d,1)); a[0,k,0]=1; tensors.append(a)
+    env = _SweepEnvironments(terms, tensors, execution) if execution is not None else None
     history=[]
     for _ in range(sweeps):
         for forward in (True,False):
@@ -78,8 +119,15 @@ def two_site_dmrg(terms, occupations, *, bond_dim=16, sweeps=8,
                 dl,d1,_=a.shape; _,d2,dr=b.shape
                 if dl*d1*d2*dr>local_limit:
                     raise ValueError("local dense eigensolve exceeds limit")
-                _,v=torch.linalg.eigh(_effective(tensors,terms,i))
-                u,s,vh=torch.linalg.svd(v[:,0].reshape(dl*d1,d2*dr),full_matrices=False)
+                if env is None:
+                    _,v=torch.linalg.eigh(_effective(tensors,terms,i))
+                else:
+                    _,v=execution.eigh(env.effective(i))
+                state=v[:,0].reshape(dl*d1,d2*dr)
+                if env is not None and state.device.type == "mps":
+                    u,s,vh=map(execution.tensor, torch.linalg.svd(state.cpu().double(), full_matrices=False))
+                else:
+                    u,s,vh=torch.linalg.svd(state,full_matrices=False)
                 k=min(bond_dim,len(s))
                 u,s,vh=u[:,:k],s[:k],vh[:k]
                 s=s/torch.linalg.norm(s)
@@ -89,7 +137,14 @@ def two_site_dmrg(terms, occupations, *, bond_dim=16, sweeps=8,
                 else:
                     tensors[i]=(u*s).reshape(dl,d1,k)
                     tensors[i+1]=vh.reshape(k,d2,dr)
-        e=expectation(tensors,terms).real
+                if env is not None:
+                    j = i if forward else i+1
+                    env.advance(j, tensors[j], forward)
+        if env is None:
+            e=expectation(tensors,terms).real
+        else:
+            env.advance(0, tensors[0], False)
+            e=env.weights @ env.right[0].flatten()
         history.append(e)
         if len(history)>1 and abs(history[-1]-history[-2])<tolerance:
             break

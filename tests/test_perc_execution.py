@@ -68,3 +68,44 @@ def test_device_policy(monkeypatch):
             Execution(name)
     with pytest.raises(ValueError):
         Execution().tensor(torch.tensor([1j]))
+
+
+def test_direct_metric(backend):
+    from tope.quantum.perc.integrals import molecular_integrals
+
+    atoms = [1, 1, 1, 1]
+    coords = [[0., 0., i*1.6] for i in range(4)]
+    expected = molecular_integrals(atoms, coords).eri
+    opts = dict(execution=backend, eri_format="cholesky", update_block=3,
+                cholesky_tolerance=2e-6 if backend.dtype == torch.float32 else 1e-12)
+    factors = molecular_integrals(atoms, coords, **opts).eri
+    assert factors.converged and factors.rank == len(set(factors.pivots))
+    check(backend, factors.dense(), expected)
+    with pytest.raises(RuntimeError, match="rank cap"):
+        molecular_integrals(atoms, coords, max_rank=1, **opts)
+
+
+def test_cached_sweeps(backend):
+    from tope.quantum.perc.mps_solver import ProductTerm, two_site_dmrg
+
+    x = torch.tensor([[0., 1.], [1., 0.]], dtype=torch.double)
+    z = torch.diag(x.new_tensor([1., -1.]))
+    eye = torch.eye(2, dtype=torch.double)
+    terms = [ProductTerm(-.7, tuple(x if j == i else eye for j in range(5)))
+             for i in range(5)]
+    terms += [ProductTerm(-1., tuple(z if j in (i, i+1) else eye for j in range(5)))
+              for i in range(4)]
+    ref = two_site_dmrg(terms, [0]*5, sweeps=3)[0]
+    value, states, _ = two_site_dmrg(terms, [0]*5, sweeps=3, execution=backend)
+    assert all(t.device.type == backend.device.type for t in states)
+    check(backend, value, ref)
+
+
+def test_h2_energy_force(backend):
+    from benchmarks.perc_gpu import measure
+
+    ref, row = measure(None), measure(backend)
+    single = backend.dtype == torch.float32
+    assert abs(row["energy_Ha"] - ref["energy_Ha"]) < (1e-5 if single else 1e-10)
+    key = "force_z_atom2_Ha_bohr"
+    assert abs(row[key] - ref[key]) < (5e-4 if single else 1e-9)
