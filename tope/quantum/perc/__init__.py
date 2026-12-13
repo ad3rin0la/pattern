@@ -129,3 +129,7 @@ __all__ += ["SchmidtSU2", "ProjectedSU2", "joint_schmidt_search", "prune_state_s
 # Optional independent QM/MM reference bridges (no external imports at import time).
 from .qmmm import QMResult, ElectronicCCANNAdapter, Block2Adapter
 __all__ += ["QMResult", "ElectronicCCANNAdapter", "Block2Adapter"]
+
+# Native adaptive energetic topology planning primitives.
+from .adaptive_topology import AdaptiveComplex, AdaptiveCellPotential, self_consistent_topology
+__all__ += ['AdaptiveComplex', 'AdaptiveCellPotential', 'self_consistent_topology']

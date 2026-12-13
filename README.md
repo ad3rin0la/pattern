@@ -160,6 +160,8 @@ learned, geometry-dependent resolution. ToPE and PERC share a compositional
 topological approach but have different objectives: structure-to-function
 prediction and physical energy/response modeling, respectively.
 
+**Native adaptive energetic topology (SCET):** [physical filtrations, sparse cell discovery, observable support, topology planning and conservative charts](docs/perc_adaptive_topology.md). Experimental primitives; molecular and solver integration validation remains open.
+
 #### Capabilities
 
 | Layer | Implemented research components |
