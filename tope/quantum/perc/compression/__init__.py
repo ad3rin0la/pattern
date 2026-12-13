@@ -54,3 +54,8 @@ from .resource_extensions import (generate_cells, ccann_order_charts, Correlated
     exact_cartesian_response, response_subspaces, audit_response, smooth_energy, trajectory, NeighborRanker)
 
 from .su2_dmrg import SU2TreeDMRG, DMRGResult, adaptive_su2_dmrg, molecular_su2_dmrg
+
+from .reduced_engine import (MatrixFreeSU2, ReorderedSU2, adaptive_reduced_dmrg,
+    molecular_reduced_dmrg, reduced_expectation, observable_truncate, rotate_right,
+    recouple6, recouple9, reorder_mpo)
+from .native_blocks import NativeGram, build_native

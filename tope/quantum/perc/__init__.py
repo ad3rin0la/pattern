@@ -100,3 +100,6 @@ __all__ += ["HierarchicalObservablePERC","fit_hierarchical","acquire_observable_
 from .mps_solver import su2_dmrg
 from .correlated import molecular_su2_dmrg
 __all__ += ["su2_dmrg", "molecular_su2_dmrg"]
+
+from .compression.reduced_engine import adaptive_reduced_dmrg, molecular_reduced_dmrg
+__all__ += ["adaptive_reduced_dmrg", "molecular_reduced_dmrg"]

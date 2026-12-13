@@ -1,0 +1,211 @@
+{
+  "spin_chain": [
+    {
+      "method": "dense_local",
+      "energy": -2.4935771338879267,
+      "error": 2.6645352591003757e-15,
+      "seconds": 0.2033058350000374,
+      "local_dimension": 15,
+      "magnetic_basis_dimension": 176,
+      "matvecs": null
+    },
+    {
+      "method": "matrix_free_magnetic",
+      "energy": -2.493577133887926,
+      "error": 1.7763568394002505e-15,
+      "seconds": 0.21879723000000695,
+      "local_dimension": 15,
+      "magnetic_basis_dimension": 176,
+      "matvecs": 68
+    },
+    {
+      "method": "matrix_free_reduced",
+      "energy": -2.4935771338879245,
+      "error": 4.440892098500626e-16,
+      "seconds": 10.231497096999988,
+      "local_dimension": 15,
+      "magnetic_basis_dimension": 0,
+      "matvecs": 68
+    }
+  ],
+  "two_node": {
+    "energy_before": -2.489114792217051,
+    "energy_after": -2.4891147922170513,
+    "before": {
+      "reduced_parameters": 11,
+      "expanded_parameters": 132,
+      "max_magnetic_rank": 6,
+      "geometry": 3.792481250360578,
+      "topology": 0.0,
+      "correlation": 0.0
+    },
+    "after": {
+      "reduced_parameters": 14,
+      "expanded_parameters": 180,
+      "max_magnetic_rank": 7,
+      "geometry": 4.19615871138938,
+      "topology": 0.0,
+      "correlation": 0.0
+    },
+    "report": {
+      "accepted": false,
+      "errors": {
+        "energy": 0.0005002673424416848,
+        "pair": 0.0008546865634373457
+      },
+      "reference": {
+        "energy": -2.4891147922170513,
+        "pair": -0.6078074245541775
+      },
+      "values": {
+        "energy": -2.4886145248746097,
+        "pair": -0.6069527379907401
+      }
+    }
+  },
+  "native_gram": {
+    "max_error": 6.821210263296962e-12,
+    "seconds_per_call": {
+      "torch": 0.00025224270666664476,
+      "cpp": 0.00025194284999997764
+    },
+    "torch_over_cpp": 1.0011901773226235
+  },
+  "Fe2S2_CAS4e4o": {
+    "exact": -116.15474998779433,
+    "energy": -116.15474767911759,
+    "errors": {
+      "energy": 2.3086767446667267e-06,
+      "q0": 1.0937747597861147e-05,
+      "q1": 6.25083805605442e-07,
+      "q2": 5.635254499147813e-06,
+      "q3": 5.9275768986534136e-06,
+      "spin0_1": 2.223011164509037e-05,
+      "spin0_2": 2.2245698462224435e-06,
+      "spin0_3": 2.2249574395529983e-06,
+      "spin1_2": 2.2574866269491067e-06,
+      "spin1_3": 2.224584385647944e-06,
+      "spin2_3": 1.2661879990915505e-06
+    },
+    "resources": {
+      "reduced_parameters": 37,
+      "expanded_parameters": 496,
+      "max_magnetic_rank": 15,
+      "geometry": 2.9534452978042594,
+      "topology": 0.0,
+      "correlation": 0.0
+    },
+    "seconds": 4.352639520999958,
+    "matvecs": 184,
+    "records": [
+      {
+        "tree": "(((0, 1), 2), 3)",
+        "stage": "variational",
+        "energy": -1.5798527136173393,
+        "errors": {
+          "energy": 2.6645352591003757e-15,
+          "q0": 1.5543122344752192e-15,
+          "q1": 1.1102230246251565e-15,
+          "q2": 4.440892098500626e-15,
+          "q3": 2.5505856107721492e-17,
+          "spin0_1": 9.165574115649333e-17,
+          "spin0_2": 3.7294860667606844e-18,
+          "spin0_3": 3.496552006265752e-18,
+          "spin1_2": 3.29250515740398e-15,
+          "spin1_3": 1.3337380787466213e-17,
+          "spin2_3": 1.6666432028412427e-18
+        },
+        "feasible": true,
+        "objective": 112.4,
+        "matvecs": 184,
+        "reduced_parameters": 112,
+        "expanded_parameters": 1344,
+        "max_magnetic_rank": 16,
+        "geometry": 4.0,
+        "topology": 0.0,
+        "correlation": 0.0
+      },
+      {
+        "tree": "(((0, 1), 2), 3)",
+        "stage": "observable_projected",
+        "energy": -1.5797971578951018,
+        "errors": {
+          "energy": 5.555572224014149e-05,
+          "q0": 0.002328418754169892,
+          "q1": 0.0016941824971181685,
+          "q2": 0.000495452753994291,
+          "q3": 0.00013878350305103498,
+          "spin0_1": 8.764674699376306e-05,
+          "spin0_2": 4.955980541893067e-06,
+          "spin0_3": 5.021438967953446e-05,
+          "spin1_2": 3.565375997541774e-06,
+          "spin1_3": 2.334887069671372e-06,
+          "spin2_3": 1.3044629735942345e-06
+        },
+        "feasible": false,
+        "objective": 23.266096404744367,
+        "matvecs": 184,
+        "reduced_parameters": 23,
+        "expanded_parameters": 336,
+        "max_magnetic_rank": 10,
+        "geometry": 2.660964047443681,
+        "topology": 0.0,
+        "correlation": 0.0
+      },
+      {
+        "tree": "(((0, 1), 2), 3)",
+        "stage": "observable_projected",
+        "energy": -1.5798504049405973,
+        "errors": {
+          "energy": 2.3086767446667267e-06,
+          "q0": 1.0937747597861147e-05,
+          "q1": 6.25083805605442e-07,
+          "q2": 5.635254499147813e-06,
+          "q3": 5.9275768986534136e-06,
+          "spin0_1": 2.223011164509037e-05,
+          "spin0_2": 2.2245698462224435e-06,
+          "spin0_3": 2.2249574395529983e-06,
+          "spin1_2": 2.2574866269491067e-06,
+          "spin1_3": 2.224584385647944e-06,
+          "spin2_3": 1.2661879990915505e-06
+        },
+        "feasible": true,
+        "objective": 37.29534452978043,
+        "matvecs": 184,
+        "reduced_parameters": 37,
+        "expanded_parameters": 496,
+        "max_magnetic_rank": 15,
+        "geometry": 2.9534452978042594,
+        "topology": 0.0,
+        "correlation": 0.0
+      },
+      {
+        "tree": "(((0, 1), 2), 3)",
+        "stage": "observable_projected",
+        "energy": -1.57985271361734,
+        "errors": {
+          "energy": 1.9984014443252818e-15,
+          "q0": 1.7763568394002505e-15,
+          "q1": 6.661338147750939e-16,
+          "q2": 4.6074255521944e-15,
+          "q3": 5.6107462426124854e-18,
+          "spin0_1": 3.61039323437673e-17,
+          "spin0_2": 3.1424922343134543e-19,
+          "spin0_3": 8.131516293641283e-20,
+          "spin1_2": 3.318526009543632e-15,
+          "spin1_3": 5.310896579284463e-19,
+          "spin2_3": 1.615185951295544e-18
+        },
+        "feasible": true,
+        "objective": 43.3,
+        "matvecs": 184,
+        "reduced_parameters": 43,
+        "expanded_parameters": 528,
+        "max_magnetic_rank": 16,
+        "geometry": 3.0,
+        "topology": 0.0,
+        "correlation": 0.0
+      }
+    ]
+  }
+}

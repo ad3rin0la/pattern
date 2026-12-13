@@ -118,5 +118,11 @@ def su2_dmrg(hamiltonian, sites, positions, **kwargs):
 
     Supports product terms and contiguous-tree MPOs. See compression/NATIVE_SU2_DMRG.md.
     """
+    engine = kwargs.pop("engine", "reference")
+    if engine == "reduced":
+        from .compression.reduced_engine import adaptive_reduced_dmrg
+        return adaptive_reduced_dmrg(hamiltonian, sites, positions, **kwargs)
+    if engine != "reference":
+        raise ValueError("unknown SU(2) engine")
     from .compression.su2_dmrg import adaptive_su2_dmrg
     return adaptive_su2_dmrg(hamiltonian, sites, positions, **kwargs)

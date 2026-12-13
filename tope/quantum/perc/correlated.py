@@ -170,5 +170,11 @@ def molecular_su2_dmrg(terms, occupations, positions, *, twoS, **kwargs):
 
     Occupations determine N and M; twoS fixes total spin. Returns DMRGResult.
     """
+    engine = kwargs.pop("engine", "reference")
+    if engine == "reduced":
+        from .compression.reduced_engine import molecular_reduced_dmrg
+        return molecular_reduced_dmrg(terms, occupations, positions, twoS=twoS, **kwargs)
+    if engine != "reference":
+        raise ValueError("unknown SU(2) engine")
     from .compression.su2_dmrg import molecular_su2_dmrg as solve
     return solve(terms, occupations, positions, twoS=twoS, **kwargs)

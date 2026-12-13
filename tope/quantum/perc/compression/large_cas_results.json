@@ -1,0 +1,43 @@
+{
+  "projected_singlet_dimension": 42,
+  "fixed_M_dimension": 252,
+  "exact_projected_energy": -115.95354126721213,
+  "dmrg_projected_energy": -115.95354125710637,
+  "dmrg_error": 1.0105758674328058e-08,
+  "full_CAS_energy": -116.6056091,
+  "gap_to_full": 0.6520678327878642,
+  "seconds": 2.515486841999973,
+  "matvecs": 447,
+  "max_local_dimension": 28,
+  "reference_resources": {
+    "reduced_parameters": 93,
+    "expanded_parameters": 2304,
+    "max_magnetic_rank": 24,
+    "geometry": 36.92481250360578,
+    "topology": 0.0,
+    "correlation": 0.0
+  },
+  "truncated_resources": {
+    "reduced_parameters": 31,
+    "expanded_parameters": 880,
+    "max_magnetic_rank": 12,
+    "geometry": 31.094737505048087,
+    "topology": 0.0,
+    "correlation": 0.0
+  },
+  "truncation": {
+    "accepted": true,
+    "errors": {
+      "energy": 1.8405282825595393e-07,
+      "inter_fe_spin": 4.410700636725551e-06
+    },
+    "reference": {
+      "energy": -0.17524512720972737,
+      "inter_fe_spin": -8.749163826228715
+    },
+    "values": {
+      "energy": -0.17524494315689912,
+      "inter_fe_spin": -8.749168236929352
+    }
+  }
+}
