@@ -1,0 +1,92 @@
+{
+  "provenance": "synthetic Hubbard model; no enzyme geometries, no native PERC DMRG",
+  "max_force_fd_error": 3.81631662035864e-12,
+  "max_energy_rank64_error": 2.438364131718273e-13,
+  "observable_caps": {
+    "energy_error_kcal": {
+      "tolerance": 0.1,
+      "selected_caps": [
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16
+      ],
+      "mean_cap": 16.0
+    },
+    "force_error": {
+      "tolerance": 0.0001,
+      "selected_caps": [
+        16,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        16
+      ],
+      "mean_cap": 9.6
+    },
+    "dipole_error": {
+      "tolerance": 0.001,
+      "selected_caps": [
+        16,
+        16,
+        16,
+        8,
+        8,
+        8,
+        8,
+        16,
+        16,
+        16
+      ],
+      "mean_cap": 12.8
+    },
+    "alpha_error": {
+      "tolerance": 0.05,
+      "selected_caps": [
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16
+      ],
+      "mean_cap": 16.0
+    }
+  },
+  "scaling": [
+    {
+      "orbitals": 4,
+      "determinants": 36,
+      "energy_Eh": -0.12911814739027497,
+      "seconds": 0.0042528270000019575
+    },
+    {
+      "orbitals": 6,
+      "determinants": 400,
+      "energy_Eh": -0.21273237799413577,
+      "seconds": 0.005738425000004099
+    },
+    {
+      "orbitals": 8,
+      "determinants": 4900,
+      "energy_Eh": -0.2961844612202482,
+      "seconds": 0.03220182700000862
+    }
+  ],
+  "elapsed_seconds": 1.601636671999998
+}

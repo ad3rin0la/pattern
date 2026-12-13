@@ -167,11 +167,11 @@ prediction and physical energy/response modeling, respectively.
 | Energetic topology | Sparse many-body couplings, Möbius inversion, Hasse incidences, energetic filtrations, Hodge operators and persistence |
 | Response | Complex QCCANN, Dyson response, damped oscillators, coherent interference and nonlinear frequency mixing |
 | Electronic structure | Cartesian Gaussian integrals, closed-shell RHF, restricted Kohn–Sham LDA, analytic RHF/Pulay forces and fixed-charge embedding |
-| Correlated states | Native MPS/DMRG, alpha/beta particle-sector constraints, fermionic operators and reduced density matrices |
+| Correlated states | Native MPS/DMRG and SU(2)-adapted tree DMRG; reduced multiplets, matrix-free local Lanczos, mixed-canonical metrics, implicit two-node fusion and reduced density matrices |
 | Embedding and learning | Variational induced-dipole RHF, higher-order reactive energy primitives, PhysicalCCANN and DiabaticCCANN |
-| Compression | Integral-direct Cholesky ERIs, tensor hypercontraction (THC), MPOs, tensor trains, Hasse networks, sparse RDM cumulants and gauge-aligned predictive reuse |
+| Compression | Integral-column Hamiltonians, recursive weighted complementary P/Q/R channels, fermionic canonicalization, physical operator Schmidt maps, spin-resolved pair factors, state-projected environments, Cholesky, THC, MPOs, tensor trains and Hasse networks |
 | Adaptive resolution | Smooth rank, fragment-order and spatial potential charts; fixed-pivot Cholesky derivatives, transition forces, local many-body supervision, joint cost/error learning and uncertainty calibration |
-| Execution | Python/PyTorch reference implementation, optional C++17/OpenMP Gaussian-integral and RHF-force backend, reproducible benchmark scripts |
+| Execution | Python/PyTorch reference paths, C++17/OpenMP Gaussian integrals and RHF forces, C++ Wigner/BLAS contraction schedules, optional MKL grouped-batched GEMM and sparse native weighted accumulation |
 
 The fundamental interaction coefficient for a subset $S$ is
 
@@ -221,6 +221,70 @@ Native electronic-structure APIs use atomic units (bohr, hartree);
 PhysicalCCANN and DiabaticCCANN use angstrom/eV. Use consistent reference
 energies, charge, spin, basis and electronic fidelity when combining models.
 
+#### Adaptive spin-adapted electronic structure
+
+The `tope.quantum.perc.compression` package supports an integral-direct
+weighted operator tree. It canonicalizes fermionic words and recursively
+accumulates subsystem Hamiltonians and complementary operators. Reduced
+Wigner environments use SU(2) recoupling, cached upward/downward messages,
+and native C++ numerical contraction schedules. Sectorwise norm metrics
+avoid a dense local norm matrix. Geometry and orbital mutual information
+guide topology and integral screening; selective growth/pruning allocates
+multiplet multiplicity independently per edge and (N,S) sector. Exact
+sparse and collective operator paths are audited against the unscreened
+Hamiltonian and independent observable tolerances. Collective compression
+has not yet demonstrated a speed advantage on the archived molecular tests;
+the sparse C++ path is the default reference for performance comparisons.
+
+| Guide | Contents |
+| --- | --- |
+| [Native SU(2) DMRG](tope/quantum/perc/compression/NATIVE_SU2_DMRG.md) | Multiplets, variational tree sweeps and audits |
+| [Compiled Wigner](tope/quantum/perc/compression/COMPILED_WIGNER.md) | Cached environments and reduced norm coordinates |
+| [Native Wigner](tope/quantum/perc/compression/NATIVE_WIGNER.md) | C++ BLAS kernels and recursive Hamiltonians |
+| [Complementary algebra](tope/quantum/perc/compression/COMPLEMENTARY.md) | Spin-coupled words and vendor grouped GEMM |
+| [Weighted complementary recursion](tope/quantum/perc/compression/WEIGHTED_COMPLEMENTARY.md) | Shared channels, sparse accumulation, rank continuation |
+| [Schmidt compression](tope/quantum/perc/compression/SCHMIDT_COMPRESSION.md) | Physical operator metric, pair factors and selective multiplet allocation |
+
+#### Primary application benchmark: carbonic anhydrase
+
+The primary application target is the proton-transfer reaction path of
+carbonic anhydrase (Ettenhuber et al., JCTC 2025,
+[DOI 10.1021/acs.jctc.5c00022](https://doi.org/10.1021/acs.jctc.5c00022)).
+The published path has ten geometries, a 4,108-atom full system, a
+178-atom capped QM region, and a CAS(6e,6o) embedded reference. Frame 5 is
+the initial electronic target, followed by frames 0 and 8 and all ten
+frames. Larger active spaces are proposed tests, not published results.
+
+- [Application benchmark protocol](tope/quantum/perc/compression/CARBONIC_ANHYDRASE_BENCHMARK.md)
+- [Preparation scripts, derived diagnostic data, and source provenance](benchmarks/carbonic_anhydrase/README.md)
+- [Actual geometry measurements](tope/quantum/perc/compression/ca_geometry_results.json)
+- [Embedded Hamiltonian manifest example](tope/quantum/perc/compression/ca_manifest_example.json)
+- [Synthetic solver smoke control](tope/quantum/perc/compression/ca_solver_smoke.json) (not an enzyme calculation)
+
+Download the published coordinate supplements using the preparation
+README. They are not redistributed here because a file-specific reuse
+license was not established. Validate the published coordinate inputs
+and run the benchmark:
+
+```bash
+python -m tope.quantum.perc.compression.benchmark_carbonic_anhydrase geometry \
+  ct5c00022_si_001.txt ct5c00022_si_002.txt --output ca_geometry.json
+# Requires independently reproduced embedded CAS(6e,6o) FCIDUMP inputs:
+python -m tope.quantum.perc.compression.benchmark_carbonic_anhydrase solve \
+  ca_manifest.json --build --output ca_benchmark.json
+```
+
+**Validation status:** actual geometry mapping and derived structural
+diagnostics are complete. The B3LYP/pcseg-1 preparation script is a
+starting point, not complete projective embedding. Genuine embedded
+integrals, correlated enzyme energies, the reaction barrier, force and
+response references, and QM/MM dynamics remain outstanding. The archived
+extended Hückel diagnostics are not credible enzyme energy references.
+The Fe2S2 CAS(4e,4o) and nested CAS(6e,6o) results are retained as independent
+solver regression benchmarks; full CAS(30e,20o) has not been completed.
+The application benchmark is not yet evidence of enzyme electronic
+accuracy or scalability.
+
 #### Benchmarks and validation
 
 ```bash
@@ -242,7 +306,10 @@ correlated H2 pilot, and extended 4–6-fragment H2, water and Li-ion reference
 cases. Extended references default to energy-only; force labels can be
 requested separately. Benchmark cost proxies are not wall-clock speedups.
 See the [GitHub Actions workflows](https://github.com/ad3rin0la/pattern/actions) for recorded runs and
-artifacts where available.
+artifacts where available. The [full repository test workflow](.github/workflows/repository-tests.yml)
+executes the complete pytest test directory, including ToPE and PERC, on a CPU runner.
+Locally, after installing the development and compiled PyG dependencies, run
+`python -m pytest` from the repository root.
 
 #### PERC documentation
 
@@ -262,8 +329,9 @@ artifacts where available.
 
 **Research status.** PERC is an experimental reference framework, not a
 validated standalone quantum chemistry, QM/MM or reactive molecular-dynamics
-engine. Built-in STO-3G data cover H–Ne; the current extended metal-ion
-example is Li+, not transition-metal d-shell chemistry. Open-shell SCF,
+engine. Built-in STO-3G data cover H–Ne; external active-space integrals support
+archived transition-metal correlation regressions, not independently generated
+transition-metal all-electron SCF references. Open-shell SCF,
 general correlated nuclear gradients, complete QM/MM boundary and long-range
 treatment, transferable trained potentials, and broad independent accuracy
 and scaling benchmarks remain open. Calibration is distribution-dependent;

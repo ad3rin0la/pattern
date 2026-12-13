@@ -1,0 +1,41 @@
+name: Complete Pattern test suite
+on:
+  push:
+    branches: ['claude/pattern']
+  pull_request:
+    branches: ['claude/pattern']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install native compiler and BLAS
+        run: sudo apt-get update && sudo apt-get install -y build-essential libopenblas-dev
+      - name: Install CPU PyTorch and PyG compiled dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install 'numpy<2' scipy
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install torch-scatter torch-sparse --only-binary=:all: -f https://data.pyg.org/whl/torch-2.5.0+cpu.html
+          python -m pip install -e '.[dev]'
+      - name: Run complete repository tests
+        run: python -m pytest --junitxml=repository-tests.xml
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repository-tests
+          path: repository-tests.xml
+          if-no-files-found: warn

@@ -1,0 +1,43 @@
+{
+  "full_atoms": 4108,
+  "qm_atoms": 178,
+  "frames": 10,
+  "full_formula": {
+    "N": 355,
+    "H": 2036,
+    "C": 1321,
+    "O": 393,
+    "S": 2,
+    "Zn": 1
+  },
+  "qm_formula": {
+    "O": 17,
+    "H": 98,
+    "C": 49,
+    "N": 13,
+    "Zn": 1
+  },
+  "mapped_atoms": 161,
+  "cap_atoms": 17,
+  "hashes": {
+    "ct5c00022_si_001.txt": "ac357a72cb2b419c9bee436103a2877cb09f9b4c2a42e33a43f4b18c4a773e2e",
+    "ct5c00022_si_002.txt": "be40b3a602c6ed2856eadd543d1ebdb500ae7d76b557b2b0003f26d99b246bf6"
+  },
+  "relay_qm_1based": [
+    [
+      142,
+      141,
+      159
+    ],
+    [
+      159,
+      160,
+      147
+    ],
+    [
+      147,
+      149,
+      103
+    ]
+  ]
+}
