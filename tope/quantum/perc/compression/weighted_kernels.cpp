@@ -67,3 +67,8 @@ extern "C" int perc_weighted_accumulate(const AccumJob* jobs,uint64_t n){
   for(uint64_t i=0;i<a.size;++i)a.target[i]+=a.scale*a.source[i];}
  return 0;
 }
+// Stable raw channel labels for degree- and spin-resolved factorization.
+extern "C" int perc_weighted_label(void* p,int node,int id,int* kind,int* parity,uint64_t* word){
+ try{if(!p||!kind||!parity||!word)return 1;const auto& ids=static_cast<Result*>(p)->nodes.at(node).ids;
+ for(const auto& e:ids)if(e.second==id){*kind=e.first.kind;*parity=e.first.parity;*word=e.first.word;return 0;}return 2;}catch(...){return 3;}
+}

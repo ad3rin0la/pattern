@@ -1,0 +1,17 @@
+{
+  "source": "https://github.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/blob/main/Fe2S2_and_Fe4S4/Fe2S2/fe2s2",
+  "source_git_blob": "40d15c3ba7b65d45f7c118bdda2801a2faae4fe1",
+  "method": "independent JS antisymmetrized spin-coupled pair matrix, symmetric Jacobi diagonalization of C C^T; coefficient singular values (not normalized HS)",
+  "cut": "10|10", "electrons": 30, "holes": 10, "pair_density_trace": 45,
+  "singlet": {"dimension": 55, "max": 0.03924393973847441, "min": 9.76722798510953e-7},
+  "triplet": {"dimension": 45, "max": 0.0030031145525077456, "min": 1.3488859133668425e-7},
+  "budgets": [
+    {"budget": 0.000001, "singlet_rank": 55, "triplet_rank": 45, "magnetic_channels": 190, "bound": 0},
+    {"budget": 0.00001, "singlet_rank": 55, "triplet_rank": 44, "magnetic_channels": 187, "bound": 0.000006069986610150791},
+    {"budget": 0.0001, "singlet_rank": 54, "triplet_rank": 44, "magnetic_channels": 186, "bound": 0.000043952525932992885},
+    {"budget": 0.001, "singlet_rank": 47, "triplet_rank": 35, "magnetic_channels": 152, "bound": 0.0009966971873471477},
+    {"budget": 0.01, "singlet_rank": 27, "triplet_rank": 18, "magnetic_channels": 81, "bound": 0.009971318353254688},
+    {"budget": 0.1, "singlet_rank": 7, "triplet_rank": 2, "magnetic_channels": 13, "bound": 0.08016904567939115}
+  ],
+  "limitations": "Actual integral analysis only, one root pair-transfer sector and its adjoint. No unrestricted full CAS calculation; no native wall time claimed. Counts for one transfer direction include triplet magnetic components."
+}

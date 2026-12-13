@@ -1,0 +1,307 @@
+{
+  "initial": {
+    "parameters": 1013,
+    "max_local": 252
+  },
+  "final": {
+    "parameters": 1389,
+    "max_local": 314
+  },
+  "additions": [
+    {
+      "bond": "(18, 19)",
+      "sector": [
+        3,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 6,
+      "parameters": 1019,
+      "max_local": 252,
+      "priority": 0.16369515238248147
+    },
+    {
+      "bond": "(13, 14)",
+      "sector": [
+        3,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 6,
+      "parameters": 1025,
+      "max_local": 252,
+      "priority": 0.1612542597083467
+    },
+    {
+      "bond": "(8, 9)",
+      "sector": [
+        3,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 6,
+      "parameters": 1031,
+      "max_local": 252,
+      "priority": 0.13299126066471562
+    },
+    {
+      "bond": "(12, (13, 14))",
+      "sector": [
+        5,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 12,
+      "parameters": 1043,
+      "max_local": 252,
+      "priority": 0.08114513410248612
+    },
+    {
+      "bond": "(17, (18, 19))",
+      "sector": [
+        5,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 12,
+      "parameters": 1055,
+      "max_local": 252,
+      "priority": 0.07998786761180586
+    },
+    {
+      "bond": "(2, (3, 4))",
+      "sector": [
+        4,
+        0
+      ],
+      "rank": 2,
+      "added_parameters": 9,
+      "parameters": 1064,
+      "max_local": 252,
+      "priority": 0.0737192146626155
+    },
+    {
+      "bond": "(7, (8, 9))",
+      "sector": [
+        5,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 12,
+      "parameters": 1076,
+      "max_local": 252,
+      "priority": 0.0701735440976353
+    },
+    {
+      "bond": "(5, 6)",
+      "sector": [
+        2,
+        0
+      ],
+      "rank": 2,
+      "added_parameters": 14,
+      "parameters": 1090,
+      "max_local": 252,
+      "priority": 0.0546813755543355
+    },
+    {
+      "bond": "(10, 11)",
+      "sector": [
+        3,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 20,
+      "parameters": 1110,
+      "max_local": 252,
+      "priority": 0.04690399375753061
+    },
+    {
+      "bond": "(0, 1)",
+      "sector": [
+        3,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 19,
+      "parameters": 1129,
+      "max_local": 252,
+      "priority": 0.04391280256941375
+    },
+    {
+      "bond": "(17, (18, 19))",
+      "sector": [
+        5,
+        1
+      ],
+      "rank": 3,
+      "added_parameters": 12,
+      "parameters": 1141,
+      "max_local": 252,
+      "priority": 0.03999393380590293
+    },
+    {
+      "bond": "(12, (13, 14))",
+      "sector": [
+        5,
+        1
+      ],
+      "rank": 3,
+      "added_parameters": 14,
+      "parameters": 1155,
+      "max_local": 252,
+      "priority": 0.034776486043922625
+    },
+    {
+      "bond": "(((10, 11), (12, (13, 14))), ((15, 16), (17, (18, 19))))",
+      "sector": [
+        16,
+        2
+      ],
+      "rank": 2,
+      "added_parameters": 10,
+      "parameters": 1165,
+      "max_local": 261,
+      "priority": 0.03459021530875235
+    },
+    {
+      "bond": "(2, (3, 4))",
+      "sector": [
+        4,
+        0
+      ],
+      "rank": 3,
+      "added_parameters": 10,
+      "parameters": 1175,
+      "max_local": 261,
+      "priority": 0.033173646598176974
+    },
+    {
+      "bond": "(((10, 11), (12, (13, 14))), ((15, 16), (17, (18, 19))))",
+      "sector": [
+        16,
+        0
+      ],
+      "rank": 2,
+      "added_parameters": 7,
+      "parameters": 1182,
+      "max_local": 267,
+      "priority": 0.032994437483578186
+    },
+    {
+      "bond": "(7, (8, 9))",
+      "sector": [
+        5,
+        1
+      ],
+      "rank": 3,
+      "added_parameters": 13,
+      "parameters": 1195,
+      "max_local": 267,
+      "priority": 0.03238778958352398
+    },
+    {
+      "bond": "(15, 16)",
+      "sector": [
+        3,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 22,
+      "parameters": 1217,
+      "max_local": 267,
+      "priority": 0.027079351324528267
+    },
+    {
+      "bond": "(5, 6)",
+      "sector": [
+        2,
+        0
+      ],
+      "rank": 3,
+      "added_parameters": 15,
+      "parameters": 1232,
+      "max_local": 267,
+      "priority": 0.025517975258689898
+    },
+    {
+      "bond": "((10, 11), (12, (13, 14)))",
+      "sector": [
+        8,
+        2
+      ],
+      "rank": 2,
+      "added_parameters": 41,
+      "parameters": 1273,
+      "max_local": 300,
+      "priority": 0.0225118631946752
+    },
+    {
+      "bond": "((5, 6), (7, (8, 9)))",
+      "sector": [
+        7,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 36,
+      "parameters": 1309,
+      "max_local": 300,
+      "priority": 0.02202765522454488
+    },
+    {
+      "bond": "(2, (3, 4))",
+      "sector": [
+        5,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 13,
+      "parameters": 1322,
+      "max_local": 300,
+      "priority": 0.021928260182338614
+    },
+    {
+      "bond": "((0, 1), (2, (3, 4)))",
+      "sector": [
+        7,
+        1
+      ],
+      "rank": 2,
+      "added_parameters": 36,
+      "parameters": 1358,
+      "max_local": 300,
+      "priority": 0.01931766655598987
+    },
+    {
+      "bond": "(((0, 1), (2, (3, 4))), ((5, 6), (7, (8, 9))))",
+      "sector": [
+        15,
+        3
+      ],
+      "rank": 2,
+      "added_parameters": 15,
+      "parameters": 1373,
+      "max_local": 308,
+      "priority": 0.017488176299249075
+    },
+    {
+      "bond": "(((10, 11), (12, (13, 14))), ((15, 16), (17, (18, 19))))",
+      "sector": [
+        15,
+        3
+      ],
+      "rank": 2,
+      "added_parameters": 16,
+      "parameters": 1389,
+      "max_local": 314,
+      "priority": 0.016395165280546003
+    }
+  ],
+  "cap": 4,
+  "local_limit": 512,
+  "total_limit": 2000,
+  "seconds": 2.862893272999827,
+  "scope": "20 orbital chart only; random fusion-rule initialization, no Hamiltonian or variational sweep",
+  "actual_parameters": 1389,
+  "actual_max_local": 314
+}

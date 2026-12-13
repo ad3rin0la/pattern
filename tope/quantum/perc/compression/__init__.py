@@ -76,3 +76,9 @@ from .seniority_zero import solve_pairs
 from .weighted_complementary import (WeightedTree, WeightedSU2, build_weighted,
     weighted_tree, canonicalize_leaf_channels, adaptive_weighted_dmrg, warm_rank,
     orbital_information, screen_integrals, screened_weighted_search)
+
+from .operator_schmidt import (CollectiveTree, SchmidtSU2, ProjectedSU2,
+    gram_environments, schmidt_cut, graded_schmidt, compress_tree, collective_tree,
+    prune_state_sectors, joint_schmidt_search)
+from .pair_schmidt import pair_collective, pair_transfer_matrix
+from .selective_rank import selective_rank_plan, grow_selective

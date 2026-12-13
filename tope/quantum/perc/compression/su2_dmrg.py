@@ -112,13 +112,20 @@ class SU2TreeDMRG:
     tensor is a reduced intertwiner multiplied by fixed CG coefficients.
     Supports parity-graded orbital permutations for product-term operators.
     """
-    def __init__(self,sites,tree,target,cap=2,*,seed=0,local_limit=256,local_elements=2_000_000,batch=64):
+    def __init__(self,sites,tree,target,cap=2,*,seed=0,local_limit=256,local_elements=2_000_000,batch=64,sector_caps=None):
         self.sites=tuple(sites);self.tree=tree;self.target=tuple(target);self.order=leaves(tree);self.cap=cap
         self.local_limit=local_limit;self.local_elements=local_elements;self.batch=batch
         if len(sites)<2 or sorted(self.order)!=list(range(len(sites))) or min(cap,local_limit,local_elements,batch)<1:raise ValueError('invalid tree or controls')
         q,j,m=self.target
         if any(not isinstance(v,int) for v in target) or j<0 or abs(m)>j or (m+j)%2:raise ValueError('invalid target')
         self.gen=torch.Generator().manual_seed(seed);self.nodes=[]
+        # Optional nonuniform multiplet ceilings. Unspecified sectors start
+        # at one, rather than allocating the full global rank everywhere.
+        sector_caps=None if sector_caps is None else {t:dict(v) for t,v in sector_caps.items()}
+        if sector_caps is not None:
+            if any(not isinstance(k,tuple) or len(k)!=2 or any(not isinstance(x,int) for x in k) or k[1]<0 or not isinstance(v,int) or not 1<=v<=cap for z in sector_caps.values() for k,v in z.items()):raise ValueError('invalid sector caps')
+        self.sector_caps=sector_caps
+
         def build(t,root=False):
             if isinstance(t,int):
                 s,B=_leaf(self.sites[t]);return _Node(t,s,{},leaf=B)
@@ -126,7 +133,7 @@ class SU2TreeDMRG:
             for ka,kb,k,ma,mb in _fusions(l.sectors,r.sectors):
                 if not root or k==(q,j):d[k]=d.get(k,0)+ma*mb
             if not d:raise ValueError('target unavailable')
-            d={k:(1 if root else min(v,cap)) for k,v in sorted(d.items())}
+            d={k:(1 if root else min(v,cap if sector_caps is None else sector_caps.get(t,{}).get(k,1))) for k,v in sorted(d.items())}
             n=_Node(t,d,{},l,r);l.parent=r.parent=n
             for ka,kb,k,ma,mb in _fusions(l.sectors,r.sectors):
                 if k in d:n.blocks[ka,kb,k]=torch.randn(ma,mb,d[k],dtype=D,generator=self.gen)/math.sqrt(max(1,ma*mb))

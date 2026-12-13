@@ -50,6 +50,7 @@ class WeightedTree:
     root:int
     canonical_terms:int
     raw_channels:tuple=()
+    raw_labels:tuple=() # (kind, parity, encoded word), before shared leaf basis
     def stats(self):
         return dict(canonical_terms=self.canonical_terms,max_channels=max(self.channels),total_channels=sum(self.channels),transition_count=sum(map(len,self.edges)),root_child_channels=sum(self.channels[i] for i in self.children[-1]),channels_by_node=list(self.channels),raw_total_channels=sum(self.raw_channels or self.channels))
 
@@ -80,7 +81,17 @@ def weighted_tree(source,tree,kernel,*,max_channels=4000,max_transitions=2_000_0
         for i in range(ne):r=data[i];edges[r.node].append((r.out,r.left,r.right,r.coefficient))
         data=lib.perc_weighted_leaves(q)
         for i in range(nl):r=data[i];m=matrices[r.node];m[r.out]=m.get(r.out,0)+r.coefficient*leaf_op(r.word,r.parity)
-        out=WeightedTree(tree,order,tuple(nodes),tuple(children),channels,tuple(tuple(v) for v in edges),tuple(matrices),lib.perc_weighted_root(q),lib.perc_weighted_terms(q))
+        labels=[]
+        if hasattr(lib,'perc_weighted_label'):
+            label=lib.perc_weighted_label;label.argtypes=[C.c_void_p,C.c_int,C.c_int,C.POINTER(C.c_int),C.POINTER(C.c_int),C.POINTER(C.c_uint64)];label.restype=C.c_int
+            for i,count in enumerate(channels):
+                v=[]
+                for j in range(count):
+                    kind=C.c_int();parity=C.c_int();word=C.c_uint64()
+                    if label(q,i,j,C.byref(kind),C.byref(parity),C.byref(word)):raise RuntimeError('weighted label read failed')
+                    v.append((kind.value,parity.value,word.value))
+                labels.append(tuple(v))
+        out=WeightedTree(tree,order,tuple(nodes),tuple(children),channels,tuple(tuple(v) for v in edges),tuple(matrices),lib.perc_weighted_root(q),lib.perc_weighted_terms(q),raw_labels=tuple(labels))
         return canonicalize_leaf_channels(out) if canonical_leaves else out
     finally:lib.perc_weighted_free(q)
 
@@ -110,7 +121,7 @@ def canonicalize_leaf_channels(tree):
             for aa,u in transforms[l].get(a,()) if l in transforms else ((a,1.),):
                 for bb,v in transforms[r].get(b,()) if r in transforms else ((b,1.),):out[p,aa,bb]+=c*u*v
         edges[i]=tuple((*k,v) for k,v in sorted(out.items()) if v!=0.)
-    return WeightedTree(tree.tree,tree.order,tree.nodes,tree.children,tuple(channels),tuple(edges),tuple(matrices),tree.root,tree.canonical_terms,tree.channels)
+    return WeightedTree(tree.tree,tree.order,tree.nodes,tree.children,tuple(channels),tuple(edges),tuple(matrices),tree.root,tree.canonical_terms,tree.channels,tree.raw_labels)
 
 def dense_audit(tree,max_dim=4096):
     if 4**len(tree.order)>max_dim:raise ValueError('dense audit cap')

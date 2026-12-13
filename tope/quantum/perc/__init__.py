@@ -120,3 +120,8 @@ from .compression.weighted_complementary import (WeightedSU2, build_weighted, we
     adaptive_weighted_dmrg, warm_rank, orbital_information, screened_weighted_search)
 __all__ += ["WeightedSU2", "build_weighted", "weighted_tree", "adaptive_weighted_dmrg",
             "warm_rank", "orbital_information", "screened_weighted_search"]
+
+from .compression.operator_schmidt import SchmidtSU2, ProjectedSU2, joint_schmidt_search, prune_state_sectors
+from .compression.pair_schmidt import pair_collective
+from .compression.selective_rank import selective_rank_plan, grow_selective
+__all__ += ["SchmidtSU2", "ProjectedSU2", "joint_schmidt_search", "prune_state_sectors", "pair_collective", "selective_rank_plan", "grow_selective"]
