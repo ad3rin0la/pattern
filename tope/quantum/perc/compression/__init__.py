@@ -46,3 +46,9 @@ from .observable_resources import (Observable, ResourceCandidate, ResourcePlan, 
 
 from .variational_resources import (Target, ChargeLayout, Chart, Fit, path_layout, target_values,
     fit_cores, search_resources, order_charts, contract_fit, ResourcePredictor, conservative_energy)
+
+# Spin/tree reference compression (SymPy and NetworkX required).
+from .spin_tree import Site, SpinTree, spin_site, orbital_site, SectorOperator, trees as spin_tree_candidates, search as search_spin_trees
+from .graph_resources import GraphState, candidate_graphs, optimize_graphs
+from .resource_extensions import (generate_cells, ccann_order_charts, CorrelatedCellHead, field_response,
+    exact_cartesian_response, response_subspaces, audit_response, smooth_energy, trajectory, NeighborRanker)

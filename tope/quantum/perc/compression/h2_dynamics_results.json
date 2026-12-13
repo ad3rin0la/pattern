@@ -1,0 +1,41 @@
+{
+  "training_geometries": 27,
+  "independent_geometries": 15,
+  "max_energy_error_ha": 2.763991714704872e-05,
+  "max_force_error_ha_per_bohr": 0.001080165699511075,
+  "trajectories": [
+    {
+      "dt_au": 4.0,
+      "steps": 1000,
+      "max_drift_ha": 3.904438820545586e-05,
+      "minimum_R": 1.1865023903352208,
+      "maximum_R": 1.6501472435159092,
+      "rank1_only_fraction": 0.04995004995004995,
+      "transition_fraction": 0.15384615384615385,
+      "rank4_only_fraction": 0.7962037962037962
+    },
+    {
+      "dt_au": 2.0,
+      "steps": 2000,
+      "max_drift_ha": 9.123281647260839e-06,
+      "minimum_R": 1.1867582715169211,
+      "maximum_R": 1.6500002004263659,
+      "rank1_only_fraction": 0.050474762618690654,
+      "transition_fraction": 0.15542228885557222,
+      "rank4_only_fraction": 0.7941029485257372
+    },
+    {
+      "dt_au": 1.0,
+      "steps": 4000,
+      "max_drift_ha": 2.1564265277884687e-06,
+      "minimum_R": 1.1867838869550413,
+      "maximum_R": 1.65,
+      "rank1_only_fraction": 0.05023744063984004,
+      "transition_fraction": 0.1559610097475631,
+      "rank4_only_fraction": 0.7938015496125969
+    }
+  ],
+  "low_rank": 1,
+  "high_rank": 4,
+  "note": "Rank4 is determinant-sector dimension; ground-state singlet is embedded in it. Interpolated fixed-chart BO surfaces, not on-the-fly electronic dynamics."
+}

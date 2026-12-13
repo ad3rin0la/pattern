@@ -58,6 +58,8 @@ dependencies = [
     # Scientific computing
     "scipy>=1.11",
     "scikit-learn>=1.3",
+    "sympy>=1.12",
+    "networkx>=3.0",
 ]
 
 [project.optional-dependencies]
@@ -116,6 +118,9 @@ tope = [
     "*.md",
     "csrc/*.cpp",
     "quantum/perc/native/*.cpp",
+    "quantum/perc/compression/*.json",
+    "quantum/perc/compression/*.md",
+    "quantum/perc/compression/*.txt",
 ]
 
 [tool.black]

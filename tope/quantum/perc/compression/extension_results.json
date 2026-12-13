@@ -1,0 +1,1193 @@
+{
+  "spin": {
+    "selected": {
+      "tree": "((2, 5), ((0, 3), (1, 4)))",
+      "cap": 1,
+      "errors": {
+        "0-3": 1.1102230246251565e-16,
+        "1-4": 1.1102230246251565e-16,
+        "2-5": 1.1102230246251565e-16,
+        "S2": 6.280369834735102e-16
+      },
+      "feasible": true,
+      "objective": 5.0,
+      "reduced_parameters": 5,
+      "expanded_parameters": 14,
+      "max_magnetic_rank": 1,
+      "geometry": 0.0,
+      "topology": 0.0,
+      "correlation": 0.0
+    },
+    "baseline": {
+      "reduced_parameters": 18,
+      "expanded_parameters": 184,
+      "max_magnetic_rank": 8,
+      "geometry": 4.5,
+      "topology": 57.0,
+      "correlation": 38.0
+    },
+    "fidelity": 1.0000000000000004,
+    "variational_before": 0.015168196745568685,
+    "variational_after": 9.16092685043779e-08,
+    "variational_feasible": true,
+    "all": [
+      {
+        "tree": "(((((0, 1), 2), 3), 4), 5)",
+        "cap": 1,
+        "errors": {
+          "0-3": 0.13888888888888917,
+          "1-4": 0.13888888888888906,
+          "2-5": 0.2222222222222222,
+          "S2": 2.9891027000886035e-16
+        },
+        "feasible": false,
+        "objective": 19.75669187611779,
+        "reduced_parameters": 11,
+        "expanded_parameters": 132,
+        "max_magnetic_rank": 6,
+        "geometry": 3.792481250360578,
+        "topology": 50.2646625064904,
+        "correlation": 33.50977500432694
+      },
+      {
+        "tree": "(((((0, 1), 2), 3), 4), 5)",
+        "cap": 2,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 1.5700924586837752e-16
+        },
+        "feasible": true,
+        "objective": 27.95,
+        "reduced_parameters": 18,
+        "expanded_parameters": 184,
+        "max_magnetic_rank": 8,
+        "geometry": 4.5,
+        "topology": 57.0,
+        "correlation": 38.0
+      },
+      {
+        "tree": "((0, (1, 2)), (3, (4, 5)))",
+        "cap": 1,
+        "errors": {
+          "0-3": 0.2222222222222222,
+          "1-4": 0.13888888888888895,
+          "2-5": 0.13888888888888906,
+          "S2": 2.4225443852925535e-16
+        },
+        "feasible": false,
+        "objective": 24.730376252379816,
+        "reduced_parameters": 12,
+        "expanded_parameters": 164,
+        "max_magnetic_rank": 6,
+        "geometry": 9.754887502163468,
+        "topology": 70.5293250129808,
+        "correlation": 47.01955000865387
+      },
+      {
+        "tree": "((0, (1, 2)), (3, (4, 5)))",
+        "cap": 2,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 3.1401849173675503e-16
+        },
+        "feasible": true,
+        "objective": 33.1,
+        "reduced_parameters": 19,
+        "expanded_parameters": 224,
+        "max_magnetic_rank": 8,
+        "geometry": 11.0,
+        "topology": 78.0,
+        "correlation": 52.0
+      },
+      {
+        "tree": "((2, 5), ((0, 3), (1, 4)))",
+        "cap": 1,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 6.280369834735102e-16
+        },
+        "feasible": true,
+        "objective": 5.0,
+        "reduced_parameters": 5,
+        "expanded_parameters": 14,
+        "max_magnetic_rank": 1,
+        "geometry": 0.0,
+        "topology": 0.0,
+        "correlation": 0.0
+      },
+      {
+        "tree": "((2, 5), ((0, 3), (1, 4)))",
+        "cap": 2,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 6.280369834735102e-16
+        },
+        "feasible": true,
+        "objective": 5.0,
+        "reduced_parameters": 5,
+        "expanded_parameters": 14,
+        "max_magnetic_rank": 1,
+        "geometry": 0.0,
+        "topology": 0.0,
+        "correlation": 0.0
+      },
+      {
+        "tree": "((3, (0, 1)), (5, (2, 4)))",
+        "cap": 1,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 6.280369834735102e-16
+        },
+        "feasible": true,
+        "objective": 14.533333333333333,
+        "reduced_parameters": 9,
+        "expanded_parameters": 68,
+        "max_magnetic_rank": 4,
+        "geometry": 5.333333333333332,
+        "topology": 30.0,
+        "correlation": 20.0
+      },
+      {
+        "tree": "((3, (0, 1)), (5, (2, 4)))",
+        "cap": 2,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 6.280369834735102e-16
+        },
+        "feasible": true,
+        "objective": 14.533333333333333,
+        "reduced_parameters": 9,
+        "expanded_parameters": 68,
+        "max_magnetic_rank": 4,
+        "geometry": 5.333333333333332,
+        "topology": 30.0,
+        "correlation": 20.0
+      },
+      {
+        "tree": "((3, (0, 5)), (4, (2, 1)))",
+        "cap": 1,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 6.280369834735102e-16
+        },
+        "feasible": true,
+        "objective": 14.233333333333333,
+        "reduced_parameters": 9,
+        "expanded_parameters": 68,
+        "max_magnetic_rank": 4,
+        "geometry": 2.333333333333333,
+        "topology": 30.0,
+        "correlation": 20.0
+      },
+      {
+        "tree": "((3, (0, 5)), (4, (2, 1)))",
+        "cap": 2,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 6.280369834735102e-16
+        },
+        "feasible": true,
+        "objective": 14.233333333333333,
+        "reduced_parameters": 9,
+        "expanded_parameters": 68,
+        "max_magnetic_rank": 4,
+        "geometry": 2.333333333333333,
+        "topology": 30.0,
+        "correlation": 20.0
+      },
+      {
+        "tree": "((4, (2, 1)), (3, (0, 5)))",
+        "cap": 1,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 6.280369834735102e-16
+        },
+        "feasible": true,
+        "objective": 14.233333333333333,
+        "reduced_parameters": 9,
+        "expanded_parameters": 68,
+        "max_magnetic_rank": 4,
+        "geometry": 2.333333333333333,
+        "topology": 30.0,
+        "correlation": 20.0
+      },
+      {
+        "tree": "((4, (2, 1)), (3, (0, 5)))",
+        "cap": 2,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 6.280369834735102e-16
+        },
+        "feasible": true,
+        "objective": 14.233333333333333,
+        "reduced_parameters": 9,
+        "expanded_parameters": 68,
+        "max_magnetic_rank": 4,
+        "geometry": 2.333333333333333,
+        "topology": 30.0,
+        "correlation": 20.0
+      },
+      {
+        "tree": "((4, 5), ((0, 1), (2, 3)))",
+        "cap": 1,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 5.495323605393214e-16
+        },
+        "feasible": true,
+        "objective": 22.0,
+        "reduced_parameters": 13,
+        "expanded_parameters": 128,
+        "max_magnetic_rank": 4,
+        "geometry": 10.0,
+        "topology": 48.0,
+        "correlation": 32.0
+      },
+      {
+        "tree": "((4, 5), ((0, 1), (2, 3)))",
+        "cap": 2,
+        "errors": {
+          "0-3": 1.1102230246251565e-16,
+          "1-4": 1.1102230246251565e-16,
+          "2-5": 1.1102230246251565e-16,
+          "S2": 5.495323605393214e-16
+        },
+        "feasible": true,
+        "objective": 26.888090414263367,
+        "reduced_parameters": 17,
+        "expanded_parameters": 188,
+        "max_magnetic_rank": 7,
+        "geometry": 10.807354922057604,
+        "topology": 52.844129532345626,
+        "correlation": 35.229419688230415
+      }
+    ]
+  },
+  "graph": {
+    "selected": {
+      "edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "ranks": [
+        2,
+        2,
+        2
+      ],
+      "errors": {
+        "ZZ": 8.881784197001252e-16,
+        "XXXX": 8.881784197001252e-16
+      },
+      "infidelity": 4.440892098500626e-16,
+      "feasible": true,
+      "parameters": 24,
+      "geometry": 3.0,
+      "objective": 24.3
+    },
+    "candidates": 22,
+    "loop_candidates": 7,
+    "feasible": 8,
+    "all": [
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "ranks": [
+          1,
+          1,
+          1
+        ],
+        "errors": {
+          "ZZ": 0.4894238906715115,
+          "XXXX": 0.529481059649748
+        },
+        "infidelity": 0.8374259945361066,
+        "feasible": false,
+        "parameters": 8,
+        "geometry": 0.0,
+        "objective": 8.0
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 2.6645352591003757e-15,
+          "XXXX": 3.219646771412954e-15
+        },
+        "infidelity": 1.5543122344752192e-15,
+        "feasible": true,
+        "parameters": 28,
+        "geometry": 3.414213562373095,
+        "objective": 28.34142135623731
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "ranks": [
+          1,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 0.49999999366707626,
+          "XXXX": 0.5000000063329245
+        },
+        "infidelity": 0.5000000000000001,
+        "feasible": false,
+        "parameters": 18,
+        "geometry": 2.414213562373095,
+        "objective": 18.24142135623731
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          1,
+          2
+        ],
+        "errors": {
+          "ZZ": 3.157563099875915e-11,
+          "XXXX": 6.957582845945609e-05
+        },
+        "infidelity": 0.5000000000114375,
+        "feasible": false,
+        "parameters": 18,
+        "geometry": 2.0,
+        "objective": 18.2
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          1
+        ],
+        "errors": {
+          "ZZ": 1.0658141036401503e-14,
+          "XXXX": 9.021153692945205e-07
+        },
+        "infidelity": 0.5000000000000097,
+        "feasible": false,
+        "parameters": 18,
+        "geometry": 2.414213562373095,
+        "objective": 18.24142135623731
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "ranks": [
+          1,
+          1,
+          1
+        ],
+        "errors": {
+          "ZZ": 0.4894238906715116,
+          "XXXX": 0.5294810596497483
+        },
+        "infidelity": 0.8374259945361064,
+        "feasible": false,
+        "parameters": 8,
+        "geometry": 0.0,
+        "objective": 8.0
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 8.881784197001252e-16,
+          "XXXX": 8.881784197001252e-16
+        },
+        "infidelity": 4.440892098500626e-16,
+        "feasible": true,
+        "parameters": 24,
+        "geometry": 3.0,
+        "objective": 24.3
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "ranks": [
+          1,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 0.5000000062904012,
+          "XXXX": 0.49999999370959936
+        },
+        "infidelity": 0.4999999999999999,
+        "feasible": false,
+        "parameters": 16,
+        "geometry": 2.0,
+        "objective": 16.2
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "ranks": [
+          2,
+          1,
+          2
+        ],
+        "errors": {
+          "ZZ": 4.440892098500626e-16,
+          "XXXX": 2.49531690865723e-07
+        },
+        "infidelity": 0.5000000000000001,
+        "feasible": false,
+        "parameters": 18,
+        "geometry": 2.0,
+        "objective": 18.2
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          1
+        ],
+        "errors": {
+          "ZZ": 3.157563099875915e-11,
+          "XXXX": 6.957582845945609e-05
+        },
+        "infidelity": 0.5000000000114375,
+        "feasible": false,
+        "parameters": 18,
+        "geometry": 2.0,
+        "objective": 18.2
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          1,
+          1,
+          1
+        ],
+        "errors": {
+          "ZZ": 0.4894238906715116,
+          "XXXX": 0.5294810596497483
+        },
+        "infidelity": 0.8374259945361064,
+        "feasible": false,
+        "parameters": 8,
+        "geometry": 0.0,
+        "objective": 8.0
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 7.771561172376096e-16,
+          "XXXX": 2.3314683517128287e-15
+        },
+        "infidelity": 1.3322676295501878e-15,
+        "feasible": true,
+        "parameters": 24,
+        "geometry": 3.0,
+        "objective": 24.3
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          1,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 0.5000000083838481,
+          "XXXX": 0.4999999916161525
+        },
+        "infidelity": 0.5000000000000002,
+        "feasible": false,
+        "parameters": 18,
+        "geometry": 2.0,
+        "objective": 18.2
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          1,
+          2
+        ],
+        "errors": {
+          "ZZ": 3.3306690738754696e-16,
+          "XXXX": 2.675176797861667e-07
+        },
+        "infidelity": 0.5000000000000001,
+        "feasible": false,
+        "parameters": 16,
+        "geometry": 2.0,
+        "objective": 16.2
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          1
+        ],
+        "errors": {
+          "ZZ": 4.440892098500626e-16,
+          "XXXX": 2.49531690865723e-07
+        },
+        "infidelity": 0.5000000000000001,
+        "feasible": false,
+        "parameters": 18,
+        "geometry": 2.0,
+        "objective": 18.2
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "errors": {
+          "ZZ": 0.4894238906715116,
+          "XXXX": 0.5294810596497483
+        },
+        "infidelity": 0.8374259945361064,
+        "feasible": false,
+        "parameters": 8,
+        "geometry": 0.0,
+        "objective": 8.0
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 6.661338147750939e-16,
+          "XXXX": 6.661338147750939e-16
+        },
+        "infidelity": 2.220446049250313e-16,
+        "feasible": true,
+        "parameters": 32,
+        "geometry": 4.0,
+        "objective": 32.4
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          1,
+          2,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 2.220446049250313e-16,
+          "XXXX": 1.2212453270876722e-15
+        },
+        "infidelity": 4.440892098500626e-16,
+        "feasible": true,
+        "parameters": 24,
+        "geometry": 3.0,
+        "objective": 24.3
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          1,
+          2,
+          2
+        ],
+        "errors": {
+          "ZZ": 7.771561172376096e-16,
+          "XXXX": 2.3314683517128287e-15
+        },
+        "infidelity": 1.3322676295501878e-15,
+        "feasible": true,
+        "parameters": 24,
+        "geometry": 3.0,
+        "objective": 24.3
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          1,
+          2
+        ],
+        "errors": {
+          "ZZ": 5.551115123125783e-16,
+          "XXXX": 6.661338147750939e-16
+        },
+        "infidelity": 4.440892098500626e-16,
+        "feasible": true,
+        "parameters": 24,
+        "geometry": 3.0,
+        "objective": 24.3
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          2,
+          2,
+          2,
+          1
+        ],
+        "errors": {
+          "ZZ": 8.881784197001252e-16,
+          "XXXX": 8.881784197001252e-16
+        },
+        "infidelity": 4.440892098500626e-16,
+        "feasible": true,
+        "parameters": 24,
+        "geometry": 3.0,
+        "objective": 24.3
+      },
+      {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "ranks": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "errors": {
+          "ZZ": 0.4894238906715116,
+          "XXXX": 0.5294810596497483
+        },
+        "infidelity": 0.8374259945361064,
+        "feasible": false,
+        "parameters": 8,
+        "geometry": 0.0,
+        "objective": 8.0
+      }
+    ]
+  },
+  "response": {
+    "components": {
+      "1": 3,
+      "2": 9,
+      "3": 27,
+      "4": 81
+    },
+    "finite_field_convergence": {
+      "1": 6.050470680030173e-10,
+      "2": 2.2759837031705032e-07,
+      "3": 7.379507429516874e-05,
+      "4": 0.008048890651471297
+    },
+    "errors": {
+      "1": 7.799316747991725e-15,
+      "2": 4.266666619845427e-05,
+      "3": 7.199617506975509e-06,
+      "4": 0.00024309573534120332
+    },
+    "tolerances": {
+      "1": 1e-06,
+      "2": 0.0001,
+      "3": 0.001,
+      "4": 0.01
+    },
+    "feasible": true,
+    "full_matrix_elements": 9,
+    "reduced_matrix_elements": 4,
+    "fit_condition": 34.68675149768696,
+    "heldout_rmse": 3.1740774968112715e-13
+  },
+  "dynamics": [
+    {
+      "dt": 0.02,
+      "steps": 2000,
+      "max_energy_drift": 4.3177466122590324e-05,
+      "relative_drift": 0.00010326523388530218,
+      "min_x": 0.00048345892452083053,
+      "max_x": 0.9
+    },
+    {
+      "dt": 0.01,
+      "steps": 4000,
+      "max_energy_drift": 1.0795481924064099e-05,
+      "relative_drift": 2.5818976098038604e-05,
+      "min_x": 3.8028259490840988e-06,
+      "max_x": 0.9
+    },
+    {
+      "dt": 0.005,
+      "steps": 8000,
+      "max_energy_drift": 2.6987677494427764e-06,
+      "relative_drift": 6.454498326906444e-06,
+      "min_x": 8.19100163564155e-05,
+      "max_x": 0.9
+    }
+  ],
+  "cells": {
+    "geometric_cells": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ]
+    ],
+    "joint_cells": [
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ]
+  },
+  "hardware": {
+    "cpu": "x86_64",
+    "torch": "2.10.0+cpu",
+    "threads": 1,
+    "cases": [
+      {
+        "sites": 8,
+        "dense_bytes": 2048,
+        "reduced_bytes": 32,
+        "compiled_pair_bytes": 96,
+        "dense_us": 6.9975000000000005,
+        "local_us": 655.885,
+        "speedup": 0.0106687910228165
+      },
+      {
+        "sites": 12,
+        "dense_bytes": 32768,
+        "reduced_bytes": 48,
+        "compiled_pair_bytes": 96,
+        "dense_us": 8.6115,
+        "local_us": 531.3689999999999,
+        "speedup": 0.01620625215245903
+      },
+      {
+        "sites": 16,
+        "dense_bytes": 524288,
+        "reduced_bytes": 64,
+        "compiled_pair_bytes": 96,
+        "dense_us": 43.928,
+        "local_us": 632.1465000000001,
+        "speedup": 0.06949022101680542
+      },
+      {
+        "sites": 20,
+        "dense_bytes": 8388608,
+        "reduced_bytes": 80,
+        "compiled_pair_bytes": 96,
+        "dense_us": 6304.183,
+        "local_us": 570.6975,
+        "speedup": 11.046452805558111
+      }
+    ]
+  },
+  "predictor": [
+    {
+      "group": "Fe2S2 CAS(4e,4o)",
+      "candidates": 12,
+      "feasible": 10,
+      "first_feasible_rank": 1,
+      "baseline_first_feasible": 1,
+      "mean_abs_log_error": 0.3279483736046955,
+      "mean_nearest_distance": 2.4798104944304593
+    },
+    {
+      "group": "FeH frozen-subspace CAS(5e,5o)",
+      "candidates": 21,
+      "feasible": 21,
+      "first_feasible_rank": 1,
+      "baseline_first_feasible": 1,
+      "mean_abs_log_error": 0.33976098326147247,
+      "mean_nearest_distance": 1.4829139748106552
+    },
+    {
+      "group": "FeS CAS(6e,6o)",
+      "candidates": 21,
+      "feasible": 21,
+      "first_feasible_rank": 1,
+      "baseline_first_feasible": 1,
+      "mean_abs_log_error": 0.14899994123311777,
+      "mean_nearest_distance": 7.348939159183122
+    }
+  ]
+}
