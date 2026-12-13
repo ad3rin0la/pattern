@@ -112,3 +112,6 @@ from .compression.recursive_hamiltonian import native_integral_dmrg, joint_nativ
 from .compression.active_space import project_active_space
 from .compression.global_response import global_field_response
 __all__ += ["NativeWigner", "build_wigner", "adaptive_native_dmrg", "molecular_native_dmrg", "native_integral_dmrg", "joint_native_search", "project_active_space", "global_field_response"]
+
+from .compression.complementary import adaptive_complementary_dmrg
+__all__ += ["adaptive_complementary_dmrg"]

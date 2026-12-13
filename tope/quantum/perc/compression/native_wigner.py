@@ -29,6 +29,8 @@ class NativeWigner:
     def __deepcopy__(self,memo):return self
     def __del__(self):
         for p in getattr(self,'plans',{}).values():self.lib.perc_plan_free(p)
+    def run_jobs(self,jobs):
+        if self.lib.perc_wigner_run(jobs,len(jobs)):raise RuntimeError("native Wigner contraction failed")
     def plan(self,eq,shapes):
         key=eq,shapes
         if key in self.plans:return self.plans[key]
@@ -68,7 +70,7 @@ class NativeWigner:
         jobs=(Job*len(rows))(*rows)
         def run():
             _=refs
-            if self.lib.perc_wigner_run(jobs,len(jobs)):raise RuntimeError('native Wigner contraction failed')
+            self.run_jobs(jobs)
             self.calls+=1;self.jobs+=len(jobs)
         return run
 

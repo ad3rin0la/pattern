@@ -68,3 +68,7 @@ from .native_wigner import (NativeWigner, NativeSU2, build_wigner, adaptive_nati
 from .recursive_hamiltonian import (RecursiveHamiltonian, native_integral_dmrg, joint_native_search)
 from .active_space import project_active_space
 from .global_response import TreeResponse, global_field_response, cross_overlap
+
+from .complementary import (GroupedWigner, build_complementary, complementary_cut,
+    ComplementarySU2, adaptive_complementary_dmrg)
+from .seniority_zero import solve_pairs

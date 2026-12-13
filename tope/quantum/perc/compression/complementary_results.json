@@ -1,0 +1,45 @@
+{
+  "serial_cblas": {
+    "median_seconds": 0.001819471000089834,
+    "max_error": 1.4210854715202004e-14
+  },
+  "mkl_serial": {
+    "median_seconds": 0.0006715204997362889,
+    "max_error": 1.4210854715202004e-14
+  },
+  "mkl_grouped": {
+    "median_seconds": 0.0006678149998151639,
+    "max_error": 1.4210854715202004e-14
+  },
+  "vendor_calls": 26,
+  "vendor_matrices": 832,
+  "metal": {
+    "energy": -116.154749416971,
+    "exact": -116.15474998779433,
+    "error": 5.708233317136546e-07,
+    "seconds": 6.075369542000317,
+    "history": [
+      -116.15474941129204,
+      -116.15474941696628,
+      -116.154749416971
+    ],
+    "converged": true,
+    "rows": 298,
+    "left_channels": 92,
+    "families": {
+      "local": 72,
+      "hopping": 8,
+      "R": 122,
+      "P": 64,
+      "Q": 32
+    },
+    "twice_operator_rank": {
+      "0": 120,
+      "1": 130,
+      "2": 48
+    },
+    "independent_recursive_energy": -116.154749416971,
+    "max_charge_error": 2.0037987300769444e-05,
+    "max_spin_error": 1.2669589636331823e-05
+  }
+}

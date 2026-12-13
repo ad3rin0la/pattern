@@ -1,0 +1,25 @@
+{
+  "source": "https://github.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/blob/master/Fe2S2_and_Fe4S4/Fe2S2/fe2s2",
+  "source_git_blob_sha": "40d15c3ba7b65d45f7c118bdda2801a2faae4fe1",
+  "spatial_orbitals": 20,
+  "electrons": 30,
+  "target_spin": 0,
+  "published_active_energy_hartree": -116.6056091,
+  "full_cas_dmrg_completed": false,
+  "preflight": {
+    "method": "Independent JavaScript mirror of native spinor-word coefficient projection on fetched full FCIDUMP; no native full-CAS sweep was run",
+    "cut": 10, "spin_expanded_monomials_considered": 640800,
+    "nonzero_coupled_rows": 179705, "left_words": 24621, "right_words": 24621,
+    "total_word_environments": 49242, "rows_above_1e-14": 178400,
+    "words_above_1e-14": 49042, "configured_word_cap": 4000
+  },
+  "seniority_zero_ci": {
+    "method": "Exact projected pair Hamiltonian from original J/K and h diagonals; restarted Davidson in JavaScript; independently recomputed Rayleigh quotient and projected residual; not full CI",
+    "dimension": 15504, "energy_hartree": -115.68338247699941,
+    "projected_residual_hartree": 4.903612906650673e-10,
+    "iterations": 57, "wall_seconds": 7.971, "converged_in_projection": true,
+    "gap_to_published_full_cas_hartree": 0.9222266230005829,
+    "trace": [[1,-115.61267460894109,0.10144123562596738],[11,-115.68336846741161,0.0010885896159940566],[21,-115.68338148608325,0.00039016047832860065],[31,-115.68338247637507,0.000007531042940382037],[41,-115.68338247699799,4.837532804838838e-7],[51,-115.68338247699927,1.1528140606111822e-8],[57,-115.68338247699927,4.903553551870387e-10]]
+  },
+  "nested_6_orbital_attempt": {"cap": 1,"rows":1477,"left_channels":330,"sweep_completed":false,"bounded_attempt_seconds":18}
+}

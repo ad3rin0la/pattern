@@ -374,7 +374,8 @@ def adaptive_reduced_dmrg(hamiltonian,sites,positions,*,target,observables=None,
     from .su2_dmrg import DMRGResult
     obs={} if observables is None else dict(observables);tol={} if tolerances is None else dict(tolerances)
     if max_topology_additions<0 or set(obs)!=set(tol) or 'energy' in obs or cap<1 or any(k<1 or k>cap for k in compression_caps) or min(rotation_budget,two_node_budget)<0 or len(weights)!=4 or any(not math.isfinite(v) or v<0 for v in (energy_tol,*tol.values(),*weights)):raise ValueError('invalid adaptive controls')
-    h=hamiltonian if hasattr(hamiltonian,'cores') or hasattr(hamiltonian,'components') else tuple(hamiltonian)
+    from .direct_integrals import IntegralColumns
+    h=hamiltonian if hasattr(hamiltonian,'cores') or hasattr(hamiltonian,'components') or isinstance(hamiltonian,IntegralColumns) else tuple(hamiltonian)
     model_class=ReorderedSU2 if model_class is None else model_class
     charts=list(trees(positions,correlation,cells,seeds=0) if candidate_trees is None else tuple(candidate_trees))
     models=[];records=[]
