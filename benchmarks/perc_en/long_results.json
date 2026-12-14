@@ -1,0 +1,973 @@
+{
+  "6": {
+    "modes": 6,
+    "full_dim": 65536,
+    "sector_dim": 16384,
+    "sector_indices": [
+      3,
+      6,
+      9,
+      12
+    ],
+    "nnz": 159744,
+    "reps": 3,
+    "duration_fs": 0.8,
+    "tolerance": 0.002,
+    "mpo_rank": [
+      4,
+      8,
+      7,
+      4,
+      4,
+      3,
+      3,
+      3,
+      3
+    ],
+    "mpo_parameters": 1408,
+    "operator_error": 2.566509817176356e-12,
+    "sparse_setup": 0.13815899100018214,
+    "sparse_seconds": [
+      0.10171001999970031,
+      0.08241795599997204,
+      0.08241333700016185
+    ],
+    "sparse_median": 0.08241795599997204,
+    "mpo_setup": [
+      0.038785262999681436,
+      0.03318872499994541,
+      0.029905793000125414
+    ],
+    "mpo_seconds": [
+      0.2801947959997051,
+      0.2841642150001462,
+      0.3956617659996482
+    ],
+    "mpo_median": 0.2841642150001462,
+    "mpo_total_median": 0.31898005899938653,
+    "bound": 5.387747786653863e-05,
+    "max_state_error": 2.0496967815016806e-05,
+    "max_observable_errors": {
+      "A_up_population": 3.675748216358521e-07,
+      "q0": 4.496151371630175e-07,
+      "double_occupancy": 4.3024794549317846e-07
+    },
+    "max_schmidt_error": 1.0546735548205952e-07,
+    "max_sector_leak": 1.2837631467887807e-14,
+    "parameters": 212,
+    "energy_drift": 1.2504330015872256e-07,
+    "steps": 4,
+    "trials": 4,
+    "history": [
+      {
+        "t": 0.2,
+        "dt": 0.2,
+        "bound": 1.272662643074754e-05,
+        "increment": 1.272662643074754e-05,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          3,
+          3,
+          2,
+          1,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          4,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 3,
+        "nuclear_bonds": [
+          3,
+          2,
+          1,
+          1,
+          1
+        ],
+        "parameters": 156,
+        "energy_error": 7.378768707155814e-08,
+        "schmidt_tail": 1.980752094603171e-05,
+        "schmidt_tail_error_bound": 1.272662643074754e-05,
+        "observable_bounds": {
+          "A_up_population": 1.272662643074754e-05,
+          "q0": 6.564532657073929e-06,
+          "double_occupancy": 1.272662643074754e-05
+        },
+        "observables": {
+          "A_up_population": 0.49959114767918905,
+          "q0": 0.10591919815765631,
+          "double_occupancy": 0.08689392257583882
+        },
+        "recurrence_defect": 4.0397916722615885e-06,
+        "terminal_defect": 2.8040751657140872e-08,
+        "endpoint_rounding": 7.885641512579892e-06,
+        "normalization": 7.731524942489187e-07
+      },
+      {
+        "t": 0.4,
+        "dt": 0.2,
+        "bound": 1.928577580400239e-05,
+        "increment": 6.559149373254848e-06,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          4,
+          4,
+          3,
+          2,
+          2,
+          2
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          2,
+          2
+        ],
+        "parameters": 236,
+        "energy_error": 1.2504330015872256e-07,
+        "schmidt_tail": 7.40048704076102e-05,
+        "schmidt_tail_error_bound": 1.928577580400239e-05,
+        "observable_bounds": {
+          "A_up_population": 1.928577580400239e-05,
+          "q0": 9.947813410827326e-06,
+          "double_occupancy": 1.928577580400239e-05
+        },
+        "observables": {
+          "A_up_population": 0.4984515794210385,
+          "q0": 0.10549535198649163,
+          "double_occupancy": 0.08576528328872551
+        },
+        "recurrence_defect": 4.827346460288607e-06,
+        "terminal_defect": 2.8000808702995576e-08,
+        "endpoint_rounding": 1.205161208799992e-06,
+        "normalization": 4.986408954632537e-07
+      },
+      {
+        "t": 0.6000000000000001,
+        "dt": 0.2,
+        "bound": 2.579761885311929e-05,
+        "increment": 6.511843049116902e-06,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          5,
+          5,
+          3,
+          3,
+          3,
+          3
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          2,
+          2
+        ],
+        "parameters": 236,
+        "energy_error": 6.665000107375363e-08,
+        "schmidt_tail": 0.0001482830206336504,
+        "schmidt_tail_error_bound": 2.579761885311929e-05,
+        "observable_bounds": {
+          "A_up_population": 2.579761885311929e-05,
+          "q0": 1.3306693046862723e-05,
+          "double_occupancy": 2.579761885311929e-05
+        },
+        "observables": {
+          "A_up_population": 0.4968245097888538,
+          "q0": 0.10479025389371195,
+          "double_occupancy": 0.08418037084656077
+        },
+        "recurrence_defect": 5.900803044147946e-06,
+        "terminal_defect": 2.7899137794360188e-08,
+        "endpoint_rounding": 1.6658460890984072e-07,
+        "normalization": 4.165562582647553e-07
+      },
+      {
+        "t": 0.8,
+        "dt": 0.19999999999999996,
+        "bound": 5.387747786653863e-05,
+        "increment": 2.8079859013419343e-05,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          5,
+          5,
+          3,
+          3,
+          3,
+          3
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          1,
+          1
+        ],
+        "parameters": 212,
+        "energy_error": 1.7565427334886863e-08,
+        "schmidt_tail": 0.00022314036291374128,
+        "schmidt_tail_error_bound": 5.387747786653863e-05,
+        "observable_bounds": {
+          "A_up_population": 5.387747786653863e-05,
+          "q0": 2.7790590449105844e-05,
+          "double_occupancy": 5.387747786653863e-05
+        },
+        "observables": {
+          "A_up_population": 0.4950570394551644,
+          "q0": 0.10380610536486651,
+          "double_occupancy": 0.08250762099760735
+        },
+        "recurrence_defect": 2.08093719243095e-05,
+        "terminal_defect": 2.745836310914614e-08,
+        "endpoint_rounding": 6.541157678830019e-06,
+        "normalization": 7.018710471706768e-07
+      }
+    ]
+  },
+  "8": {
+    "modes": 8,
+    "full_dim": 1048576,
+    "sector_dim": 262144,
+    "sector_indices": [
+      3,
+      6,
+      9,
+      12
+    ],
+    "nnz": 2949120,
+    "reps": 3,
+    "duration_fs": 0.8,
+    "tolerance": 0.002,
+    "mpo_rank": [
+      4,
+      8,
+      28,
+      28,
+      28,
+      27,
+      27,
+      27,
+      27,
+      28,
+      3
+    ],
+    "mpo_parameters": 77296,
+    "operator_error": 8.89903388862156e-12,
+    "sparse_setup": 0.8145487140000114,
+    "sparse_seconds": [
+      1.9715772430004108,
+      1.954583097000068,
+      2.021500259000277
+    ],
+    "sparse_median": 1.9715772430004108,
+    "mpo_setup": [
+      0.049952577999647474,
+      0.050850463999722706,
+      0.056706330999986676
+    ],
+    "mpo_seconds": [
+      0.4497802620003313,
+      0.4571933790002731,
+      0.5051632509998853
+    ],
+    "mpo_median": 0.4571933790002731,
+    "mpo_total_median": 0.5080438429999958,
+    "bound": 5.877701768261374e-05,
+    "max_state_error": 2.2251731420434924e-05,
+    "max_observable_errors": {
+      "A_up_population": 3.665365916338814e-07,
+      "q0": 4.496164680151127e-07,
+      "double_occupancy": 4.3025471357927003e-07
+    },
+    "max_schmidt_error": 1.0551664405948364e-07,
+    "max_sector_leak": 1.0325912936341e-14,
+    "parameters": 220,
+    "energy_drift": 1.2504727742168598e-07,
+    "steps": 4,
+    "trials": 4,
+    "history": [
+      {
+        "t": 0.2,
+        "dt": 0.2,
+        "bound": 1.2792480411116516e-05,
+        "increment": 1.2792480411116516e-05,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          3,
+          3,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          4,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 3,
+        "nuclear_bonds": [
+          3,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "parameters": 176,
+        "energy_error": 7.378882393993536e-08,
+        "schmidt_tail": 1.980752250546613e-05,
+        "schmidt_tail_error_bound": 1.2792480411116516e-05,
+        "observable_bounds": {
+          "A_up_population": 1.2792480411116516e-05,
+          "q0": 6.598500858080128e-06,
+          "double_occupancy": 1.2792480411116516e-05
+        },
+        "observables": {
+          "A_up_population": 0.4995911476538078,
+          "q0": 0.1059191981573855,
+          "double_occupancy": 0.08689392256947068
+        },
+        "recurrence_defect": 4.0947759079959914e-06,
+        "terminal_defect": 2.8040753598049525e-08,
+        "endpoint_rounding": 7.896523524570246e-06,
+        "normalization": 7.73140224952229e-07
+      },
+      {
+        "t": 0.4,
+        "dt": 0.2,
+        "bound": 2.0761440782076125e-05,
+        "increment": 7.968960370959609e-06,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          4,
+          4,
+          3,
+          3,
+          2,
+          2,
+          2,
+          2
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1
+        ],
+        "parameters": 244,
+        "energy_error": 1.2504727742168598e-07,
+        "schmidt_tail": 7.400487670109908e-05,
+        "schmidt_tail_error_bound": 2.0761440782076125e-05,
+        "observable_bounds": {
+          "A_up_population": 2.0761440782076125e-05,
+          "q0": 1.0708977494033336e-05,
+          "double_occupancy": 2.0761440782076125e-05
+        },
+        "observables": {
+          "A_up_population": 0.4984515793883407,
+          "q0": 0.10549535198577843,
+          "double_occupancy": 0.08576528328382911
+        },
+        "recurrence_defect": 4.8970719161243625e-06,
+        "terminal_defect": 2.8000810082382612e-08,
+        "endpoint_rounding": 2.545260899082059e-06,
+        "normalization": 4.986267456708049e-07
+      },
+      {
+        "t": 0.6000000000000001,
+        "dt": 0.2,
+        "bound": 3.011466719102769e-05,
+        "increment": 9.353226408951564e-06,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          5,
+          5,
+          3,
+          3,
+          3,
+          3,
+          2,
+          2
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1
+        ],
+        "parameters": 244,
+        "energy_error": 6.665458585075612e-08,
+        "schmidt_tail": 0.00014828303175967256,
+        "schmidt_tail_error_bound": 3.011466719102769e-05,
+        "observable_bounds": {
+          "A_up_population": 3.011466719102769e-05,
+          "q0": 1.5533473643478522e-05,
+          "double_occupancy": 3.011466719102769e-05
+        },
+        "observables": {
+          "A_up_population": 0.49682450976022213,
+          "q0": 0.10479025389260561,
+          "double_occupancy": 0.08418037085063922
+        },
+        "recurrence_defect": 8.656636448706674e-06,
+        "terminal_defect": 2.7899137721606612e-08,
+        "endpoint_rounding": 2.5212243429482776e-07,
+        "normalization": 4.1656838822845543e-07
+      },
+      {
+        "t": 0.8,
+        "dt": 0.19999999999999996,
+        "bound": 5.877701768261374e-05,
+        "increment": 2.866235049158605e-05,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          5,
+          5,
+          3,
+          3,
+          3,
+          3,
+          2,
+          2
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "parameters": 220,
+        "energy_error": 1.7559822929058555e-08,
+        "schmidt_tail": 0.00022314037543661833,
+        "schmidt_tail_error_bound": 5.877701768261374e-05,
+        "observable_bounds": {
+          "A_up_population": 5.877701768261374e-05,
+          "q0": 3.0317826500409492e-05,
+          "double_occupancy": 5.877701768261374e-05
+        },
+        "observables": {
+          "A_up_population": 0.49505703841890136,
+          "q0": 0.10380610536353474,
+          "double_occupancy": 0.08250762100587083
+        },
+        "recurrence_defect": 2.1393486788470488e-05,
+        "terminal_defect": 2.7458362921652046e-08,
+        "endpoint_rounding": 6.53952690282367e-06,
+        "normalization": 7.018784373702402e-07
+      }
+    ]
+  },
+  "9": {
+    "modes": 9,
+    "full_dim": 4194304,
+    "sector_dim": 1048576,
+    "sector_indices": [
+      3,
+      6,
+      9,
+      12
+    ],
+    "nnz": 12582912,
+    "reps": 3,
+    "duration_fs": 0.8,
+    "tolerance": 0.002,
+    "mpo_rank": [
+      4,
+      13,
+      38,
+      38,
+      38,
+      36,
+      35,
+      36,
+      35,
+      35,
+      38,
+      3
+    ],
+    "mpo_parameters": 156200,
+    "operator_error": 7.272541922036416e-12,
+    "sparse_setup": 2.734681382999952,
+    "sparse_seconds": [
+      12.149893881000025,
+      13.340544449999925,
+      12.393795840000166
+    ],
+    "sparse_median": 12.393795840000166,
+    "mpo_setup": [
+      0.0963584890000675,
+      0.09367410400000153,
+      0.13477864899959968
+    ],
+    "mpo_seconds": [
+      0.8046888009998838,
+      0.7937514380000721,
+      0.706907382999816
+    ],
+    "mpo_median": 0.7937514380000721,
+    "mpo_total_median": 0.8874255420000736,
+    "bound": 5.403078070954272e-05,
+    "max_state_error": 1.8296080551637255e-05,
+    "max_observable_errors": {
+      "A_up_population": 3.658798033434607e-07,
+      "q0": 4.2732669729150796e-07,
+      "double_occupancy": 2.2692676350521968e-07
+    },
+    "max_schmidt_error": 1.0690948449472979e-07,
+    "max_sector_leak": 1.926159707471285e-14,
+    "parameters": 236,
+    "energy_drift": 1.250478556258372e-07,
+    "steps": 4,
+    "trials": 4,
+    "history": [
+      {
+        "t": 0.2,
+        "dt": 0.2,
+        "bound": 1.395904959077365e-05,
+        "increment": 1.395904959077365e-05,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          3,
+          3,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          4,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 3,
+        "nuclear_bonds": [
+          3,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "parameters": 180,
+        "energy_error": 7.378909039346127e-08,
+        "schmidt_tail": 1.9807522501708694e-05,
+        "schmidt_tail_error_bound": 1.395904959077365e-05,
+        "observable_bounds": {
+          "A_up_population": 1.395904959077365e-05,
+          "q0": 7.200229958739005e-06,
+          "double_occupancy": 1.395904959077365e-05
+        },
+        "observables": {
+          "A_up_population": 0.49959114764537466,
+          "q0": 0.10591919815730569,
+          "double_occupancy": 0.08689392256724252
+        },
+        "recurrence_defect": 4.112730551664915e-06,
+        "terminal_defect": 2.8040754370939888e-08,
+        "endpoint_rounding": 9.04514271894751e-06,
+        "normalization": 7.731355657902839e-07
+      },
+      {
+        "t": 0.4,
+        "dt": 0.2,
+        "bound": 2.3105529118552168e-05,
+        "increment": 9.146479527778519e-06,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          4,
+          4,
+          3,
+          3,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1
+        ],
+        "parameters": 248,
+        "energy_error": 1.250478556258372e-07,
+        "schmidt_tail": 7.400487664994929e-05,
+        "schmidt_tail_error_bound": 2.3105529118552168e-05,
+        "observable_bounds": {
+          "A_up_population": 2.3105529118552168e-05,
+          "q0": 1.1918083812946417e-05,
+          "double_occupancy": 2.3105529118552168e-05
+        },
+        "observables": {
+          "A_up_population": 0.4984515793726875,
+          "q0": 0.10549535198565871,
+          "double_occupancy": 0.08576528327985267
+        },
+        "recurrence_defect": 4.938066071240226e-06,
+        "terminal_defect": 2.8000810808788e-08,
+        "endpoint_rounding": 3.6817902883262267e-06,
+        "normalization": 4.986223574032778e-07
+      },
+      {
+        "t": 0.6000000000000001,
+        "dt": 0.2,
+        "bound": 3.288991130209259e-05,
+        "increment": 9.784382183540423e-06,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          5,
+          5,
+          3,
+          3,
+          3,
+          3,
+          2,
+          2,
+          2
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1
+        ],
+        "parameters": 248,
+        "energy_error": 6.665510721148848e-08,
+        "schmidt_tail": 0.00014828303202833021,
+        "schmidt_tail_error_bound": 3.288991130209259e-05,
+        "observable_bounds": {
+          "A_up_population": 3.288991130209259e-05,
+          "q0": 1.6964974811331027e-05,
+          "double_occupancy": 3.288991130209259e-05
+        },
+        "observables": {
+          "A_up_population": 0.4968245097442225,
+          "q0": 0.10479025389254226,
+          "double_occupancy": 0.08418037084729817
+        },
+        "recurrence_defect": 9.071888829918285e-06,
+        "terminal_defect": 2.7899137724942744e-08,
+        "endpoint_rounding": 2.6802257971128144e-07,
+        "normalization": 4.16571636185914e-07
+      },
+      {
+        "t": 0.8,
+        "dt": 0.19999999999999996,
+        "bound": 5.403078070954272e-05,
+        "increment": 2.1140869407450127e-05,
+        "attempts": 1,
+        "ranks": [
+          2,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "caps": [
+          2,
+          4,
+          5,
+          5,
+          5,
+          3,
+          3,
+          3,
+          3,
+          2,
+          2,
+          2
+        ],
+        "electronic_bonds": [
+          2,
+          4,
+          4
+        ],
+        "interface_bond": 4,
+        "nuclear_bonds": [
+          4,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "parameters": 236,
+        "energy_error": 5.299453231799589e-08,
+        "schmidt_tail": 0.00022313900092560223,
+        "schmidt_tail_error_bound": 5.403078070954272e-05,
+        "observable_bounds": {
+          "A_up_population": 5.403078070954272e-05,
+          "q0": 2.7869665726815834e-05,
+          "double_occupancy": 5.403078070954272e-05
+        },
+        "observables": {
+          "A_up_population": 0.495057037762759,
+          "q0": 0.10380612765330383,
+          "double_occupancy": 0.08250741767839187
+        },
+        "recurrence_defect": 1.613797919349087e-05,
+        "terminal_defect": 2.771417602060284e-08,
+        "endpoint_rounding": 4.03031740260643e-06,
+        "normalization": 9.448586353322241e-07
+      }
+    ]
+  }
+}

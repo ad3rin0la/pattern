@@ -1,0 +1,6 @@
+import extended as p, numpy as np, json, time, pathlib
+from tope.quantum.perc.electron_nuclear import Controls
+from tope.quantum.perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
+# Refine all 8 local oscillator dimensions together; no dense reference needed for this diagnostic.
+dims=(10,10,10,10,4,4,4,4);T=12.;terms,x,obs=p.fixture(dims);t=time.perf_counter();H=MPOHamiltonian(terms,1);s=ReuseAdaptiveEN(H,obs,Controls(state_tolerance=.002,schmidt_tolerance=.002,energy_tolerance=.002,order=8,max_rank=36));setup=time.perf_counter()-t;t=time.perf_counter();y,hist=s.run(x,T,.5);rt=time.perf_counter()-t
+coarse=json.load(open('e8_12.json'))['history'];match=[(r,q) for r in hist for q in coarse if abs(r['t']-q['t'])<1e-8];error={name:max(abs(r['observables'][name]-q['observables'][name]) for r,q in match) for name in ('S2','Q6a')};res=dict(dims=dims,T=T,setup=setup,time=rt,final_bound=hist[-1]['bound'],final_parameters=y.parameters,matched_samples=len(match),observed_basis_changes=error,final_pop=hist[-1]['observables']['S2'],coarse_final_pop=coarse[-1]['observables']['S2'],history=hist);pathlib.Path('basis_refine.json').write_text(json.dumps(res,indent=2));print({k:v for k,v in res.items() if k!='history'},flush=True)

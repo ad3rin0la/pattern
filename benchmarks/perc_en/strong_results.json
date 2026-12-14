@@ -1,0 +1,328 @@
+{
+  "modes": 8,
+  "full_dim": 1048576,
+  "sector_dim": 262144,
+  "sector_indices": [
+    3,
+    6,
+    9,
+    12
+  ],
+  "nnz": 2949120,
+  "reps": 3,
+  "duration_fs": 0.8,
+  "tolerance": 0.002,
+  "mpo_rank": [
+    4,
+    9,
+    28,
+    28,
+    28,
+    26,
+    27,
+    28,
+    27,
+    28,
+    3
+  ],
+  "mpo_parameters": 77408,
+  "operator_error": 8.679422435777053e-12,
+  "sparse_setup": 0.8151322040002924,
+  "sparse_seconds": [
+    1.9944158170001174,
+    2.0385271560003275,
+    2.200628317000337
+  ],
+  "sparse_median": 2.0385271560003275,
+  "mpo_setup": [
+    0.1331391479998274,
+    0.05212637200020254,
+    0.057799317999979394
+  ],
+  "mpo_seconds": [
+    0.7275754080001207,
+    0.6067332739999074,
+    0.6624947159998555
+  ],
+  "mpo_median": 0.6624947159998555,
+  "mpo_total_median": 0.7202940339998349,
+  "bound": 0.00014149343508709533,
+  "max_state_error": 4.387556941173376e-05,
+  "max_observable_errors": {
+    "A_up_population": 1.3829254480457465e-07,
+    "q0": 4.667125956536733e-07,
+    "double_occupancy": 1.5172082821202082e-06
+  },
+  "max_schmidt_error": 1.3238626016167775e-07,
+  "max_sector_leak": 1.452458800804256e-14,
+  "parameters": 292,
+  "energy_drift": 1.0448198572987621e-07,
+  "steps": 4,
+  "trials": 4,
+  "history": [
+    {
+      "t": 0.2,
+      "dt": 0.2,
+      "bound": 7.011711334311051e-05,
+      "increment": 7.011711334311051e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        4,
+        4,
+        3,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "caps": [
+        2,
+        4,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "electronic_bonds": [
+        2,
+        4,
+        4
+      ],
+      "interface_bond": 3,
+      "nuclear_bonds": [
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "parameters": 224,
+      "energy_error": 6.027885390835763e-08,
+      "schmidt_tail": 2.105698065775164e-05,
+      "schmidt_tail_error_bound": 7.011711334311051e-05,
+      "observable_bounds": {
+        "A_up_population": 7.011711334311051e-05,
+        "q0": 3.616717147040252e-05,
+        "double_occupancy": 7.011711334311051e-05
+      },
+      "observables": {
+        "A_up_population": 0.49959110289216324,
+        "q0": 0.10591918857842912,
+        "double_occupancy": 0.08689254081903523
+      },
+      "recurrence_defect": 4.340139336129655e-05,
+      "terminal_defect": 2.8050320316625064e-08,
+      "endpoint_rounding": 2.5599253989018477e-05,
+      "normalization": 1.0884156724788596e-06
+    },
+    {
+      "t": 0.4,
+      "dt": 0.2,
+      "bound": 8.956475313603444e-05,
+      "increment": 1.9447639792923927e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        4,
+        4,
+        4,
+        4,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "caps": [
+        2,
+        4,
+        5,
+        4,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "electronic_bonds": [
+        2,
+        4,
+        4
+      ],
+      "interface_bond": 4,
+      "nuclear_bonds": [
+        4,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "parameters": 292,
+      "energy_error": 1.0448198572987621e-07,
+      "schmidt_tail": 7.890159163756547e-05,
+      "schmidt_tail_error_bound": 8.956475313603444e-05,
+      "observable_bounds": {
+        "A_up_population": 8.956475313603444e-05,
+        "q0": 4.6198476091336595e-05,
+        "double_occupancy": 8.956475313603444e-05
+      },
+      "observables": {
+        "A_up_population": 0.4984515760297382,
+        "q0": 0.10549532720554994,
+        "double_occupancy": 0.08576423320470093
+      },
+      "recurrence_defect": 1.2876983621453273e-05,
+      "terminal_defect": 2.8286491924368598e-08,
+      "endpoint_rounding": 6.04625395682061e-06,
+      "normalization": 4.961157227256763e-07
+    },
+    {
+      "t": 0.6000000000000001,
+      "dt": 0.2,
+      "bound": 0.00010645727403966408,
+      "increment": 1.6892520903629645e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        4,
+        4,
+        4,
+        4,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "caps": [
+        2,
+        4,
+        5,
+        5,
+        5,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "electronic_bonds": [
+        2,
+        4,
+        4
+      ],
+      "interface_bond": 4,
+      "nuclear_bonds": [
+        4,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "parameters": 292,
+      "energy_error": 3.933647274578789e-08,
+      "schmidt_tail": 0.0001589349640208711,
+      "schmidt_tail_error_bound": 0.00010645727403966408,
+      "observable_bounds": {
+        "A_up_population": 0.00010645727403966408,
+        "q0": 5.491182253358517e-05,
+        "double_occupancy": 0.00010645727403966408
+      },
+      "observables": {
+        "A_up_population": 0.4968245898533937,
+        "q0": 0.10479021303531384,
+        "double_occupancy": 0.08418005243170076
+      },
+      "recurrence_defect": 1.1717083984133035e-05,
+      "terminal_defect": 2.8182589712382803e-08,
+      "endpoint_rounding": 4.719737289237672e-06,
+      "normalization": 4.275170405465545e-07
+    },
+    {
+      "t": 0.8,
+      "dt": 0.19999999999999996,
+      "bound": 0.00014149343508709533,
+      "increment": 3.503616104743126e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        4,
+        4,
+        4,
+        4,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "caps": [
+        2,
+        4,
+        5,
+        5,
+        5,
+        4,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "electronic_bonds": [
+        2,
+        4,
+        4
+      ],
+      "interface_bond": 4,
+      "nuclear_bonds": [
+        4,
+        3,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "parameters": 292,
+      "energy_error": 9.652658938819059e-08,
+      "schmidt_tail": 0.00024124079704608372,
+      "schmidt_tail_error_bound": 0.00014149343508709533,
+      "observable_bounds": {
+        "A_up_population": 0.00014149343508709533,
+        "q0": 7.298385636170896e-05,
+        "double_occupancy": 0.00014149343508709533
+      },
+      "observables": {
+        "A_up_population": 0.49505725715412496,
+        "q0": 0.10380608823667994,
+        "double_occupancy": 0.08250806523236824
+      },
+      "recurrence_defect": 2.3103240471986184e-05,
+      "terminal_defect": 2.7992655713602286e-08,
+      "endpoint_rounding": 1.0875489237766102e-05,
+      "normalization": 1.0294386819653667e-06
+    }
+  ]
+}

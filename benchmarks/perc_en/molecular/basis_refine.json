@@ -1,0 +1,1322 @@
+{
+  "dims": [
+    10,
+    10,
+    10,
+    10,
+    4,
+    4,
+    4,
+    4
+  ],
+  "T": 12.0,
+  "setup": 0.02554841499977556,
+  "time": 6.732621741000003,
+  "final_bound": 0.0015775174214434362,
+  "final_parameters": 25504,
+  "matched_samples": 24,
+  "observed_basis_changes": {
+    "S2": 0.0016701060129798995,
+    "Q6a": 0.0006122059739128716
+  },
+  "final_pop": 0.7608867940615034,
+  "coarse_final_pop": 0.7625569000744833,
+  "history": [
+    {
+      "t": 0.5,
+      "dt": 0.5,
+      "bound": 4.5636363059329455e-06,
+      "increment": 4.5636363059329455e-06,
+      "attempts": 3,
+      "ranks": [
+        2,
+        5,
+        8,
+        7,
+        6,
+        6,
+        5,
+        3
+      ],
+      "caps": [
+        2,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        5,
+        8,
+        7,
+        6,
+        6,
+        5,
+        3
+      ],
+      "parameters": 1820,
+      "energy_error": 2.5513373635988046e-09,
+      "schmidt_tail": 0.009178664965875135,
+      "schmidt_tail_error_bound": 4.5636363059329455e-06,
+      "observable_bounds": {
+        "S2": 4.5636363059329455e-06,
+        "Q6a": 3.1362761015380916e-05
+      },
+      "observables": {
+        "S2": 0.990821335034126,
+        "Q6a": -0.002541352139974539
+      },
+      "recurrence_defect": 2.767889931267957e-06,
+      "terminal_defect": 2.8355517810840603e-08,
+      "endpoint_rounding": 1.7299735641454734e-06,
+      "normalization": 3.7417292708674665e-08
+    },
+    {
+      "t": 1.0,
+      "dt": 0.5,
+      "bound": 1.0632279689141971e-05,
+      "increment": 6.068643383209026e-06,
+      "attempts": 1,
+      "ranks": [
+        2,
+        5,
+        8,
+        8,
+        6,
+        6,
+        5,
+        3
+      ],
+      "caps": [
+        2,
+        7,
+        9,
+        8,
+        7,
+        7,
+        7,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        5,
+        8,
+        8,
+        6,
+        6,
+        5,
+        3
+      ],
+      "parameters": 1960,
+      "energy_error": 9.430012326561155e-10,
+      "schmidt_tail": 0.032022500825778434,
+      "schmidt_tail_error_bound": 1.0632279689141971e-05,
+      "observable_bounds": {
+        "S2": 1.0632279689141971e-05,
+        "Q6a": 7.30684096157569e-05
+      },
+      "observables": {
+        "S2": 0.9679774991742213,
+        "Q6a": -0.010076548030639518
+      },
+      "recurrence_defect": 3.3625935419486006e-06,
+      "terminal_defect": 2.840502265112806e-08,
+      "endpoint_rounding": 2.6398584203766995e-06,
+      "normalization": 3.778639823259766e-08
+    },
+    {
+      "t": 1.5,
+      "dt": 0.5,
+      "bound": 2.013144530730389e-05,
+      "increment": 9.49916561816192e-06,
+      "attempts": 1,
+      "ranks": [
+        2,
+        6,
+        9,
+        9,
+        7,
+        7,
+        6,
+        4
+      ],
+      "caps": [
+        2,
+        6,
+        9,
+        9,
+        7,
+        7,
+        6,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        6,
+        9,
+        9,
+        7,
+        7,
+        6,
+        4
+      ],
+      "parameters": 2580,
+      "energy_error": 5.173744765940569e-09,
+      "schmidt_tail": 0.05756650643787954,
+      "schmidt_tail_error_bound": 2.013144530730389e-05,
+      "observable_bounds": {
+        "S2": 2.013144530730389e-05,
+        "Q6a": 0.00013834969873615088
+      },
+      "observables": {
+        "S2": 0.9424334935621212,
+        "Q6a": -0.02238003622410389
+      },
+      "recurrence_defect": 4.836311455934594e-06,
+      "terminal_defect": 2.8471691578812046e-08,
+      "endpoint_rounding": 4.609313774751603e-06,
+      "normalization": 2.506869589691263e-08
+    },
+    {
+      "t": 2.0,
+      "dt": 0.5,
+      "bound": 3.133356383999173e-05,
+      "increment": 1.1202118532687841e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        6,
+        10,
+        10,
+        8,
+        8,
+        6,
+        4
+      ],
+      "caps": [
+        2,
+        7,
+        10,
+        10,
+        8,
+        8,
+        7,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        6,
+        10,
+        10,
+        8,
+        8,
+        6,
+        4
+      ],
+      "parameters": 3084,
+      "energy_error": 1.179215991520266e-08,
+      "schmidt_tail": 0.0754397790701849,
+      "schmidt_tail_error_bound": 3.133356383999173e-05,
+      "observable_bounds": {
+        "S2": 3.133356383999173e-05,
+        "Q6a": 0.00021533422222894396
+      },
+      "observables": {
+        "S2": 0.9245602209298156,
+        "Q6a": -0.03918581539329024
+      },
+      "recurrence_defect": 5.608754269205293e-06,
+      "terminal_defect": 2.846426684384575e-08,
+      "endpoint_rounding": 5.553790889004903e-06,
+      "normalization": 1.1109107633799908e-08
+    },
+    {
+      "t": 2.5,
+      "dt": 0.5,
+      "bound": 4.274121085913873e-05,
+      "increment": 1.1407647019147e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        6,
+        11,
+        11,
+        9,
+        9,
+        7,
+        4
+      ],
+      "caps": [
+        2,
+        7,
+        11,
+        11,
+        9,
+        9,
+        7,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        6,
+        11,
+        11,
+        9,
+        9,
+        7,
+        4
+      ],
+      "parameters": 3688,
+      "energy_error": 1.3344772842316388e-08,
+      "schmidt_tail": 0.0813634605992402,
+      "schmidt_tail_error_bound": 4.274121085913873e-05,
+      "observable_bounds": {
+        "S2": 4.274121085913873e-05,
+        "Q6a": 0.0002937312028875922
+      },
+      "observables": {
+        "S2": 0.9186365394007597,
+        "Q6a": -0.06027945605532994
+      },
+      "recurrence_defect": 5.793656085100377e-06,
+      "terminal_defect": 2.8437314452085743e-08,
+      "endpoint_rounding": 5.57996040736783e-06,
+      "normalization": 5.593212226706612e-09
+    },
+    {
+      "t": 3.0,
+      "dt": 0.5,
+      "bound": 5.7733093760704303e-05,
+      "increment": 1.4991882901565567e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        6,
+        12,
+        12,
+        10,
+        10,
+        8,
+        4
+      ],
+      "caps": [
+        2,
+        7,
+        12,
+        12,
+        10,
+        10,
+        8,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        6,
+        12,
+        12,
+        10,
+        10,
+        8,
+        4
+      ],
+      "parameters": 4348,
+      "energy_error": 1.1954722767271164e-08,
+      "schmidt_tail": 0.07792964944445584,
+      "schmidt_tail_error_bound": 5.7733093760704303e-05,
+      "observable_bounds": {
+        "S2": 5.7733093760704303e-05,
+        "Q6a": 0.00039676019316911635
+      },
+      "observables": {
+        "S2": 0.9220703505555445,
+        "Q6a": -0.08553763342604412
+      },
+      "recurrence_defect": 7.613144731492704e-06,
+      "terminal_defect": 2.8465515989109763e-08,
+      "endpoint_rounding": 7.34094231269536e-06,
+      "normalization": 9.330341388391616e-09
+    },
+    {
+      "t": 3.5,
+      "dt": 0.5,
+      "bound": 7.679165885592941e-05,
+      "increment": 1.9058565095225116e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        7,
+        13,
+        13,
+        11,
+        11,
+        9,
+        4
+      ],
+      "caps": [
+        2,
+        7,
+        13,
+        13,
+        11,
+        11,
+        9,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        7,
+        13,
+        13,
+        11,
+        11,
+        9,
+        4
+      ],
+      "parameters": 5214,
+      "energy_error": 6.798293261667254e-09,
+      "schmidt_tail": 0.07131480727546975,
+      "schmidt_tail_error_bound": 7.679165885592941e-05,
+      "observable_bounds": {
+        "S2": 7.679165885592941e-05,
+        "Q6a": 0.0005277367176569571
+      },
+      "observables": {
+        "S2": 0.9286851927245294,
+        "Q6a": -0.11490727675292953
+      },
+      "recurrence_defect": 9.524838571599691e-06,
+      "terminal_defect": 2.8523835216763528e-08,
+      "endpoint_rounding": 9.48879409159404e-06,
+      "normalization": 1.6408596814621035e-08
+    },
+    {
+      "t": 4.0,
+      "dt": 0.5,
+      "bound": 9.986318275420438e-05,
+      "increment": 2.307152389827497e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        7,
+        14,
+        14,
+        12,
+        12,
+        9,
+        4
+      ],
+      "caps": [
+        2,
+        8,
+        14,
+        14,
+        12,
+        12,
+        10,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        7,
+        14,
+        14,
+        12,
+        12,
+        9,
+        4
+      ],
+      "parameters": 5932,
+      "energy_error": 2.032114920780259e-09,
+      "schmidt_tail": 0.06709618054775716,
+      "schmidt_tail_error_bound": 9.986318275420438e-05,
+      "observable_bounds": {
+        "S2": 9.986318275420438e-05,
+        "Q6a": 0.0006862915721140377
+      },
+      "observables": {
+        "S2": 0.9329038194522423,
+        "Q6a": -0.148352165996553
+      },
+      "recurrence_defect": 1.0903691357629715e-05,
+      "terminal_defect": 2.8567078056071985e-08,
+      "endpoint_rounding": 1.2122244698457725e-05,
+      "normalization": 1.7020764131459032e-08
+    },
+    {
+      "t": 4.5,
+      "dt": 0.5,
+      "bound": 0.00012529215807017353,
+      "increment": 2.542897531596917e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        8,
+        15,
+        15,
+        13,
+        13,
+        10,
+        4
+      ],
+      "caps": [
+        2,
+        8,
+        15,
+        15,
+        13,
+        13,
+        10,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        8,
+        15,
+        15,
+        13,
+        13,
+        10,
+        4
+      ],
+      "parameters": 6936,
+      "energy_error": 9.623697394545161e-09,
+      "schmidt_tail": 0.06787660897951513,
+      "schmidt_tail_error_bound": 0.00012529215807017353,
+      "observable_bounds": {
+        "S2": 0.00012529215807017353,
+        "Q6a": 0.0008610475829433719
+      },
+      "observables": {
+        "S2": 0.9321233910204861,
+        "Q6a": -0.1858035178232255
+      },
+      "recurrence_defect": 1.2159938014499196e-05,
+      "terminal_defect": 2.8599840432769918e-08,
+      "endpoint_rounding": 1.3229274672898917e-05,
+      "normalization": 1.1162788138285862e-08
+    },
+    {
+      "t": 5.0,
+      "dt": 0.5,
+      "bound": 0.00015575705834148927,
+      "increment": 3.046490027131572e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        8,
+        16,
+        16,
+        14,
+        14,
+        11,
+        4
+      ],
+      "caps": [
+        2,
+        9,
+        16,
+        16,
+        14,
+        14,
+        11,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        8,
+        16,
+        16,
+        14,
+        14,
+        11,
+        4
+      ],
+      "parameters": 7836,
+      "energy_error": 1.698174845188305e-08,
+      "schmidt_tail": 0.0733324883402001,
+      "schmidt_tail_error_bound": 0.00015575705834148927,
+      "observable_bounds": {
+        "S2": 0.00015575705834148927,
+        "Q6a": 0.0010704120726868997
+      },
+      "observables": {
+        "S2": 0.9266675116597997,
+        "Q6a": -0.22713613325756932
+      },
+      "recurrence_defect": 1.4823503768170176e-05,
+      "terminal_defect": 2.864365107347996e-08,
+      "endpoint_rounding": 1.5609409912369228e-05,
+      "normalization": 3.3429397028328367e-09
+    },
+    {
+      "t": 5.5,
+      "dt": 0.5,
+      "bound": 0.0001944744699488396,
+      "increment": 3.871741160735031e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        9,
+        17,
+        17,
+        15,
+        15,
+        12,
+        4
+      ],
+      "caps": [
+        2,
+        9,
+        17,
+        17,
+        15,
+        15,
+        12,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        9,
+        17,
+        17,
+        15,
+        15,
+        12,
+        4
+      ],
+      "parameters": 8982,
+      "energy_error": 3.0130518524629224e-08,
+      "schmidt_tail": 0.08165145965058179,
+      "schmidt_tail_error_bound": 0.0001944744699488396,
+      "observable_bounds": {
+        "S2": 0.0001944744699488396,
+        "Q6a": 0.0013364904465916815
+      },
+      "observables": {
+        "S2": 0.9183485403494165,
+        "Q6a": -0.2721706141382488
+      },
+      "recurrence_defect": 1.8935444108188474e-05,
+      "terminal_defect": 2.8710451825776538e-08,
+      "endpoint_rounding": 1.973117146086529e-05,
+      "normalization": 2.208558647076586e-08
+    },
+    {
+      "t": 6.0,
+      "dt": 0.5,
+      "bound": 0.00023625682973501204,
+      "increment": 4.178235978617244e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        9,
+        18,
+        18,
+        16,
+        16,
+        13,
+        4
+      ],
+      "caps": [
+        2,
+        10,
+        18,
+        18,
+        16,
+        16,
+        13,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        9,
+        18,
+        18,
+        16,
+        16,
+        13,
+        4
+      ],
+      "parameters": 10004,
+      "energy_error": 3.8551166481326504e-08,
+      "schmidt_tail": 0.09101268265026163,
+      "schmidt_tail_error_bound": 0.00023625682973501204,
+      "observable_bounds": {
+        "S2": 0.00023625682973501204,
+        "Q6a": 0.0016236321197633126
+      },
+      "observables": {
+        "S2": 0.908987317349737,
+        "Q6a": -0.3206894892679072
+      },
+      "recurrence_defect": 2.15624491244531e-05,
+      "terminal_defect": 2.8762946094772138e-08,
+      "endpoint_rounding": 2.0173810550698658e-05,
+      "normalization": 1.7337164925912418e-08
+    },
+    {
+      "t": 6.5,
+      "dt": 0.5,
+      "bound": 0.0002859878581768624,
+      "increment": 4.973102844185036e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        19,
+        19,
+        17,
+        17,
+        13,
+        4
+      ],
+      "caps": [
+        2,
+        10,
+        19,
+        19,
+        17,
+        17,
+        14,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        19,
+        19,
+        17,
+        17,
+        13,
+        4
+      ],
+      "parameters": 11208,
+      "energy_error": 4.39742229296769e-08,
+      "schmidt_tail": 0.10036729712893316,
+      "schmidt_tail_error_bound": 0.0002859878581768624,
+      "observable_bounds": {
+        "S2": 0.0002859878581768624,
+        "Q6a": 0.0019653995735025988
+      },
+      "observables": {
+        "S2": 0.8996327028710666,
+        "Q6a": -0.3724540474757329
+      },
+      "recurrence_defect": 2.472656580615825e-05,
+      "terminal_defect": 2.8806693084588686e-08,
+      "endpoint_rounding": 2.4968676131323014e-05,
+      "normalization": 6.979811284502091e-09
+    },
+    {
+      "t": 7.0,
+      "dt": 0.5,
+      "bound": 0.0003449315157002184,
+      "increment": 5.8943657523356e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        20,
+        20,
+        18,
+        18,
+        13,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        20,
+        20,
+        18,
+        18,
+        14,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        20,
+        20,
+        18,
+        18,
+        13,
+        4
+      ],
+      "parameters": 12260,
+      "energy_error": 5.072849118548106e-08,
+      "schmidt_tail": 0.10949455278449166,
+      "schmidt_tail_error_bound": 0.0003449315157002184,
+      "observable_bounds": {
+        "S2": 0.0003449315157002184,
+        "Q6a": 0.002370479146095655
+      },
+      "observables": {
+        "S2": 0.8905054472155063,
+        "Q6a": -0.427214694908576
+      },
+      "recurrence_defect": 2.916031689231066e-05,
+      "terminal_defect": 2.884570614201241e-08,
+      "endpoint_rounding": 2.9746780449733546e-05,
+      "normalization": 7.714475169784407e-09
+    },
+    {
+      "t": 7.5,
+      "dt": 0.5,
+      "bound": 0.000411820139317816,
+      "increment": 6.688862361759761e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        21,
+        21,
+        19,
+        19,
+        13,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        21,
+        21,
+        19,
+        19,
+        14,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        21,
+        21,
+        19,
+        19,
+        13,
+        4
+      ],
+      "parameters": 13360,
+      "energy_error": 5.673083980362037e-08,
+      "schmidt_tail": 0.11867609930475304,
+      "schmidt_tail_error_bound": 0.000411820139317816,
+      "observable_bounds": {
+        "S2": 0.000411820139317816,
+        "Q6a": 0.002830159054075882
+      },
+      "observables": {
+        "S2": 0.881323900695247,
+        "Q6a": -0.4847141596124065
+      },
+      "recurrence_defect": 3.3561561852010845e-05,
+      "terminal_defect": 2.8886309174653605e-08,
+      "endpoint_rounding": 3.328820055417459e-05,
+      "normalization": 9.974902237530614e-09
+    },
+    {
+      "t": 8.0,
+      "dt": 0.5,
+      "bound": 0.0004891197871900302,
+      "increment": 7.72996478722142e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        22,
+        22,
+        20,
+        20,
+        14,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        22,
+        22,
+        20,
+        20,
+        14,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        22,
+        22,
+        20,
+        20,
+        14,
+        4
+      ],
+      "parameters": 14604,
+      "energy_error": 6.096557148005388e-08,
+      "schmidt_tail": 0.128332727751183,
+      "schmidt_tail_error_bound": 0.0004891197871900302,
+      "observable_bounds": {
+        "S2": 0.0004891197871900302,
+        "Q6a": 0.0033613868339139913
+      },
+      "observables": {
+        "S2": 0.8716672722488167,
+        "Q6a": -0.5446858738347438
+      },
+      "recurrence_defect": 3.865574619517781e-05,
+      "terminal_defect": 2.892360971077972e-08,
+      "endpoint_rounding": 3.860852893742882e-05,
+      "normalization": 6.449129896779482e-09
+    },
+    {
+      "t": 8.5,
+      "dt": 0.5,
+      "bound": 0.0005771023212074287,
+      "increment": 8.798253401739856e-05,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        23,
+        23,
+        21,
+        21,
+        14,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        23,
+        23,
+        21,
+        21,
+        15,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        23,
+        23,
+        21,
+        21,
+        14,
+        4
+      ],
+      "parameters": 15804,
+      "energy_error": 6.422228282509934e-08,
+      "schmidt_tail": 0.1388001375466461,
+      "schmidt_tail_error_bound": 0.0005771023212074287,
+      "observable_bounds": {
+        "S2": 0.0005771023212074287,
+        "Q6a": 0.003966030807038662
+      },
+      "observables": {
+        "S2": 0.8611998624533529,
+        "Q6a": -0.6068511489553283
+      },
+      "recurrence_defect": 4.3700599159754036e-05,
+      "terminal_defect": 2.895807935774865e-08,
+      "endpoint_rounding": 4.4229501779453084e-05,
+      "normalization": 2.347499883370574e-08
+    },
+    {
+      "t": 9.0,
+      "dt": 0.5,
+      "bound": 0.0006783809231479828,
+      "increment": 0.00010127860194055407,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        24,
+        24,
+        22,
+        22,
+        14,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        24,
+        24,
+        22,
+        22,
+        15,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        24,
+        24,
+        22,
+        22,
+        14,
+        4
+      ],
+      "parameters": 17052,
+      "energy_error": 6.7456848329428e-08,
+      "schmidt_tail": 0.15026022200796357,
+      "schmidt_tail_error_bound": 0.0006783809231479828,
+      "observable_bounds": {
+        "S2": 0.0006783809231479828,
+        "Q6a": 0.004662049590241007
+      },
+      "observables": {
+        "S2": 0.8497397779920376,
+        "Q6a": -0.6709169698899693
+      },
+      "recurrence_defect": 5.0226565083745065e-05,
+      "terminal_defect": 2.898975114819466e-08,
+      "endpoint_rounding": 5.0979661670416416e-05,
+      "normalization": 4.338543524440297e-08
+    },
+    {
+      "t": 9.5,
+      "dt": 0.5,
+      "bound": 0.0007907943557449698,
+      "increment": 0.00011241343259698702,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        25,
+        25,
+        23,
+        23,
+        14,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        25,
+        25,
+        23,
+        23,
+        15,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        25,
+        25,
+        23,
+        23,
+        14,
+        4
+      ],
+      "parameters": 18348,
+      "energy_error": 6.70680042613725e-08,
+      "schmidt_tail": 0.16276576407337143,
+      "schmidt_tail_error_bound": 0.0007907943557449698,
+      "observable_bounds": {
+        "S2": 0.0007907943557449698,
+        "Q6a": 0.005434590473236983
+      },
+      "observables": {
+        "S2": 0.8372342359266296,
+        "Q6a": -0.7365751961039267
+      },
+      "recurrence_defect": 5.665184244634081e-05,
+      "terminal_defect": 2.902253530335845e-08,
+      "endpoint_rounding": 5.5677441567616235e-05,
+      "normalization": 5.512604772661689e-08
+    },
+    {
+      "t": 10.0,
+      "dt": 0.5,
+      "bound": 0.000916708458723399,
+      "increment": 0.00012591410297842925,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        26,
+        26,
+        24,
+        24,
+        14,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        26,
+        26,
+        24,
+        24,
+        15,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        26,
+        26,
+        24,
+        24,
+        14,
+        4
+      ],
+      "parameters": 19692,
+      "energy_error": 6.556347398323226e-08,
+      "schmidt_tail": 0.17629154481209014,
+      "schmidt_tail_error_bound": 0.000916708458723399,
+      "observable_bounds": {
+        "S2": 0.000916708458723399,
+        "Q6a": 0.00629991225951619
+      },
+      "observables": {
+        "S2": 0.8237084551879102,
+        "Q6a": -0.8035029533275985
+      },
+      "recurrence_defect": 6.22391340986648e-05,
+      "terminal_defect": 2.9057728674448416e-08,
+      "endpoint_rounding": 6.358059669990915e-05,
+      "normalization": 6.531445118085344e-08
+    },
+    {
+      "t": 10.5,
+      "dt": 0.5,
+      "bound": 0.0010560071500019157,
+      "increment": 0.00013929869127851668,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        27,
+        27,
+        25,
+        24,
+        14,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        27,
+        27,
+        25,
+        25,
+        15,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        27,
+        27,
+        25,
+        24,
+        14,
+        4
+      ],
+      "parameters": 20928,
+      "energy_error": 5.9233523863611026e-08,
+      "schmidt_tail": 0.19077407315220749,
+      "schmidt_tail_error_bound": 0.0010560071500019157,
+      "observable_bounds": {
+        "S2": 0.0010560071500019157,
+        "Q6a": 0.007257217196073866
+      },
+      "observables": {
+        "S2": 0.8092259268477937,
+        "Q6a": -0.8713638017601628
+      },
+      "recurrence_defect": 6.847318208728235e-05,
+      "terminal_defect": 2.9090653831191314e-08,
+      "endpoint_rounding": 7.073373510895529e-05,
+      "normalization": 6.268342844784058e-08
+    },
+    {
+      "t": 11.0,
+      "dt": 0.5,
+      "bound": 0.0012108717919751943,
+      "increment": 0.00015486464197327852,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        28,
+        28,
+        26,
+        25,
+        14,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        28,
+        28,
+        26,
+        25,
+        15,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        28,
+        28,
+        26,
+        25,
+        14,
+        4
+      ],
+      "parameters": 22364,
+      "energy_error": 5.1166726633411486e-08,
+      "schmidt_tail": 0.2061323771996359,
+      "schmidt_tail_error_bound": 0.0012108717919751943,
+      "observable_bounds": {
+        "S2": 0.0012108717919751943,
+        "Q6a": 0.00832149629947791
+      },
+      "observables": {
+        "S2": 0.7938676228003639,
+        "Q6a": -0.9398091128861592
+      },
+      "recurrence_defect": 7.66190356002826e-05,
+      "terminal_defect": 2.9123448010824753e-08,
+      "endpoint_rounding": 7.81602985986826e-05,
+      "normalization": 5.61843263024997e-08
+    },
+    {
+      "t": 11.5,
+      "dt": 0.5,
+      "bound": 0.0013843518472712265,
+      "increment": 0.00017348005529603224,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        29,
+        29,
+        27,
+        26,
+        15,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        29,
+        29,
+        27,
+        26,
+        15,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        29,
+        29,
+        27,
+        26,
+        15,
+        4
+      ],
+      "parameters": 23968,
+      "energy_error": 5.4218447731457786e-08,
+      "schmidt_tail": 0.22227686371790967,
+      "schmidt_tail_error_bound": 0.0013843518472712265,
+      "observable_bounds": {
+        "S2": 0.0013843518472712265,
+        "Q6a": 0.009513706447361783
+      },
+      "observables": {
+        "S2": 0.7777231362820902,
+        "Q6a": -1.0084798067295204
+      },
+      "recurrence_defect": 8.73861520511232e-05,
+      "terminal_defect": 2.7473633920832513e-08,
+      "endpoint_rounding": 8.595194140429538e-05,
+      "normalization": 1.1448820669279769e-07
+    },
+    {
+      "t": 12.0,
+      "dt": 0.5,
+      "bound": 0.0015775174214434362,
+      "increment": 0.00019316557417220975,
+      "attempts": 1,
+      "ranks": [
+        2,
+        10,
+        30,
+        30,
+        28,
+        27,
+        15,
+        4
+      ],
+      "caps": [
+        2,
+        11,
+        30,
+        30,
+        28,
+        27,
+        16,
+        4
+      ],
+      "electronic_bonds": [],
+      "interface_bond": 2,
+      "nuclear_bonds": [
+        10,
+        30,
+        30,
+        28,
+        27,
+        15,
+        4
+      ],
+      "parameters": 25504,
+      "energy_error": 5.677337111542613e-08,
+      "schmidt_tail": 0.23911320593849608,
+      "schmidt_tail_error_bound": 0.0015775174214434362,
+      "observable_bounds": {
+        "S2": 0.0015775174214434362,
+        "Q6a": 0.010841201745636514
+      },
+      "observables": {
+        "S2": 0.7608867940615034,
+        "Q6a": -1.0770080639144453
+      },
+      "recurrence_defect": 9.882289539668324e-05,
+      "terminal_defect": 2.7517160611899323e-08,
+      "endpoint_rounding": 9.421562682605912e-05,
+      "normalization": 9.953478885549316e-08
+    }
+  ]
+}
