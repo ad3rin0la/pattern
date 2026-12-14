@@ -44,3 +44,8 @@ from .topological_renormalization import sparse_chain_reduce
 from .device_contractions import device_cancel_pivot
 from .topology_learning import fit_joint_topology_policy
 __all__ += ["sparse_chain_reduce","device_cancel_pivot","fit_joint_topology_policy"]
+
+from .hierarchical_incidence import EnergeticSheafModel, energetic_sheaf_quadratic
+from .topology_refinement import EnergeticSheafRepresentation
+from .self_consistent_topology import EnergeticSheafResult, self_consistent_energetic_sheaf
+__all__ += ["EnergeticSheafModel","energetic_sheaf_quadratic","EnergeticSheafRepresentation","EnergeticSheafResult","self_consistent_energetic_sheaf"]

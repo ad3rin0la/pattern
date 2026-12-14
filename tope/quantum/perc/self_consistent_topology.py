@@ -33,3 +33,75 @@ def self_consistent_topology(initial,solve,propose,audit,*,max_iterations=20,sta
             if nxt.active in seen:return TopologyResult(c,state,False,tuple(history),"topology cycle")
         if len(history)<max_iterations:c=nxt
     return TopologyResult(c,state,False,tuple(history),"iteration limit")
+
+
+@dataclass(frozen=True)
+class EnergeticSheafResult:
+    representation: object
+    state: object
+    converged: bool
+    history: tuple
+    reason: str
+
+def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,*,max_iterations=30,max_candidates=32,state_tol=1e-7,representation_tol=1e-7,stable_steps=2,feedback=.5,cost=None):
+    """Joint learned sheaf solve/refine loop.
+
+    candidates(current_resolution, accepted_or_trial_state) yields
+    (Resolution, stalk_dims, latent_rank) tuples. describe(res,dims,feedback)
+    supplies physical descriptors, sources(snapshot) supplies loads, and
+    audit(snapshot,state) returns independent physical/topological errors.
+    Each candidate regenerates T,G,weights from the same frozen model,
+    solves the actual variational energy, and is independently audited.
+    The selected physical stalks feed the next descriptor evaluation.
+    No online learning on audit labels. Fixed point uses common cell
+    coordinates; changing coordinate charts require caller transport.
+    """
+    import numpy as np
+    from .topology_refinement import EnergeticSheafRepresentation
+    from itertools import islice
+    if max_iterations<1 or max_candidates<1 or stable_steps<1 or not 0<feedback<=1 or min(state_tol,representation_tol)<0 or not all(math.isfinite(v) and v>=0 for v in (state_tol,representation_tol,*tolerances.values())) or not tolerances:raise ValueError("invalid self-consistency controls")
+    current=initial;context={};previous=None;history=[];stable=0;seen=set()
+    def key(r):
+        a=r.resolution
+        return (tuple(sorted(a.complex.active)),a.order,a.rank,a.spatial_level,a.precision,a.fidelity,repr(a.tree),tuple(sorted(r.stalk_dims.items())),r.latent_rank)
+    def delta(a,b):
+        if key(a)!=key(b):return math.inf
+        vals=[np.linalg.norm(v-b.metrics[k])/max(1.,np.linalg.norm(v)) for k,v in a.metrics.items()]
+        vals += [np.linalg.norm(v-b.restrictions[k])/max(1.,np.linalg.norm(v)) for k,v in a.restrictions.items()]
+        vals += [abs(v-b.weights[k])/max(1.,abs(v)) for k,v in a.weights.items()]
+        return float(max(vals,default=0.))
+    last=None;state=None
+    for step in range(max_iterations):
+        best=None;rows=[]
+        proposals=tuple(islice(candidates(current,context),max_candidates+1))
+        if len(proposals)>max_candidates:raise ValueError("candidate budget exceeded")
+        for i,(res,dims,rank) in enumerate(proposals):
+            if res.complex.nsites!=initial.complex.nsites:raise ValueError("physical site space changed")
+            rep=EnergeticSheafRepresentation.predict(model,res,describe(res,dims,context),dims,latent_rank=rank)
+            s=rep.solve(sources(rep));errors=dict(audit(rep,s))
+            if "solver_residual" in errors or "chain_defect" in errors:raise ValueError("reserved audit keys")
+            errors["solver_residual"]=s["residual"]
+            d=rep.sheaf().dual_chain.validate()
+            errors["chain_defect"]=max((v["absolute"] for v in d.values()),default=0.)
+            ok=all(k in errors and math.isfinite(errors[k]) and 0<=errors[k]<=t for k,t in tolerances.items())
+            # A work proxy by default; measured cost callback may override.
+            c=float(cost(rep,s) if cost else s["stiffness"].nnz)
+            if not math.isfinite(c) or c<0:raise ValueError("invalid candidate cost")
+            violation=sum(max(0.,errors.get(k,math.inf)/max(t,1e-30)-1) if math.isfinite(errors.get(k,math.inf)) and errors.get(k,0.)>=0 else math.inf for k,t in tolerances.items())
+            score=(not ok,violation,c,i)
+            rows.append(dict(key=key(rep),errors=errors,cost=c,accepted=ok))
+            if best is None or score<best[0]:best=(score,rep,s,ok)
+        if best is None:raise ValueError("no candidate representation")
+        _,rep,state,ok=best;last=rep
+        change=delta(rep,previous) if previous is not None else math.inf
+        old=state["stalks"]
+        state_change=math.inf if set(old)!=set(context) or any(old[k].shape!=context[k].shape for k in old) else max((float(np.linalg.norm(v-context[k])/max(1.,np.linalg.norm(v))) for k,v in old.items()),default=0.)
+        stable=stable+1 if ok and change<=representation_tol and state_change<=state_tol else 0
+        history.append(dict(step=step,selected=key(rep),audited=ok,state_change=state_change,representation_change=change,candidates=rows))
+        if stable>=stable_steps:return EnergeticSheafResult(rep,state,True,tuple(history),"audited joint fixed point")
+        if previous is not None and key(previous)!=key(rep):
+            seen.add(key(previous))
+            if key(rep) in seen:return EnergeticSheafResult(rep,state,False,tuple(history),"representation cycle")
+        context={k:(1-feedback)*context[k]+feedback*v if k in context and context[k].shape==v.shape else v.copy() for k,v in old.items()}
+        current=rep.resolution;previous=rep
+    return EnergeticSheafResult(last,state,False,tuple(history),"iteration limit or independent audit failed")

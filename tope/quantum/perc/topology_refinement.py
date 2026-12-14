@@ -147,3 +147,89 @@ class GroupedOmissionCalibration:
             b,t=predictor(c,state,electronic)
             return {s:self.inflate(v) for s,v in b.items()},self.inflate(t)
         return evaluate
+
+
+@dataclass(frozen=True)
+class EnergeticSheafRepresentation:
+    """Joint R=(C, partial, F, T, G, p, r, f) plus physical weights.
+
+    The validated base chain and sheaf differential are generated from
+    the resolution's closure and the supplied restriction maps. Local
+    metric matrices and weights are immutable numerical snapshots.
+    """
+    resolution: Representation
+    stalk_dims: dict
+    restrictions: dict
+    metrics: dict
+    weights: dict
+    latent_rank: int
+    def __post_init__(self):
+        import numpy as np
+        from types import MappingProxyType
+        from .complex import CellMetric
+        from .hierarchical_incidence import CellularSheaf
+        cells=self.resolution.complex.closure
+        if set(self.stalk_dims)!=cells or set(self.metrics)!=cells or set(self.weights)!=cells or not 1<=self.latent_rank<=self.resolution.rank or any(int(d)!=d or d<self.latent_rank for d in self.stalk_dims.values()):raise ValueError("invalid joint sheaf representation")
+        def frozen(A):
+            x=np.array(A,dtype=float,copy=True);x.setflags(write=False);return x
+        G={c:frozen(v) for c,v in self.metrics.items()}
+        for c,v in G.items():
+            if v.shape!=(self.stalk_dims[c],)*2:raise ValueError("local metric shape mismatch")
+            CellMetric(v,self.stalk_dims[c])
+        W={c:float(v) for c,v in self.weights.items()}
+        if any(not math.isfinite(v) or v<=0 for v in W.values()):raise ValueError("positive physical strengths required")
+        T={k:frozen(v) for k,v in self.restrictions.items()}
+        CellularSheaf(self.resolution.complex.chain_complex(),self.stalk_dims,T)
+        for name,value in (("stalk_dims",dict(self.stalk_dims)),("restrictions",T),("metrics",G),("weights",W)):
+            object.__setattr__(self,name,MappingProxyType(value))
+    @property
+    def complex(self):return self.resolution.complex
+    @property
+    def chain(self):return self.complex.chain_complex()
+    def sheaf(self):
+        from .hierarchical_incidence import CellularSheaf
+        return CellularSheaf(self.chain,self.stalk_dims,self.restrictions)
+    def hodge(self,rank,**options):
+        """Matrix-free dual-chain Hodge; dual metrics are inverse local cochain G."""
+        import numpy as np
+        from scipy import sparse
+        from .complex import MatrixFreeHodge,OperatorMetric
+        sh=self.sheaf()
+        metrics={k:OperatorMetric(sparse.block_diag([np.linalg.inv(self.metrics[c]) for c in group],format="csr"),lower_bound=min(1/np.linalg.eigvalsh(self.metrics[c])[-1] for c in group)) for k,group in enumerate(sh.labels) if group}
+        return MatrixFreeHodge(sh.dual_chain,rank,metrics,**options)
+    def stiffness(self,*,max_nnz=1000000):
+        """Assemble sparse energetic Hessian in original stalk coordinates."""
+        import numpy as np
+        from scipy import sparse as sp
+        cells=tuple(sorted(self.complex.closure,key=lambda c:(len(c),c)))
+        off={};n=0
+        for c in cells:off[c]=slice(n,n+self.stalk_dims[c]);n+=self.stalk_dims[c]
+        K=sp.block_diag([self.metrics[c] for c in cells],format="csr")
+        for (f,c),T in self.restrictions.items():
+            if c not in self.complex.active:continue
+            d=self.stalk_dims[c];a,b=np.nonzero(T)
+            A=sp.csr_matrix((np.r_[np.ones(d),-T[a,b]],(np.r_[np.arange(d),a],np.r_[np.arange(off[c].start,off[c].stop),b+off[f].start])),shape=(d,n))
+            K=K+self.weights[c]*(A.T@A)
+            if K.nnz>max_nnz:raise ValueError("energetic sheaf fill budget exceeded")
+        if K.nnz>max_nnz:raise ValueError("energetic sheaf fill budget exceeded")
+        return K,off
+    def solve(self,sources,*,rtol=1e-10,max_nnz=1000000):
+        import numpy as np
+        from scipy.sparse.linalg import cg
+        K,off=self.stiffness(max_nnz=max_nnz)
+        if set(sources)!=set(off):raise ValueError("one source per stalk required")
+        values=[]
+        for c,s in off.items():
+            v=np.asarray(sources[c],dtype=float)
+            if v.shape!=(self.stalk_dims[c],) or not np.isfinite(v).all() or (c not in self.complex.active and np.any(v)):raise ValueError("invalid or closure-only source")
+            values.append(v)
+        b=np.concatenate(values);x,info=cg(K,b,rtol=rtol,atol=0.,maxiter=3000)
+        error=float(np.linalg.norm(K@x-b)/max(np.linalg.norm(b),1e-30))
+        if info or not math.isfinite(error) or error>10*rtol:raise RuntimeError("energetic sheaf solve failed")
+        return dict(stalks={c:x[s].copy() for c,s in off.items()},energy=float(.5*x@(K@x)-b@x),residual=error,stiffness=K,source=b)
+    @classmethod
+    def predict(cls,model,resolution,features,stalk_dims,*,latent_rank):
+        with torch.no_grad():
+            T,G,W=model(resolution,features,stalk_dims,latent_rank=latent_rank)
+        convert=lambda d:{k:v.detach().cpu().numpy() for k,v in d.items()}
+        return cls(resolution,stalk_dims,convert(T),convert(G),{k:float(v) for k,v in W.items()},latent_rank)

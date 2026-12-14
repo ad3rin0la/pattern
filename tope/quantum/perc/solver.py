@@ -141,6 +141,10 @@ class PERCSolver:
         from .hierarchical_response import HierarchicalResponse,matrix_free_hodge_response
         return matrix_free_hodge_response(HierarchicalResponse(K,mass=mass,damping=damping),MatrixFreeHodge(chain,rank,metrics,rtol=rtol),sources,omega=omega,shift=shift,rtol=rtol)
 
+    def solve_energetic_sheaf(self,initial,candidates,model,describe,sources,audit,tolerances,**options):
+        from .self_consistent_topology import self_consistent_energetic_sheaf
+        return self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,**options)
+
     def qmmm_resolution(self,z,**options):
         """Construct a native fixed-region energy chart for conservative adaptation."""
         from .qmmm import native_qmmm_resolution
