@@ -247,6 +247,16 @@ the sparse C++ path is the default reference for performance comparisons.
 | [Weighted complementary recursion](tope/quantum/perc/compression/WEIGHTED_COMPLEMENTARY.md) | Shared channels, sparse accumulation, rank continuation |
 | [Schmidt compression](tope/quantum/perc/compression/SCHMIDT_COMPRESSION.md) | Physical operator metric, pair factors and selective multiplet allocation |
 
+#### Arithmetic tensor geometry CCANN (experimental)
+
+[ATG-CCANN architecture and usage](docs/perc_atg_ccann.md) integrates exact
+structural dependency compilation, shared hyperedge CP messages, scalar
+hyperspherical sectors, compatible energetic frames and a matrix-free
+implicit variational sheaf solve. A bounded bridge retains the native
+correlated electronic Hamiltonian and jointly reoptimizes its latent
+stalks. Geometric message costs are planning surrogates, not general
+scaling guarantees; compact execution and molecular calibration remain open.
+
 #### Hybrid hyperspherical–tensor-network PERC (experimental)
 
 [Mathematical conventions, API and validation gates](docs/perc_hyperspherical.md).
