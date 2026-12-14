@@ -119,6 +119,57 @@ def _scalar_factor(fn,x):
     return v
 
 
+@dataclass(frozen=True)
+class BetaPower:
+    """Exact integrable split-coordinate monomial u^a (1-u)^b."""
+    a: float=0.
+    b: float=0.
+    def __call__(self,u):
+        return u.pow(self.a)*(1-u).pow(self.b)
+
+
+@lru_cache(maxsize=2048)
+def _shifted_rule(a,b,order):
+    if a<=0 or b<=0:raise ValueError("nonintegrable angular singularity")
+    x,w=roots_jacobi(order,b-1,a-1)
+    return (x+1)/2,w/w.sum()
+
+
+def _power_matrix(t,ka,kb,fn,like):
+    a,b,k=ka;aa,bb,kk=kb
+    da,db=len(leaves(t[0])),len(leaves(t[1]))
+    p=da/2+(a+aa)/2+fn.a
+    q=db/2+(b+bb)/2+fn.b
+    n=(k-a-b)//2;nn=(kk-aa-bb)//2
+    x,w=_shifted_rule(p,q,max(1,(n+nn+2)//2))
+    u,w=like.new_tensor(x),like.new_tensor(w)
+    A=_radial_coupling(u,1-u,da,db,a,b,n)
+    B=_radial_coupling(u,1-u,da,db,aa,bb,nn)
+    return (w*A*B).sum()*math.exp(betaln(p,q)-betaln(da/2,db/2))
+
+
+def coulomb_subtree_term(tree,relative_subtree,radius,*,total_mass,reduced_mass,charge_product):
+    """Atomic-unit q_i q_j/r_ij when the three Cartesian components of
+    the mass-weighted relative Jacobi vector form a subtree. Product of
+    inverse square-root fractions along ancestors; local beta-shift
+    quadrature treats the integrable Coulomb singularity analytically.
+    Other particle pairs require coordinate recoupling or a fitted operator.
+    """
+    if len(leaves(relative_subtree))!=3 or relative_subtree not in set(nodes(tree)) or min(total_mass,reduced_mass)<=0 or not bool(torch.as_tensor(radius).detach()>0):
+        raise ValueError("invalid aligned Coulomb pair")
+    factors={}
+    def visit(t):
+        if t==relative_subtree:return True
+        if isinstance(t,int):return False
+        if visit(t[0]):
+            factors[t]=BetaPower(-.5,0.);return True
+        if visit(t[1]):
+            factors[t]=BetaPower(0.,-.5);return True
+        return False
+    if not visit(tree):raise ValueError("relative subtree missing")
+    return ProductAngularTerm(factors,charge_product*math.sqrt(reduced_mass/total_mass)/radius)
+
+
 def _node_transfer(bra,ket,t,fn,left,right,quadrature):
     out={}
     proto=next(iter(bra.cores[t].values()))
@@ -136,7 +187,7 @@ def _node_transfer(bra,ket,t,fn,left,right,quadrature):
         da,db=len(leaves(t[0])),len(leaves(t[1]))
         un,wn=_beta_rule(da,db,quadrature)
         u,w=real.new_tensor(un),real.new_tensor(wn)
-        v=_scalar_factor(fn,u)
+        v=None if isinstance(fn,BetaPower) else _scalar_factor(fn,u)
         cache={}
         for ka,A in bra.cores[t].items():
             for kb,B in ket.cores[t].items():
@@ -146,6 +197,8 @@ def _node_transfer(bra,ket,t,fn,left,right,quadrature):
                 if fn is None and a==aa and b==bb:
                     if k!=kk:continue
                     factor=real.new_ones(())
+                elif isinstance(fn,BetaPower):
+                    factor=_power_matrix(t,ka,kb,fn,real)
                 else:
                     for key in (ka,kb):
                         if key not in cache:cache[key]=_local(t,key,u)
