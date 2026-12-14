@@ -90,7 +90,7 @@ def pivoted_columns(source,*,tol=1e-9,max_rank=None,negative_tol=1e-9):
     return DensityFactors(h,tuple(out),source.constant,float(d.max()),float(d.sum()),len(cols),float(d.max())<=tol)
 
 @torch.no_grad()
-def one_body_channels(a):
+def one_body_channels(a,*,fixed_channels=False):
     """Direct O(n)-bond finite-state MPO for sum_{pq,s} a[p,q] c†ps c_qs.
 
     Prefix channels encode an open creation/annihilation at a previous spin
@@ -104,7 +104,7 @@ def one_body_channels(a):
     def states(k):
         if k==0:return ('start',)
         if k==m:return ('done',)
-        return ('start','done',*((i,t) for i in range(k) for t in (0,1) if any(j%2==i%2 and (a[i//2,j//2] if t==0 else a[j//2,i//2])!=0 for j in range(k,m))))
+        return ('start','done',*((i,t) for i in range(k) for t in (0,1) if any(j%2==i%2 and (fixed_channels or (a[i//2,j//2] if t==0 else a[j//2,i//2])!=0) for j in range(k,m))))
     W=[]
     for j in range(m):
         L,R=states(j),states(j+1);x=torch.zeros(len(L),len(R),2,2,dtype=D)

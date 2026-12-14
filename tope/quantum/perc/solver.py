@@ -141,6 +141,14 @@ class PERCSolver:
         from .hierarchical_response import HierarchicalResponse,matrix_free_hodge_response
         return matrix_free_hodge_response(HierarchicalResponse(K,mass=mass,damping=damping),MatrixFreeHodge(chain,rank,metrics,rtol=rtol),sources,omega=omega,shift=shift,rtol=rtol)
 
+    def solve_tensor_energetic_sheaf(self,source,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options):
+        from .electronic import nonlinear_tensor_sheaf_active_space
+        return nonlinear_tensor_sheaf_active_space(source,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options)
+
+    def solve_learned_tensor_energetic_sheaf(self,source,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options):
+        from .electronic import learned_tensor_sheaf
+        return learned_tensor_sheaf(source,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options)
+
     def solve_learned_nonlinear_energetic_sheaf(self,sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options):
         from .electronic import learned_nonlinear_sheaf
         return learned_nonlinear_sheaf(sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options)

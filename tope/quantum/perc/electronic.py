@@ -411,3 +411,31 @@ def learned_nonlinear_sheaf(sector,representation,stalk_dims,sheaf_model,couplin
     out=nonlinear_sheaf_active_space(sector,representation,stalk_dims,maps,G,weights,sources,
         {c:W[c] for c in representation.complex.active},q,beta,**options)
     return {**out,"maps":maps,"metrics":G,"weights":weights,"W":{c:W[c] for c in representation.complex.active},"quartic":q,"beta":beta}
+
+
+def nonlinear_tensor_sheaf_active_space(source,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,*,max_stalk_dofs=512,**options):
+    """Use the existing learned sheaf with the correlated tensor solver."""
+    from .hierarchical_incidence import energetic_sheaf_quadratic
+    from .compression.variational_response import nonlinear_tensor_embedding
+    chart=energetic_sheaf_quadratic(representation,stalk_dims,maps,metrics,weights,sources,max_dofs=max_stalk_dofs)
+    K,b,off=chart["stiffness"],chart["source"],chart["offsets"]
+    if set(couplings)-representation.complex.active or set(quartic)!=set(off) or set(beta)!=set(off):raise ValueError("invalid nonlinear coupling support")
+    if representation.precision!="float64" or representation.fidelity!="dmrg" or representation.spatial_level!=0:raise ValueError("fixed float64 correlated orbital chart required")
+    if set(options)&{"cap","tree"}:raise ValueError("representation owns tensor tree and rank")
+    W=[];q=[];be=[]
+    for c,s in off.items():
+        d=s.stop-s.start
+        v=torch.as_tensor(couplings.get(c,K.new_zeros((d,source.n,source.n)))).to(K)
+        t=torch.as_tensor(quartic[c]).to(K);u=torch.as_tensor(beta[c]).to(K)
+        if v.shape!=(d,source.n,source.n) or t.shape!=(d,) or u.shape!=(d,):raise ValueError("nonlinear stalk dimension mismatch")
+        W.append(v);q.append(t);be.append(u)
+    out=nonlinear_tensor_embedding(source,K,b,torch.cat(W),torch.cat(q),torch.cat(be),cap=representation.rank,tree=representation.tree,**options)
+    return dict(result=out,energy=out.energy,stalks={c:out.stalk_state[s] for c,s in off.items()},tensors=out.tensors,stiffness=K)
+
+def learned_tensor_sheaf(source,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,*,latent_rank,**options):
+    maps,G,weights=sheaf_model(representation,sheaf_features,stalk_dims,latent_rank=latent_rank)
+    W,q,beta=coupling_model(coupling_features,templates)
+    if set(W)!=set(stalk_dims):raise ValueError("one learned coupling chart per stalk required")
+    out=nonlinear_tensor_sheaf_active_space(source,representation,stalk_dims,maps,G,weights,sources,
+        {c:W[c] for c in representation.complex.active},q,beta,**options)
+    return {**out,"maps":maps,"metrics":G,"weights":weights,"W":{c:W[c] for c in representation.complex.active},"quartic":q,"beta":beta}

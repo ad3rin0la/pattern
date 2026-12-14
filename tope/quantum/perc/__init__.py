@@ -191,3 +191,7 @@ __all__ += ["fit_nonlinear_embedding"]
 
 from .electronic import learned_nonlinear_sheaf
 __all__ += ["learned_nonlinear_sheaf"]
+
+from .compression.variational_response import TensorEmbeddingResult, nonlinear_tensor_embedding
+from .electronic import nonlinear_tensor_sheaf_active_space, learned_tensor_sheaf
+__all__ += ["TensorEmbeddingResult","nonlinear_tensor_embedding","nonlinear_tensor_sheaf_active_space","learned_tensor_sheaf"]
