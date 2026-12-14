@@ -375,7 +375,8 @@ def local_ritz_sweep(state,operator,*,sweeps=4,metric_tol=1e-10,
     for _ in range(sweeps):
         before=float(operator.energy(state).detach())
         max_residual=0.
-        for t in (*tuple(nodes(state.tree)),*tuple(reversed(tuple(nodes(state.tree))))):
+        # Optimize root sector weights before leaf updates can zero a sector.
+        for t in (*tuple(reversed(tuple(nodes(state.tree)))),*tuple(nodes(state.tree))):
             keys=tuple(state.cores[t]);shapes=[state.cores[t][k].shape for k in keys]
             sizes=[math.prod(s) for s in shapes];n=sum(sizes)
             if n>local_limit:raise ValueError("local metric budget exceeded")
