@@ -150,7 +150,10 @@ def coupled_active_space(source,representation,couplings,sources,*,target,backen
             if np.iscomplexobj(W) or W.shape!=(len(q),n,n) or not np.isfinite(W).all() or not np.allclose(W,W.transpose(0,2,1),rtol=0,atol=1e-12):raise ValueError("real symmetric spin-free coupling matrices required")
             for j,w in enumerate(W):
                 if np.any(w):V[s.start+j]=np.array(w,dtype=float,copy=True)
+    expected_dim=math.comb(n,(N+M)//2)*math.comb(n,(N-M)//2)
+    if (len(V)+4)*expected_dim*expected_dim>max_operator_elements:raise ValueError("determinant audit workspace cap exceeded")
     row=fci_row(source,target)
+    if not np.isfinite(row["g"]).all():raise ValueError("nonfinite two-electron integrals")
     _,ops,_,dim,_=reference(row)
     ids=ops["energy"].indices
     H0=ops["energy"].matrix.numpy()+float(source.constant)*np.eye(dim)

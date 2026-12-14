@@ -146,6 +146,27 @@ class PERCSolver:
         from .electronic import coupled_active_space
         return coupled_active_space(source,representation,couplings,sources,**options)
 
+    def solve_adaptive_coupled_energetic_sheaf(self,source,initial,candidates,model,describe,couplings,sources,audit,tolerances,*,target,backend="su2",native_kernel=None,inner_options=None,**options):
+        """Outer learned chart adaptation with reciprocal inner stationarity.
+        source is a fixed orthonormal active space. A changing electronic
+        basis needs a separate, audited orbital transport. Couplings are
+        generated per snapshot, in declared common stalk coordinates.
+        """
+        import numpy as np
+        def inner(rep,b,context):
+            kw=dict(inner_options or {})
+            if "initial_stalks" in kw:raise ValueError("outer solver owns initial stalks")
+            initial={c:context[c] if c in context and context[c].shape==(d,) else np.zeros(d) for c,d in rep.stalk_dims.items()} if context else None
+            # Explicitly dispatch the fidelity; fixed FCI is an independent
+            # audit option, while native correlated charts use DMRG rank.
+            if rep.resolution.fidelity!="dmrg":raise ValueError("coupled active-space charts require dmrg fidelity; RHF/RKS adapters are separate")
+            out=self.solve_coupled_energetic_sheaf(source,rep,couplings(rep),b,target=target,backend=backend,native_kernel=native_kernel,initial_stalks=initial,**kw)
+            K,_=rep.stiffness()
+            return dict(stalks=out.stalks,energy=out.energy,residual=max(out.electronic_residual,out.stalk_residual),
+                        stiffness=K,electronic_wavefunction=out.wavefunction.detach().cpu().numpy(),coupled=out,inner_converged=out.converged)
+        if "snapshot_solver" in options:raise ValueError("coupled solver owns inner variational solve")
+        return self.solve_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,snapshot_solver=inner,**options)
+
     def solve_energetic_sheaf(self,initial,candidates,model,describe,sources,audit,tolerances,**options):
         from .self_consistent_topology import self_consistent_energetic_sheaf
         return self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,**options)

@@ -43,7 +43,7 @@ class EnergeticSheafResult:
     history: tuple
     reason: str
 
-def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,*,max_iterations=30,max_candidates=32,state_tol=1e-7,representation_tol=1e-7,stable_steps=2,feedback=.5,cost=None,physical_evaluate=None):
+def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,*,max_iterations=30,max_candidates=32,state_tol=1e-7,representation_tol=1e-7,stable_steps=2,feedback=.5,cost=None,physical_evaluate=None,snapshot_solver=None):
     """Joint learned sheaf solve/refine loop.
 
     candidates(current_resolution, accepted_or_trial_state) yields
@@ -70,7 +70,7 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
         vals += [np.linalg.norm(v-b.restrictions[k])/max(1.,np.linalg.norm(v)) for k,v in a.restrictions.items()]
         vals += [abs(v-b.weights[k])/max(1.,abs(v)) for k,v in a.weights.items()]
         return float(max(vals,default=0.))
-    last=None;state=None
+    last=None;state=None;previous_state=None
     for step in range(max_iterations):
         best=None;rows=[]
         proposals=tuple(islice(candidates(current,context),max_candidates+1))
@@ -80,7 +80,7 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
             physical=None if physical_evaluate is None else physical_evaluate(res,context)
             descriptors=describe(res,dims,context) if physical_evaluate is None else describe(res,dims,context,physical)
             rep=EnergeticSheafRepresentation.predict(model,res,descriptors,dims,latent_rank=rank)
-            s=rep.solve(sources(rep))
+            s=rep.solve(sources(rep)) if snapshot_solver is None else snapshot_solver(rep,sources(rep),context)
             if physical_evaluate is not None:s["physical"]=physical
             errors=dict(audit(rep,s))
             if not errors:raise ValueError("independent audit cannot be empty")
@@ -88,7 +88,7 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
             errors["solver_residual"]=s["residual"]
             d=rep.sheaf().dual_chain.validate()
             errors["chain_defect"]=max((v["absolute"] for v in d.values()),default=0.)
-            ok=all(k in errors and math.isfinite(errors[k]) and 0<=errors[k]<=t for k,t in tolerances.items())
+            ok=bool(s.get("inner_converged",True)) and all(k in errors and math.isfinite(errors[k]) and 0<=errors[k]<=t for k,t in tolerances.items())
             # A work proxy by default; measured cost callback may override.
             c=float(cost(rep,s) if cost else s["stiffness"].nnz)
             if not math.isfinite(c) or c<0:raise ValueError("invalid candidate cost")
@@ -101,6 +101,12 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
         change=delta(rep,previous) if previous is not None else math.inf
         old=state["stalks"]
         state_change=math.inf if set(old)!=set(context) or any(old[k].shape!=context[k].shape for k in old) else max((float(np.linalg.norm(v-context[k])/max(1.,np.linalg.norm(v))) for k,v in old.items()),default=0.)
+        if "electronic_wavefunction" in state:
+            if previous_state is None or "electronic_wavefunction" not in previous_state or previous_state["electronic_wavefunction"].shape!=state["electronic_wavefunction"].shape:
+                state_change=math.inf
+            else:
+                v=state["electronic_wavefunction"];u=previous_state["electronic_wavefunction"]
+                state_change=max(state_change,float(np.sqrt(max(0.,1.-min(1.,abs(np.vdot(u,v))**2)))))
         stable=stable+1 if ok and change<=representation_tol and state_change<=state_tol else 0
         history.append(dict(step=step,selected=key(rep),audited=ok,state_change=state_change,representation_change=change,candidates=rows))
         if stable>=stable_steps:return EnergeticSheafResult(rep,state,True,tuple(history),"audited joint fixed point")
@@ -108,5 +114,5 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
             seen.add(key(previous))
             if key(rep) in seen:return EnergeticSheafResult(rep,state,False,tuple(history),"representation cycle")
         context={k:(1-feedback)*context[k]+feedback*v if k in context and context[k].shape==v.shape else v.copy() for k,v in old.items()}
-        current=rep.resolution;previous=rep
+        current=rep.resolution;previous=rep;previous_state=state
     return EnergeticSheafResult(last,state,False,tuple(history),"iteration limit or independent audit failed")
