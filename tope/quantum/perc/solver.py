@@ -163,6 +163,7 @@ class PERCSolver:
         """
         import numpy as np
         from .electronic import nonlinear_tensor_sheaf_active_space
+        from .compression.variational_response import TensorEmbeddingFailure
         warm={}
         def inner(rep,b,context):
             f,A=coupling_features(rep,context)
@@ -184,9 +185,9 @@ class PERCSolver:
             K,_=rep.stiffness()
             return dict(stalks={c:v.detach().cpu().numpy() for c,v in out["stalks"].items()},energy=float(a.energy),
                         residual=max(a.electronic_residual,a.stalk_residual),stiffness=K,electronic_tensor_model=a.model,nonlinear=a,inner_converged=True)
-        if "snapshot_solver" in options:raise ValueError("tensor outer solver owns inner solve")
+        if set(options)&{"snapshot_solver","reject_inner_exceptions"}:raise ValueError("tensor outer solver owns inner solve and rejection policy")
         if "cost" not in options:options["cost"]=lambda rep,s:float(s["nonlinear"].tangent_parameters+s["nonlinear"].diagnostics["operator_elements"]+s["stiffness"].nnz)
-        return self.solve_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,snapshot_solver=inner,**options)
+        return self.solve_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,snapshot_solver=inner,reject_inner_exceptions=(TensorEmbeddingFailure,),**options)
 
     def solve_adaptive_nonlinear_energetic_sheaf(self,sector,initial,candidates,model,describe,coupling_model,coupling_features,sources,audit,tolerances,*,inner_options=None,**options):
         """Audited discrete chart selection using nonlinear reciprocal states.

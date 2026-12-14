@@ -43,7 +43,7 @@ class EnergeticSheafResult:
     history: tuple
     reason: str
 
-def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,*,max_iterations=30,max_candidates=32,state_tol=1e-7,representation_tol=1e-7,stable_steps=2,feedback=.5,cost=None,physical_evaluate=None,snapshot_solver=None):
+def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,*,max_iterations=30,max_candidates=32,state_tol=1e-7,representation_tol=1e-7,stable_steps=2,feedback=.5,cost=None,physical_evaluate=None,snapshot_solver=None,reject_inner_exceptions=()):
     """Joint learned sheaf solve/refine loop.
 
     candidates(current_resolution, accepted_or_trial_state) yields
@@ -80,7 +80,9 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
             physical=None if physical_evaluate is None else physical_evaluate(res,context)
             descriptors=describe(res,dims,context) if physical_evaluate is None else describe(res,dims,context,physical)
             rep=EnergeticSheafRepresentation.predict(model,res,descriptors,dims,latent_rank=rank)
-            s=rep.solve(sources(rep)) if snapshot_solver is None else snapshot_solver(rep,sources(rep),context)
+            try:s=rep.solve(sources(rep)) if snapshot_solver is None else snapshot_solver(rep,sources(rep),context)
+            except reject_inner_exceptions as exc:
+                rows.append(dict(key=key(rep),accepted=False,reason=str(exc)));continue
             if physical_evaluate is not None:s["physical"]=physical
             errors=dict(audit(rep,s))
             if not errors:raise ValueError("independent audit cannot be empty")
@@ -96,7 +98,11 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
             score=(not ok,violation,c,i)
             rows.append(dict(key=key(rep),errors=errors,cost=c,accepted=ok))
             if best is None or score<best[0]:best=(score,rep,s,ok)
-        if best is None:raise ValueError("no candidate representation")
+        if best is None:
+            if rows:
+                history.append(dict(step=step,selected=None,audited=False,candidates=rows))
+                return EnergeticSheafResult(last,state,False,tuple(history),"all candidate stationary solves rejected")
+            raise ValueError("no candidate representation")
         _,rep,state,ok=best;last=rep
         change=delta(rep,previous) if previous is not None else math.inf
         old=state["stalks"]

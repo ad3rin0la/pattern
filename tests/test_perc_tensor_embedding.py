@@ -25,7 +25,12 @@ def test_correlated_implicit_response():
     torch.testing.assert_close(a.stalk_state,ref.stalk_state,atol=1e-7,rtol=0)
     x=torch.autograd.grad(a.stalk_state.sum(),(b,W,q),retain_graph=True)
     y=torch.autograd.grad(ref.stalk_state.sum(),(b,W,q))
-    for v,u in zip(x,y):torch.testing.assert_close(v,u,atol=2e-6,rtol=1e-5)
+    # Both APIs require symmetric one-body matrices. The determinant
+    # reference reads the lower triangle; compare derivatives only along
+    # physical symmetric perturbations, not unconstrained entries.
+    torch.testing.assert_close(x[0],y[0],atol=2e-6,rtol=1e-5)
+    torch.testing.assert_close((x[1]+x[1].mT)/2,(y[1]+y[1].mT)/2,atol=2e-6,rtol=1e-5)
+    torch.testing.assert_close(x[2],y[2],atol=2e-6,rtol=1e-5)
     energy_grad=torch.autograd.grad(a.energy,b)[0]
     torch.testing.assert_close(energy_grad,-a.stalk_state.detach(),atol=1e-7,rtol=0)
     assert abs(tensor_tree_overlap(a.model,a.model)-1)<1e-12

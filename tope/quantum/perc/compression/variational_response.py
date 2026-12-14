@@ -17,6 +17,9 @@ from .spin_tree import orbital_site,balanced
 from .su2_dmrg import SU2TreeDMRG,D
 from .direct_integrals import IntegralColumns,pivoted_columns,FactorHamiltonian,one_body_channels
 
+class TensorEmbeddingFailure(RuntimeError):
+    """Numerical chart failed stationarity or response audit."""
+
 class TreeChart:
     """Local horizontal coordinates on the fixed-rank tree manifold.
 
@@ -195,7 +198,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
         E=energy(z,params if attached else frozen,chart)
         grad=torch.autograd.grad(E,z,create_graph=attached or stability,retain_graph=True)[0]
         er=float(torch.linalg.vector_norm(grad[:chart.size]).detach());sr=float(torch.linalg.vector_norm(grad[chart.size:]).detach())
-        if max(er,sr)>tol:raise RuntimeError(f"tensor variational stationarity failed: electronic={er:g}, stalk={sr:g}")
+        if max(er,sr)>tol:raise TensorEmbeddingFailure(f"tensor variational stationarity failed: electronic={er:g}, stalk={sr:g}")
         actions=0
         def action(v):
             nonlocal actions
@@ -207,10 +210,12 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
             A=LinearOperator((len(z),len(z)),matvec=action,dtype=np.float64)
             if len(z)==1:lower=float(action(np.ones(1))[0])
             else:
-                ev,U=eigsh(A,k=1,which="SA",tol=min(1e-7,stability_tol*.1),maxiter=max_stability_iterations,v0=np.linspace(1.,2.,len(z)))
+                from scipy.sparse.linalg import ArpackNoConvergence
+                try:ev,U=eigsh(A,k=1,which="SA",tol=min(1e-7,stability_tol*.1),maxiter=max_stability_iterations,v0=np.linspace(1.,2.,len(z)))
+                except ArpackNoConvergence as exc:raise TensorEmbeddingFailure("tangent stability iteration budget exceeded") from exc
                 lower=float(ev[0]);r=np.linalg.norm(A@U[:,0]-lower*U[:,0])
-                if r>max(1e-7,abs(lower)*1e-5):raise RuntimeError("tangent stability Ritz residual failed")
-            if lower<=stability_tol:raise RuntimeError("unstable or rank-singular tangent; refine chart before response")
+                if r>max(1e-7,abs(lower)*1e-5):raise TensorEmbeddingFailure("tangent stability Ritz residual failed")
+            if lower<=stability_tol:raise TensorEmbeddingFailure("unstable or rank-singular tangent; refine chart before response")
         zfinal=z.detach()
         if attached:zfinal=zfinal+_ImplicitAdjoint.apply(grad,action,response_tol,max_response_iterations)
         ee,es,ec=energy(zfinal,params if attached else frozen,chart,details=True)
