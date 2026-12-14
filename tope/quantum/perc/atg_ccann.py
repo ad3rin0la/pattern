@@ -63,7 +63,7 @@ def compiled_linear_messages(columns,features,operators,*,max_entries=100000):
     structural words faithfully describe these linear maps. An exact
     identity of words is not an identity of nonlinear messages.
     """
-    if features.ndim<2 or len(columns)!=len(features) or len(operators)!=len(columns):
+    if not columns or features.ndim<2 or len(columns)!=len(features) or len(operators)!=len(columns):
         raise ValueError("message inventory mismatch")
     pivots,C=exact_operator_basis(columns,max_entries=max_entries)
     if not pivots:
@@ -160,25 +160,17 @@ def sheaf_action(x,metric,weights,source,target):
     """
     y=metric*x
     if len(source):
-        d=(x[target]-x[source])*weights[:,None,None]
+        d=(x[target]-x[source])*weights
         y=y.index_add(0,target,d).index_add(0,source,-d)
     return y
 
 
-def stationary_sheaf(metric,b,weights,source,target,*,tol=1e-9,maxiter=500):
-    """Jacobi-preconditioned matrix-free CG; stationary energy envelope.
-    No differentiation through iterations. Returned latent states are
-    detached: differentiate energy, not state-dependent observables.
-    """
-    if metric.shape!=b.shape or (metric.detach()<=0).any() or (weights.detach()<0).any():
-        raise ValueError("positive metric and nonnegative strengths required")
-    if tol<=0 or maxiter<1:raise ValueError("invalid CG controls")
+def _cg(metric,b,weights,source,target,tol,maxiter):
     with torch.no_grad():
         m=metric.detach();rhs=b.detach();w=weights.detach()
         d=m.clone()
         if len(source):
-            z=w[:,None,None].expand(-1,*m.shape[1:])
-            d=d.index_add(0,source,z).index_add(0,target,z)
+            d=d.index_add(0,source,w).index_add(0,target,w)
         x=torch.zeros_like(rhs);r=rhs.clone();z=r/d;p=z.clone()
         rz=(r*z).sum();scale=max(1.,float(rhs.norm()))
         it=0
@@ -194,8 +186,45 @@ def stationary_sheaf(metric,b,weights,source,target,*,tol=1e-9,maxiter=500):
         residual=float((sheaf_action(x,m,w,source,target)-rhs).norm())/scale
         if not math.isfinite(residual) or residual>tol:
             raise RuntimeError("ATG sheaf stationarity failed: "+str(residual))
-    energy=.5*(x*sheaf_action(x,metric,weights,source,target)).sum()-(b*x).sum()
-    return energy,x,residual,it+1
+    return x,residual,it+1
+
+
+class _ImplicitSheaf(torch.autograd.Function):
+    """Implicit adjoint of Kx=b, with differentiable adjoint solve.
+    No unrolled CG tape; higher derivatives follow the same fixed chart.
+    """
+    @staticmethod
+    def forward(ctx,metric,b,weights,source,target,tol,maxiter):
+        x,res,it=_cg(metric,b,weights,source,target,tol,maxiter)
+        ctx.save_for_backward(metric,weights,source,target,x)
+        ctx.tol=tol;ctx.maxiter=maxiter
+        diagnostics=b.new_tensor([res,it])
+        ctx.mark_non_differentiable(diagnostics)
+        return x,diagnostics
+
+    @staticmethod
+    def backward(ctx,grad_x,grad_diag):
+        metric,weights,source,target,x=ctx.saved_tensors
+        if grad_x is None:
+            return None,None,None,None,None,None,None
+        y,_=_ImplicitSheaf.apply(metric,grad_x,weights,source,target,ctx.tol,ctx.maxiter)
+        edge=-(y[target]-y[source])*(x[target]-x[source])
+        return -x*y,y,edge,None,None,None,None
+
+
+def stationary_sheaf(metric,b,weights,source,target,*,tol=1e-9,maxiter=500):
+    """Matrix-free SPD solve and differentiable stationary energy.
+    Implicit adjoint supports force training on a fixed smooth chart.
+    Every forward/adjoint solve independently audits its residual.
+    """
+    if (metric.shape!=b.shape or weights.shape!=(len(source),*b.shape[1:])
+        or not torch.isfinite(metric).all() or not torch.isfinite(b).all() or not torch.isfinite(weights).all()
+        or (metric.detach()<=0).any() or (weights.detach()<0).any()):
+        raise ValueError("positive metric and nonnegative strengths required")
+    if tol<=0 or maxiter<1:raise ValueError("invalid CG controls")
+    x,diag=_ImplicitSheaf.apply(metric,b,weights,source,target,tol,maxiter)
+    energy=-.5*(b*x).sum()
+    return energy,x,float(diag[0]),int(diag[1])
 
 
 class ATGCCANN(nn.Module):
@@ -271,18 +300,21 @@ class ATGCCANN(nn.Module):
         metric=torch.nn.functional.softplus(self.metric(context).reshape(shape))+self.metric_floor
         # Only active cofaces couple; closure-only cells have zero load.
         # Full latent space is retained for a stationary smooth chart.
-        strength=torch.nn.functional.softplus(self.strength).mean()
-        edge_weights=w[g]*strength
+        strength=torch.nn.functional.softplus(self.strength)
+        edge_weights=w[g,None,None]*strength[None,:,None]*gate[g]*gate[f]
         Es,x,residual,iterations=stationary_sheaf(metric,source,edge_weights,f,g,tol=tol,maxiter=maxiter)
         U=shared_frames(self.frames(radial).reshape(n,self.sectors,self.rank,self.rank))
         decoded=(U@x[...,None]).squeeze(-1)
-        # Readout of live source, not detached state. Es already contains
-        # stationary response. Additional x-dependent energy would require
-        # reoptimization or implicit response.
+        # Shared hyperedge broadcast in the common latent chart, then decode
+        # at each site; count every active cell only once per participant.
+        site_latent=x.new_zeros((plan.nsites,self.sectors,self.rank)).index_add(0,s,w[t,None,None]*gate[t]*x[t])
+        site_states=(U[:plan.nsites]@site_latent[...,None]).squeeze(-1)
+        # Es is a stationary response energy. Any additional x-dependent
+        # variational term must be included in the stationary objective.
         E=self.atomic(features).sum()+Es+(source*self.readout).sum()
         if baseline is not None:E=E+baseline(positions)
         transmitted=(gate.detach()!=0).sum(-1)
-        report=dict(energy=E,sheaf_energy=Es,states=decoded,latent=x,frames=U,
+        report=dict(energy=E,sheaf_energy=Es,states=decoded,site_states=site_states,latent=x,frames=U,
                     source=source,gates=gate,spectral_features=spec,
                     cell_weights=w,residual=residual,iterations=iterations,
                     geometric_cost=(cost[:,None,None]*gate*w[:,None,None]).sum(),
