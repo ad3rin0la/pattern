@@ -37,3 +37,31 @@ def grouped_bilinear(left,right,weights,indices,noutputs,*,block=4096):
     for a,b,w,i in zip(left.split(block),right.split(block),weights.split(block),indices.split(block)):
         out=out.index_add(0,i,torch.bmm(a,b)*w[:,None,None])
     return out
+
+
+class DeviceHodge:
+    """Matrix-free real diagonal-metric Hodge action via device COO kernels.
+
+    Construction uses validated CPU chain metadata; repeated applications
+    stay on the chosen device. General SPD metrics use CPU HodgeOperator.
+    No claim of device-native homology or GPU projection bases.
+    """
+    def __init__(self,chain,rank,metrics=None,*,device="cpu",dtype=torch.float64,block=65536):
+        import numpy as np
+        from .complex import HodgeOperator
+        if dtype not in (torch.float32,torch.float64) or block<1:raise ValueError("real float precision and positive block required")
+        h=HodgeOperator(chain,rank,metrics)
+        if any(m.diagonal is None for m in h.metrics.values()):raise ValueError("device Hodge currently requires diagonal metrics")
+        self.n=h.n;self.device=torch.device(device);self.dtype=dtype;self.block=block
+        def prepare(k,B):
+            A=B.tocoo()
+            lo=h.metrics[k-1].C;hi=h.metrics[k].C
+            v=A.data.astype(float)*lo[A.row]/hi[A.col]
+            return (torch.as_tensor(np.array(A.row),dtype=torch.long,device=device),torch.as_tensor(np.array(A.col),dtype=torch.long,device=device),torch.as_tensor(v,dtype=dtype,device=device),A.shape)
+        self.down=prepare(rank,h.down);self.up=prepare(rank+1,h.up)
+    def _apply(self,A,x,transpose=False):
+        r,c,v,shape=A
+        return incidence_apply(r,c,v,x,shape[0],transpose=transpose,ncols=shape[1],block=self.block)
+    def apply(self,x):
+        if x.ndim<1 or x.shape[0]!=self.n or x.device!=self.down[0].device or x.dtype!=self.dtype:raise ValueError("incompatible device Hodge input")
+        return self._apply(self.down,self._apply(self.down,x),True)+self._apply(self.up,self._apply(self.up,x,True))

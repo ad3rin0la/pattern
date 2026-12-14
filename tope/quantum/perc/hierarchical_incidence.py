@@ -156,5 +156,27 @@ class CellularSheaf:
     def coboundary(self,k):
         return self.dual_chain.boundary(k+1).T.tocsr()
     def hodge(self,rank,metrics=None,**options):
+        """Hodge with explicitly supplied dual-chain metrics.
+
+        Returned HodgeOperator acts in whitened DUAL coordinates; to use
+        sheaf cochains use hodge_cochains below.
+        """
         from .complex import HodgeOperator
         return HodgeOperator(self.dual_chain,rank,metrics,**options)
+
+    def hodge_cochains(self,rank,metrics=None,**options):
+        """Whitened sheaf cochain Hodge with supplied SPD cochain metrics.
+
+        Dual-chain G^-1 whitening differs by an orthogonal frame for
+        non-diagonal metrics. This method returns the dual-coordinate
+        operator and explicitly maps cochains to dual via G.
+        """
+        import numpy as np
+        from .complex import CellMetric,HodgeOperator
+        metrics={} if metrics is None else metrics
+        if set(metrics)-set(range(len(self.dual_chain.dims))):raise ValueError('unknown metric rank')
+        M={k:CellMetric(v,self.dual_chain.dim(k),max_dense=options.get('max_dense',2048)) for k,v in metrics.items()}
+        inverse={k:1/v.diagonal if v.diagonal is not None else v.solve(np.eye(v.n)) for k,v in M.items()}
+        op=HodgeOperator(self.dual_chain,rank,inverse,**options)
+        metric=M.get(rank,CellMetric(np.ones(self.dual_chain.dim(rank)),self.dual_chain.dim(rank)))
+        return op,metric.apply,metric.solve

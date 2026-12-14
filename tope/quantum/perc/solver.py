@@ -129,6 +129,13 @@ class PERCSolver:
             return nonlinear_response(engine,sources,vertices,frequencies=frequencies,shift=shift,rtol=rtol)
         return engine.solve(sources,shift=shift,rtol=rtol)
 
+    def solve_hodge_response(self,K,sources,*,chain,rank,metrics=None,mass=None,damping=None,coarse=None,omega=0.,shift=0.,rtol=1e-9,max_dense=2048):
+        """Hodge-resolved full physical response in whitened coordinates."""
+        from .complex import HodgeOperator
+        from .hierarchical_response import HierarchicalResponse,hodge_response
+        h=HodgeOperator(chain,rank,metrics,max_dense=max_dense)
+        return hodge_response(HierarchicalResponse(K,mass=mass,damping=damping,coarse=coarse),h,sources,omega=omega,shift=shift,rtol=rtol)
+
     def qmmm_resolution(self,z,**options):
         """Construct a native fixed-region energy chart for conservative adaptation."""
         from .qmmm import native_qmmm_resolution

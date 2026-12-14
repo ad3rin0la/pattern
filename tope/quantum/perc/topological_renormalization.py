@@ -17,3 +17,66 @@ def schur_reduce(operator,source,keep):
         out[list(k)]=x;out[list(d)]=z
         return out
     return Akk-Akd@X,b[list(k)]-Akd@y,lift
+
+
+def chain_map_defect(fine,coarse,maps,*,atol=1e-9,rtol=1e-9):
+    """Audit P_(k-1) B_k = B'_k P_k on every rank."""
+    from .complex import ChainComplex
+    from scipy import sparse
+    if not isinstance(fine,ChainComplex) or not isinstance(coarse,ChainComplex) or len(fine.dims)!=len(coarse.dims) or len(maps)!=len(fine.dims):raise ValueError("incompatible chain maps")
+    if not np.isfinite([atol,rtol]).all() or min(atol,rtol)<0:raise ValueError("invalid tolerance")
+    P=tuple(sparse.csr_matrix(A) for A in maps)
+    if any(A.shape!=(coarse.dim(k),fine.dim(k)) or not np.isfinite(A.data).all() for k,A in enumerate(P)):raise ValueError("invalid chain map shape")
+    errors={}
+    for k in range(1,len(P)):
+        A=P[k-1]@fine.boundary(k);B=coarse.boundary(k)@P[k]
+        e=float(sparse.linalg.norm(A-B));scale=max(float(sparse.linalg.norm(A)),float(sparse.linalg.norm(B)))
+        errors[k]=dict(absolute=e,passed=e<=atol+rtol*scale)
+    return dict(passed=all(v["passed"] for v in errors.values()),ranks=errors)
+
+def chain_reduce(chain,*,max_pairs=1,pivot_tol=1e-10,tol=1e-8,max_dense=512):
+    """Bounded algebraic cancellation over R with an audited contraction.
+
+    Cancels nonzero boundary pivots; maintains P,I,H with PI=1 and
+    1-IP=BH+HB. This preserves real homology, not necessarily local
+    geometry, physical energy, integral torsion or filtration.
+    Dense reference only; rejects excessive homotopy residuals.
+    """
+    from .complex import ChainComplex
+    if not isinstance(chain,ChainComplex) or max_pairs<0 or max(chain.dims)>max_dense or not np.isfinite([pivot_tol,tol]).all() or min(pivot_tol,tol)<=0:
+        raise ValueError("invalid chain reduction controls")
+    chain.validate();n=len(chain.dims);current=chain
+    P=[np.eye(d) for d in chain.dims];I=[np.eye(d) for d in chain.dims]
+    H=[np.zeros((chain.dim(k+1),chain.dim(k))) for k in range(n)]
+    moves=[]
+    for _ in range(max_pairs):
+        best=None
+        for k in range(1,n):
+            A=current.boundary(k).toarray()
+            if A.size:
+                i,j=np.unravel_index(np.argmax(np.abs(A)),A.shape);v=float(A[i,j])
+                if abs(v)>pivot_tol and (best is None or abs(v)>abs(best[3])):best=(k,int(i),int(j),v)
+        if best is None:break
+        k,i,j,v=best;B=current.boundary(k).toarray().astype(float)
+        left=np.delete(np.arange(current.dim(k-1)),i);right=np.delete(np.arange(current.dim(k)),j)
+        p=[np.eye(d) for d in current.dims];q=[np.eye(d) for d in current.dims]
+        p[k-1]=p[k-1][left];p[k-1][:,i]=-B[left,j]/v
+        q[k-1]=q[k-1][:,left]
+        p[k]=p[k][right];q[k]=q[k][:,right];q[k][j,:]=-B[i,right]/v
+        h=np.zeros((current.dim(k),current.dim(k-1)));h[j,i]=1/v
+        H[k-1]+=I[k]@h@P[k-1]
+        P=[a@b for a,b in zip(p,P)];I=[a@b for a,b in zip(I,q)]
+        D={l:p[l-1]@current.boundary(l)@q[l] for l in range(1,n)}
+        current=ChainComplex([a.shape[0] for a in p],D,atol=tol,rtol=tol)
+        moves.append((k,i,j,v))
+    reports=[chain_map_defect(chain,current,P,atol=tol,rtol=tol),chain_map_defect(current,chain,I,atol=tol,rtol=tol)]
+    residual=[]
+    for k in range(n):
+        original=np.eye(chain.dim(k));lhs=original-I[k]@P[k]
+        rhs=chain.boundary(k+1)@H[k]
+        if k:rhs=rhs+H[k-1]@chain.boundary(k)
+        e=float(np.linalg.norm(lhs-rhs));pi=float(np.linalg.norm(P[k]@I[k]-np.eye(current.dim(k))))
+        residual.append((e,pi))
+        if max(e,pi)>tol*max(1.,np.linalg.norm(lhs),np.linalg.norm(rhs)):raise RuntimeError("chain contraction homotopy failed")
+    if not all(r["passed"] for r in reports):raise RuntimeError("chain map failed")
+    return current,tuple(P),tuple(I),tuple(H),dict(moves=tuple(moves),chain_maps=reports,homotopy_residuals=tuple(residual))

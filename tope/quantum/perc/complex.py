@@ -175,10 +175,12 @@ class PERC:
     @classmethod
     def hodge(cls, cells, rank, metrics=None):
         """Weighted Hodge matrix in orthonormalized cochain coordinates."""
+        chain=ChainComplex.simplicial(cells)
+        if not 0<=rank<=chain.max_rank:raise ValueError('invalid Hodge rank')
         metrics = {} if metrics is None else metrics
 
         def normalized_boundary(k):
-            boundary = cls.boundary(cells, k)
+            boundary = chain.boundary(k)
             rows, cols = boundary.shape
             low = np.asarray(metrics.get(k - 1, np.ones(rows)), dtype=float)
             high = np.asarray(metrics.get(k, np.ones(cols)), dtype=float)
@@ -211,6 +213,7 @@ class ChainComplex:
     No generalized incidence is implicitly promoted to a boundary.
     """
     def __init__(self,dims,boundaries,*,atol=1e-10,rtol=1e-10,labels=None):
+        dims=tuple(dims)
         self.dims=tuple(int(n) for n in dims)
         if not self.dims or any(n<0 for n in self.dims) or any(int(n)!=n for n in dims) or not all(isfinite(t) and t>=0 for t in (atol,rtol)):
             raise ValueError("invalid chain dimensions/tolerance")
@@ -234,13 +237,15 @@ class ChainComplex:
     def validate(self):
         reports={}
         for k in range(1,self.max_rank):
-            A,B=self._B[k],self._B[k+1];d=chain_defect(A,B);reports[k]=d
+            A,B=self._B[k],self._B[k+1]
             if A.dtype.kind in "iu" and B.dtype.kind in "iu":
                 # Guard against integer overflow before trusting exact cancellation.
                 bound=int(A.shape[1])*int(np.abs(A.data.astype(object)).max() if A.nnz else 0)*int(np.abs(B.data.astype(object)).max() if B.nnz else 0)
                 if bound>np.iinfo(np.int64).max:raise ValueError("integer chain product may overflow")
-                ok=d["nonzeros"]==0
-            else:ok=d["absolute"]<=self.atol+self.rtol*float(sparse.linalg.norm(A))*float(sparse.linalg.norm(B))
+                d=chain_defect(A,B);ok=d["nonzeros"]==0
+            else:
+                d=chain_defect(A,B);ok=d["absolute"]<=self.atol+self.rtol*float(sparse.linalg.norm(A))*float(sparse.linalg.norm(B))
+            reports[k]=d
             if not ok:raise ValueError(f"chain condition failed at rank {k}: {d}")
         return reports
     @classmethod

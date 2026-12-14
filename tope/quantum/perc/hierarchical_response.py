@@ -144,3 +144,30 @@ def topology_response(K,affinity,sources,*,dofs=1,max_groups=64,vertices=None,fr
     if vertices is None:
         return solver.solve(sources,shift=shift,rtol=rtol)
     return nonlinear_response(solver,sources,vertices,frequencies=frequencies,shift=shift,rtol=rtol)
+
+
+def hodge_response(response,hodge,sources,*,omega=0.,shift=0.,rtol=1e-9,tol=1e-9):
+    """Resolve full physical Green action into Hodge source/output sectors.
+
+    response.K and sources are expressed in Hodge-whitened coordinates.
+    Neither stiffness nor damping is assumed to commute with projections.
+    All three projected sources are solved against the ORIGINAL operator.
+    Returned blocks are actions, not a dense inverse; includes residuals.
+    """
+    from .complex import HodgeOperator
+    if not isinstance(response,HierarchicalResponse) or not isinstance(hodge,HodgeOperator) or response.n!=hodge.n:raise ValueError("compatible validated Hodge and response required")
+    B=np.asarray(sources,dtype=complex)
+    if B.ndim not in (1,2) or B.shape[0]!=response.n or not np.isfinite(B).all():raise ValueError("invalid source")
+    basis=hodge.bases(tol=tol)
+    project=lambda Q,X:Q@(Q.T@X)
+    blocks={};reports={}
+    for b,Q in basis.items():
+        s=project(Q,B)
+        r=response.solve(s,omega=omega,shift=shift,rtol=rtol)
+        reports[b]=r
+        for a,U in basis.items():blocks[a,b]=project(U,r.action)
+    full=response.solve(B,omega=omega,shift=shift,rtol=rtol)
+    total=sum(blocks.values(),np.zeros_like(full.action))
+    error=float(np.linalg.norm(total-full.action)/max(1e-30,np.linalg.norm(full.action)))
+    if error>max(tol*10,rtol*100):raise RuntimeError("Hodge response reconstruction failed")
+    return dict(action=full.action,blocks=blocks,responses=reports,full=full,reconstruction_error=error)
