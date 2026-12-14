@@ -119,12 +119,45 @@ def _scalar_factor(fn,x):
     return v
 
 
+def _node_transfer(bra,ket,t,fn,left,right,quadrature):
+    out={}
+    proto=next(iter(bra.cores[t].values()))
+    # Match device/dtype for contraction; quadrature stays real.
+    real=proto.real
+    if isinstance(t,int):
+        x=real.new_tensor([-1.,1.])
+        v=_scalar_factor(fn,x)
+        for a,A in bra.cores[t].items():
+            for b,B in ket.cores[t].items():
+                if fn is None and a!=b:continue
+                m=(x.pow(a+b)*v).mean()
+                out[a,b]=A.conj()[:,None]*B[None,:]*m
+    else:
+        da,db=len(leaves(t[0])),len(leaves(t[1]))
+        un,wn=_beta_rule(da,db,quadrature)
+        u,w=real.new_tensor(un),real.new_tensor(wn)
+        v=_scalar_factor(fn,u)
+        cache={}
+        for ka,A in bra.cores[t].items():
+            for kb,B in ket.cores[t].items():
+                a,b,k=ka;aa,bb,kk=kb
+                L=left.get((a,aa));R=right.get((b,bb))
+                if L is None or R is None:continue
+                if fn is None and a==aa and b==bb:
+                    if k!=kk:continue
+                    factor=real.new_ones(())
+                else:
+                    for key in (ka,kb):
+                        if key not in cache:cache[key]=_local(t,key,u)
+                    factor=(w*v*cache[ka]*cache[kb]).sum()
+                z=torch.einsum("ijm,ip,jq,pqn->mn",A.conj(),L,R,B)*factor
+                out[k,kk]=out.get((k,kk),0)+z
+
+    return out
+
+
 def overlap_blocks(bra,ket,term=None,*,quadrature=32):
-    """Return root degree-pair scalar contractions for a product operator.
-    Identity uses exact local orthogonality when child degrees match.
-    Nonidentity quadrature must be converged by caller. Complexity depends
-    on local block pairs and ranks, not product Hilbert-space dimension.
-    """
+    """Contract one product operator without enumerating global harmonics."""
     if bra.tree!=ket.tree or quadrature<1:
         raise ValueError("shared tree and positive quadrature required")
     tree=bra.tree
@@ -132,40 +165,9 @@ def overlap_blocks(bra,ket,term=None,*,quadrature=32):
     if set(factors)-set(nodes(tree)):raise ValueError("operator outside tree")
     env={}
     for t in nodes(tree):
-        out={}
-        fn=factors.get(t)
-        proto=next(iter(bra.cores[t].values()))
-        # Match device/dtype for contraction; quadrature stays real.
-        real=proto.real
-        if isinstance(t,int):
-            x=real.new_tensor([-1.,1.])
-            v=_scalar_factor(fn,x)
-            for a,A in bra.cores[t].items():
-                for b,B in ket.cores[t].items():
-                    if fn is None and a!=b:continue
-                    m=(x.pow(a+b)*v).mean()
-                    out[a,b]=A.conj()[:,None]*B[None,:]*m
-        else:
-            da,db=len(leaves(t[0])),len(leaves(t[1]))
-            un,wn=_beta_rule(da,db,quadrature)
-            u,w=real.new_tensor(un),real.new_tensor(wn)
-            v=_scalar_factor(fn,u)
-            cache={}
-            for ka,A in bra.cores[t].items():
-                for kb,B in ket.cores[t].items():
-                    a,b,k=ka;aa,bb,kk=kb
-                    L=env[t[0]].get((a,aa));R=env[t[1]].get((b,bb))
-                    if L is None or R is None:continue
-                    if fn is None and a==aa and b==bb:
-                        if k!=kk:continue
-                        factor=real.new_ones(())
-                    else:
-                        for key in (ka,kb):
-                            if key not in cache:cache[key]=_local(t,key,u)
-                        factor=(w*v*cache[ka]*cache[kb]).sum()
-                    z=torch.einsum("ijm,ip,jq,pqn->mn",A.conj(),L,R,B)*factor
-                    out[k,kk]=out.get((k,kk),0)+z
-        env[t]=out
+        L=R=None
+        if not isinstance(t,int):L,R=env[t[0]],env[t[1]]
+        env[t]=_node_transfer(bra,ket,t,factors.get(t),L,R,quadrature)
     return {key:v.squeeze() for key,v in env[tree].items()}
 
 
@@ -365,3 +367,48 @@ def local_ritz_sweep(state,operator,*,sweeps=4,metric_tol=1e-10,
     stationarity=math.sqrt(sum(float(v.norm().square()) for v in g if v is not None))
     return state,dict(history=history,local_residual=max_residual,
                       gradient_residual=stationarity,converged=stationarity<=residual_tol)
+
+
+class SharedAngularOperator(AngularOperator):
+    """Exact sparse tree-operator channel DAG compiled from product terms.
+    Each unique (child channel IDs, local factor identity) is contracted
+    once per matrix element; repeated complementary subtrees share their
+    environments. Coefficients remain live at the root. This is exact
+    structural compression, not automatic numerical low-rank fitting.
+    """
+    def __init__(self,tree,terms=(),*,kinetic_scale=0.,quadrature=32):
+        super().__init__(terms,kinetic_scale=kinetic_scale,quadrature=quadrature)
+        self.tree=tree;self.channels={t:[] for t in nodes(tree)}
+        self.root_terms=[]
+        index={t:{} for t in nodes(tree)}
+        for term in (ProductAngularTerm({}),*self.terms):
+            if set(term.factors)-set(self.channels):raise ValueError("operator outside tree")
+            ch={}
+            for t in nodes(tree):
+                fn=term.factors.get(t)
+                left,right=(None,None) if isinstance(t,int) else (ch[t[0]],ch[t[1]])
+                key=(left,right,id(fn))
+                if key not in index[t]:
+                    index[t][key]=len(self.channels[t])
+                    self.channels[t].append((left,right,fn))
+                ch[t]=index[t][key]
+            self.root_terms.append((ch[tree],term.coefficient))
+        self.channel_count=sum(map(len,self.channels.values()))
+
+    def matrix_element(self,a,b):
+        if a.tree!=self.tree or b.tree!=self.tree:raise ValueError("operator tree mismatch")
+        env={}
+        for t in nodes(self.tree):
+            values=[]
+            for l,r,fn in self.channels[t]:
+                L=R=None
+                if not isinstance(t,int):L,R=env[t[0]][l],env[t[1]][r]
+                values.append(_node_transfer(a,b,t,fn,L,R,self.quadrature))
+            env[t]=values
+        root=env[self.tree];identity=root[self.root_terms[0][0]]
+        zero=a.parameters()[0].new_zeros(())
+        d=len(leaves(self.tree))
+        out=sum((v.squeeze()*casimir(d,k)*self.kinetic_scale for (k,kk),v in identity.items() if k==kk),zero)
+        for i,c in self.root_terms[1:]:
+            out=out+c*sum((v.squeeze() for v in root[i].values()),zero)
+        return out
