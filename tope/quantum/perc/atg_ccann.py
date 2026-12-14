@@ -322,11 +322,13 @@ class ATGCCANN(nn.Module):
         site_states=(U[:plan.nsites]@site_latent[...,None]).squeeze(-1)
         # Es is a stationary response energy. Any additional x-dependent
         # variational term must be included in the stationary objective.
-        E=self.atomic(features).sum()+Es+(source*self.readout).sum()
-        if baseline is not None:E=E+baseline(positions)
+        extra=self.atomic(features).sum()+(source*self.readout).sum()
+        if baseline is not None:extra=extra+baseline(positions)
+        E=extra+Es
         transmitted=(gate.detach()!=0).sum(-1)
         report=dict(energy=E,sheaf_energy=Es,states=decoded,site_states=site_states,latent=x,frames=U,
-                    source=source,gates=gate,spectral_features=spec,
+                    source=source,metric=metric,edge_weights=edge_weights,extra_energy=extra,
+                    gates=gate,spectral_features=spec,
                     cell_weights=w,residual=residual,iterations=iterations,
                     geometric_cost=(cost[:,None,None]*gate*w[:,None,None]).sum(),
                     active_coefficients=int((transmitted*(w.detach()!=0)[:,None]).sum()),
@@ -397,3 +399,56 @@ class ATGPhysicalCCANN(nn.Module):
         out=self(z,positions,masses,plan,**options)
         force=-torch.autograd.grad(out["energy"],positions,create_graph=create_graph)[0]
         return out,force
+
+
+def spectral_push_forward(features,source,target,maps,target_count,degrees,allowed_changes):
+    """Typed spectral transport for caller-supplied intertwiners.
+    features[cell,K,fiber,channel], maps[edge,Kout,Kin,outfiber,infiber].
+    Degree selection is exact; full SO(3)/SO(d) intertwiner validity must
+    be established by the caller. Complex features are supported.
+    """
+    if features.ndim!=4 or maps.ndim!=5 or maps.shape[0]!=len(source) or len(source)!=len(target):
+        raise ValueError("spectral edge/fiber shape mismatch")
+    if maps.shape[1:3]!=(len(degrees),len(degrees)) or features.shape[1]!=len(degrees):
+        raise ValueError("degree shape mismatch")
+    d=torch.as_tensor(degrees,device=maps.device)
+    mask=spectral_mask(d,allowed_changes)
+    dtype=torch.promote_types(features.dtype,maps.dtype)
+    v=torch.einsum("eklai,elih->ekah",(maps*mask[None,:,:,None,None]).to(dtype),features[source].to(dtype))
+    return v.new_zeros((target_count,*v.shape[1:])).index_add(0,target,v)
+
+
+def native_tensor_parameters(report,plan,couplings,quartic,beta,*,max_dofs=512):
+    """Bounded bridge to existing nonlinear SU(2) tensor embedding and
+    coupled_molecular_forces. K,b describe the SAME ATG sheaf quadratic.
+    The native solver jointly reoptimizes electronic tensors and latent x;
+    do not add the independently minimized quadratic energy again.
+    Caller supplies physical moving-frame one-body coupling templates in
+    compatible units. No electronic Hamiltonian replacement.
+    """
+    m=report["metric"];b=report["source"];w=report["edge_weights"]
+    nc,ns,nr=m.shape;d=ns*nr
+    if nc*d>max_dofs:raise ValueError("native dense stalk budget exceeded")
+    if couplings.ndim!=5 or couplings.shape[:3]!=m.shape or couplings.shape[-1]!=couplings.shape[-2] or quartic.shape!=m.shape or beta.shape!=m.shape:
+        raise ValueError("native coupling chart mismatch")
+    _,_,_,f,g=plan.indices(m.device)
+    D=m.new_zeros((len(f),nc))
+    if len(f):
+        i=torch.arange(len(f),device=m.device);D[i,g]=1;D[i,f]=-1
+    eye=torch.eye(d,dtype=m.dtype,device=m.device)
+    K=torch.diag(m.flatten())+torch.einsum("ec,ef,ea,ab->cafb",D,D,w.reshape(len(f),d),eye).reshape(nc*d,nc*d)
+    gate=report["cell_weights"][:,None,None]*report["gates"]
+    W=couplings*gate[...,None,None]
+    return dict(K=K,b=b.flatten(),W=W.reshape(nc*d,*W.shape[-2:]),
+                quartic=quartic.flatten(),beta=beta.flatten(),extra_energy=report["extra_energy"])
+
+
+def solve_atg_tensor_embedding(source,report,plan,couplings,quartic,beta,*,max_dofs=512,**options):
+    """Joint stationary native electronic/ATG stalk solve.
+    Reference bridge uses the existing native solver's chart limits.
+    """
+    from .compression.variational_response import nonlinear_tensor_embedding
+    p=native_tensor_parameters(report,plan,couplings,quartic,beta,max_dofs=max_dofs)
+    extra=p.pop("extra_energy")
+    out=nonlinear_tensor_embedding(source,**p,**options)
+    return dict(energy=out.energy+extra,result=out)
