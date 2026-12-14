@@ -150,8 +150,43 @@ class PERCSolver:
         return learned_tensor_sheaf(source,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options)
 
     def solve_learned_nonlinear_energetic_sheaf(self,sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options):
+        from .compression.direct_integrals import IntegralColumns
+        if isinstance(sector,IntegralColumns):
+            return self.solve_learned_tensor_energetic_sheaf(sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options)
         from .electronic import learned_nonlinear_sheaf
         return learned_nonlinear_sheaf(sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options)
+
+    def solve_adaptive_tensor_energetic_sheaf(self,source,initial,candidates,model,describe,coupling_model,coupling_features,sources,audit,tolerances,*,inner_options=None,**options):
+        """Discrete learned adaptation of the nonlinear correlated tensor chart.
+        Each chart is audited without determinants; independent observables
+        remain caller-owned. Re-run chosen chart with grad enabled.
+        """
+        import numpy as np
+        from .electronic import nonlinear_tensor_sheaf_active_space
+        warm={}
+        def inner(rep,b,context):
+            f,A=coupling_features(rep,context)
+            kw=dict(inner_options or {})
+            if set(kw)&{"initial","differentiate","warm_model"}:raise ValueError("outer solver owns restart and differentiation")
+            key=(rep.resolution.rank,repr(rep.resolution.tree))
+            param=next(coupling_model.parameters())
+            tensor=lambda v:torch.as_tensor(np.array(v,copy=True),dtype=param.dtype,device=param.device)
+            order=sorted(rep.stalk_dims,key=lambda c:(len(c),c))
+            guess=np.concatenate([context[c] if c in context and context[c].shape==(rep.stalk_dims[c],) else np.zeros(rep.stalk_dims[c]) for c in order]) if context else None
+            with torch.no_grad():
+                W,q,beta=coupling_model(f,A)
+                if set(W)!=set(rep.stalk_dims):raise ValueError("coupling chart mismatch")
+                out=nonlinear_tensor_sheaf_active_space(source,rep.resolution,rep.stalk_dims,
+                    {c:tensor(v) for c,v in rep.restrictions.items()},{c:tensor(v) for c,v in rep.metrics.items()},
+                    {c:tensor(v) for c,v in rep.weights.items()},b,{c:W[c] for c in rep.complex.active},q,beta,initial=guess,
+                    warm_model=warm.get(key),differentiate=False,**kw)
+            a=out["result"];warm[key]=a.model
+            K,_=rep.stiffness()
+            return dict(stalks={c:v.detach().cpu().numpy() for c,v in out["stalks"].items()},energy=float(a.energy),
+                        residual=max(a.electronic_residual,a.stalk_residual),stiffness=K,electronic_tensor_model=a.model,nonlinear=a,inner_converged=True)
+        if "snapshot_solver" in options:raise ValueError("tensor outer solver owns inner solve")
+        if "cost" not in options:options["cost"]=lambda rep,s:float(s["nonlinear"].tangent_parameters+s["nonlinear"].diagnostics["operator_elements"]+s["stiffness"].nnz)
+        return self.solve_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,snapshot_solver=inner,**options)
 
     def solve_adaptive_nonlinear_energetic_sheaf(self,sector,initial,candidates,model,describe,coupling_model,coupling_features,sources,audit,tolerances,*,inner_options=None,**options):
         """Audited discrete chart selection using nonlinear reciprocal states.
@@ -161,6 +196,9 @@ class PERCSolver:
         selection. Re-evaluate the chosen chart with the learned solver for
         implicit gradients; no derivative through discrete selection.
         """
+        from .compression.direct_integrals import IntegralColumns
+        if isinstance(sector,IntegralColumns):
+            return self.solve_adaptive_tensor_energetic_sheaf(sector,initial,candidates,model,describe,coupling_model,coupling_features,sources,audit,tolerances,inner_options=inner_options,**options)
         import numpy as np
         import torch
         from .electronic import nonlinear_sheaf_active_space
@@ -187,6 +225,9 @@ class PERCSolver:
         return self.solve_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,snapshot_solver=inner,**options)
 
     def solve_nonlinear_energetic_sheaf(self,sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options):
+        from .compression.direct_integrals import IntegralColumns
+        if isinstance(sector,IntegralColumns):
+            return self.solve_tensor_energetic_sheaf(sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options)
         from .electronic import nonlinear_sheaf_active_space
         return nonlinear_sheaf_active_space(sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options)
 

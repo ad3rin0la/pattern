@@ -107,6 +107,11 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
             else:
                 v=state["electronic_wavefunction"];u=previous_state["electronic_wavefunction"]
                 state_change=max(state_change,float(np.sqrt(max(0.,1.-min(1.,abs(np.vdot(u,v))**2)))))
+        if "electronic_tensor_model" in state:
+            from .compression.variational_response import tensor_tree_overlap
+            a=state["electronic_tensor_model"];b=None if previous_state is None else previous_state.get("electronic_tensor_model")
+            if b is None or a.tree!=b.tree:state_change=math.inf
+            else:state_change=max(state_change,float(np.sqrt(max(0.,1.-min(1.,tensor_tree_overlap(a,b)**2)))))
         stable=stable+1 if ok and change<=representation_tol and state_change<=state_tol else 0
         history.append(dict(step=step,selected=key(rep),audited=ok,state_change=state_change,representation_change=change,candidates=rows))
         if stable>=stable_steps:return EnergeticSheafResult(rep,state,True,tuple(history),"audited joint fixed point")

@@ -102,7 +102,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
                                response_tol=1e-7,stability_tol=1e-9,stability=True,differentiate=True,
                                max_parameters=10000,max_response_iterations=1000,max_stability_iterations=500,
                                integral_tol=1e-10,operator_tol=1e-12,max_operator_error=1e-6,
-                               max_operator_elements=10000000,local_elements=2000000,local_limit=512,sector_caps=None):
+                               max_operator_elements=10000000,local_elements=2000000,local_limit=512,sector_caps=None,max_recharts=3):
     """Joint nonlinear energy on correlated SU(2) tree tensors and stalks.
 
     Baseline ERIs are factorized into bounded density-channel MPO components.
@@ -127,7 +127,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
     if delta_h is None:delta_h=torch.zeros_like(source.h)
     if delta_h.shape!=(n,n) or delta_h.dtype!=D or delta_h.device.type!="cpu" or not torch.isfinite(delta_h).all() or not torch.allclose(delta_h,delta_h.T,atol=1e-12,rtol=0):raise ValueError("invalid differentiable one-body correction")
     if source.h.requires_grad:raise ValueError("pass differentiable integrals via delta_h; frozen baseline required")
-    if min(cap,max_iterations,max_parameters,max_response_iterations,max_stability_iterations)<1 or warm_sweeps<0 or not all(math.isfinite(t) and t>0 for t in (tol,response_tol,stability_tol,max_operator_error)):raise ValueError("invalid solver controls")
+    if min(cap,max_iterations,max_parameters,max_response_iterations,max_stability_iterations,max_recharts)<1 or warm_sweeps<0 or not all(math.isfinite(t) and t>0 for t in (tol,response_tol,stability_tol,max_operator_error)):raise ValueError("invalid solver controls")
     if len(target)!=3 or any(not isinstance(v,int) for v in target):raise ValueError("integer target required")
     N,S,M=target
     if not 0<N<=2*n or S<abs(M) or S>min(N,2*n-N) or (S-M)%2 or (N-S)%2:raise ValueError("invalid spin sector")
@@ -149,7 +149,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
             from .weighted_complementary import WeightedSU2
             model=WeightedSU2([orbital_site()]*n,tree,target,cap,seed=seed,native_kernel=native_kernel,local_limit=local_limit,local_elements=local_elements,sector_caps=sector_caps)
         else:model=SU2TreeDMRG([orbital_site()]*n,tree,target,cap,seed=seed,local_limit=local_limit,local_elements=local_elements,sector_caps=sector_caps)
-        if native_kernel is not None and warm_sweeps:
+        if native_kernel is not None and warm_sweeps and warm_model is None:
             # Only native warm start uses the complementary Hamiltonian.
             shift=delta_h.detach()+torch.einsum("a,aij->ij",x0+.5*beta.detach()*x0.square(),W.detach())
             eff=IntegralColumns(source.h+shift,source.diagonal,source.column,source.constant)
@@ -178,13 +178,18 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
             E=energy(z,frozen,chart);g=torch.autograd.grad(E,z)[0]
             if not torch.isfinite(E) or not torch.isfinite(g).all():raise RuntimeError("nonfinite variational state")
             return float(E.detach()),g.detach().numpy()
-    opt=minimize(objective,z0.numpy(),jac=True,method="L-BFGS-B",options={"gtol":tol*.05,"ftol":1e-15,"maxiter":max_iterations,"maxls":50})
-    with torch.no_grad():
-        zopt=torch.from_numpy(opt.x);chart.install(zopt[:chart.size])
-        for node in model.nodes:node.blocks={k:v.detach().clone() for k,v in node.blocks.items()}
-    # Recenter to remove chart-conditioning dependence of the audit.
-    chart=TreeChart(model,max_parameters=max_parameters)
-    z=torch.cat((torch.zeros(chart.size,dtype=D),zopt[len(zopt)-d:])).requires_grad_(True)
+    iterations=0
+    for rechart in range(max_recharts):
+        opt=minimize(objective,z0.numpy(),jac=True,method="L-BFGS-B",options={"gtol":tol*.02,"ftol":1e-15,"maxiter":max_iterations,"maxls":50})
+        iterations+=int(opt.nit)
+        with torch.no_grad():
+            zopt=torch.from_numpy(opt.x);chart.install(zopt[:chart.size])
+            for node in model.nodes:node.blocks={k:v.detach().clone() for k,v in node.blocks.items()}
+        chart=TreeChart(model,max_parameters=max_parameters)
+        z0=torch.cat((torch.zeros(chart.size,dtype=D),zopt[len(zopt)-d:]))
+        _,g=objective(z0.numpy())
+        if np.linalg.norm(g[:chart.size])<=tol and np.linalg.norm(g[chart.size:])<=tol:break
+    z=z0.requires_grad_(True)
     attached=bool(differentiate and torch.is_grad_enabled() and any(t.requires_grad for t in params))
     with torch.enable_grad():
         E=energy(z,params if attached else frozen,chart)
@@ -212,5 +217,20 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
         norm=model._norm();tensors={node.tree:{k:v/torch.sqrt(norm) if node is model.root else v for k,v in node.blocks.items()} for node in model.nodes}
         # Return detached restart model and live differentiable tensors.
         for node in model.nodes:node.blocks={k:v.detach().clone() for k,v in tensors[node.tree].items()}
-    return TensorEmbeddingResult(ee+es+ec,ee,es,ec,zfinal[chart.size:],tensors,er,sr,chart.size,lower,attached,int(opt.nit),model,bound,
+    return TensorEmbeddingResult(ee+es+ec,ee,es,ec,zfinal[chart.size:],tensors,er,sr,chart.size,lower,attached,iterations,model,bound,
         dict(orbitals=n,rank=cap,tree=tree,operator_components=len(parts),operator_elements=report["elements"],stability_matvecs=actions,determinant_reconstruction=False,optimizer_message=str(opt.message)))
+
+
+@torch.no_grad()
+def tensor_tree_overlap(a,b):
+    """Normalized real overlap between ordered trees of possibly unequal ranks.
+    Different tree topologies require transport first; never densify.
+    """
+    if a.tree!=b.tree or a.target!=b.target or a.sites!=b.sites:raise ValueError("incompatible tree overlap")
+    def visit(u,v):
+        if u.leaf is not None:return u.leaf.T@v.leaf
+        L=visit(u.left,v.left);R=visit(u.right,v.right)
+        return torch.einsum("ab,cd,ace,bdf->ef",L,R,a._core(u),b._core(v))
+    norm=torch.sqrt(a._norm()*b._norm())
+    if norm<=1e-24:raise ValueError("zero norm in overlap")
+    return float((visit(a.root,b.root).reshape(())/norm).clamp(-1.,1.))
