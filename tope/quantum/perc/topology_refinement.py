@@ -49,7 +49,7 @@ class Representation:
         if self.order<max(map(len,self.complex.active)) or self.rank<1 or self.spatial_level<0 or self.precision not in ("float32","float64") or not self.fidelity:
             raise ValueError("invalid representation")
 
-def select_representation(candidates,evaluate,tolerances,*,max_evaluations=100):
+def select_representation(candidates,evaluate,tolerances,*,max_evaluations=100,topology_audit=None):
     """evaluate(rep) -> (state, cost, absolute error bounds).
     Search joint tuples, not independent greedy axes; no silent proxy for error.
     Costs must be in a common declared convention supplied by the evaluator."""
@@ -60,6 +60,11 @@ def select_representation(candidates,evaluate,tolerances,*,max_evaluations=100):
         if i>=max_evaluations:break
         state,cost,errors=evaluate(rep)
         if not math.isfinite(cost) or cost<0:raise ValueError("invalid cost")
+        errors=dict(errors)
+        if topology_audit is not None:
+            extra=dict(topology_audit(rep,state))
+            if set(extra)&set(errors):raise ValueError('duplicate physical/topological error key')
+            errors.update(extra)
         ok=all(o in errors and math.isfinite(errors[o]) and 0<=errors[o]<=t for o,t in tolerances.items())
         records.append(dict(representation=rep,cost=cost,errors=dict(errors),accepted=ok))
         if ok and (best is None or cost<best[0]):best=(cost,rep,state)

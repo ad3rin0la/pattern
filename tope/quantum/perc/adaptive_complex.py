@@ -63,3 +63,10 @@ class AdaptiveComplex:
     def embedded(self,**options):
         from .complex import embedded_chains
         return embedded_chains(self.active,self.chain_complex(),**options)
+
+    def incidence(self,p,q,*,closed=False,**options):
+        from .hierarchical_incidence import generalized_incidence
+        if not 0<=p<=q:raise ValueError("invalid incidence ranks")
+        cells=self.closure if closed else self.active
+        return generalized_incidence(sorted(c for c in cells if len(c)==p+1),
+                                     sorted(c for c in cells if len(c)==q+1),**options)

@@ -98,6 +98,16 @@ class PERC:
     def chain_complex(self,min_energy=0.,min_response=0.,*,max_rank=None):
         return ChainComplex.simplicial(self.closure(min_energy,min_response,max_rank=max_rank))
 
+    def incidence(self,p,q,*,min_energy=0.,min_response=0.,closed=False,**options):
+        """Physical incidence; closure is opt-in and does not activate faces."""
+        from .hierarchical_incidence import generalized_incidence
+        if not 0<=p<=q:raise ValueError("invalid incidence ranks")
+        if closed:cells=self.closure(min_energy,min_response,max_rank=q)
+        else:
+            active={c.sites for c in self.active(min_energy,min_response)}|{(i,) for i in self.sites}
+            cells={k:tuple(sorted(c for c in active if len(c)==k+1)) for k in (p,q)}
+        return generalized_incidence(cells.get(p,()),cells.get(q,()),**options)
+
     def embedded(self,min_energy=0.,min_response=0.,**options):
         active={c.sites for c in self.active(min_energy,min_response)}|{(i,) for i in self.sites}
         return embedded_chains(active,self.chain_complex(min_energy,min_response),**options)
@@ -254,7 +264,9 @@ class ChainComplex:
         labels=tuple(tuple(tuple(c) for c in cells.get(k,())) for k in range(max(cells)+1))
         for k,group in enumerate(labels):
             if len(set(group))!=len(group) or any(len(c)!=k+1 or tuple(sorted(set(c)))!=c for c in group):raise ValueError("canonical distinct simplices required")
-            if k and any(c[:i]+c[i+1:] not in set(labels[k-1]) for c in group for i in range(len(c))):raise ValueError("missing simplex face")
+            if k:
+                lower=set(labels[k-1])
+                if any(c[:i]+c[i+1:] not in lower for c in group for i in range(len(c))):raise ValueError("missing simplex face")
         B={k:PERC.boundary(dict(enumerate(labels)),k) for k in range(1,len(labels))}
         return cls(tuple(map(len,labels)),B,labels=labels,**options)
     def betti(self,*,tol=1e-9,max_dense=2048):

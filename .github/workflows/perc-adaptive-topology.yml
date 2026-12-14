@@ -14,6 +14,7 @@ on:
       - 'benchmarks/perc_chemical_transfer.py'
       - 'benchmarks/carbonic_anhydrase/export_embedded_cas.py'
       - 'tests/test_perc_embedded_cas_export.py'
+      - 'tests/test_perc_chain_algebra.py'
       - '.github/workflows/perc-adaptive-topology.yml'
   pull_request:
     paths:
@@ -25,6 +26,7 @@ on:
       - 'benchmarks/perc_chemical_transfer.py'
       - 'benchmarks/carbonic_anhydrase/export_embedded_cas.py'
       - 'tests/test_perc_embedded_cas_export.py'
+      - 'tests/test_perc_chain_algebra.py'
       - '.github/workflows/perc-adaptive-topology.yml'
   workflow_dispatch:
 jobs:
@@ -45,7 +47,7 @@ jobs:
       - run: pip install 'numpy<2' scipy 'opt-einsum>=3.3' 'sympy>=1.12' pytest 'pyscf>=2.3'
       - name: adaptive energetic topology numerical regressions
         run: |
-          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py','tests/test_perc_topology_development.py','tests/test_perc_topology_advanced.py','tests/test_perc_embedded_cas_export.py']))"
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py','tests/test_perc_topology_development.py','tests/test_perc_topology_advanced.py','tests/test_perc_embedded_cas_export.py','tests/test_perc_chain_algebra.py']))"
       - name: Finite-universe independent molecular audits
         run: |
           mkdir -p artifacts
