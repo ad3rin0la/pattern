@@ -75,7 +75,7 @@ def representation_features(rep,context):
     v=[c.nsites,len(c.active),len(c.closure),rep.order,rep.rank,rep.spatial_level,int(rep.precision=="float64"),depth(rep.tree),*size,*[int(rep.fidelity==k) for k in vocab]]
     return torch.cat((torch.as_tensor(context,dtype=torch.double).flatten().cpu(),torch.tensor(v,dtype=torch.double)))
 
-def learned_representation_search(model,candidates,context,evaluate,tolerances,*,max_evaluations=100):
+def learned_representation_search(model,candidates,context,evaluate,tolerances,*,max_evaluations=100,topology_audit=None):
     """Rank joint proposals by predicted measured cost and tolerance excess.
     Never drop a candidate solely on a prediction; audit each selected one."""
     rows=[]
@@ -85,7 +85,7 @@ def learned_representation_search(model,candidates,context,evaluate,tolerances,*
         excess=sum(max(0.,y[k]/max(t,1e-30)-1) for k,t in tolerances.items())
         rows.append((excess,y["cost"],i,r))
     rows.sort(key=lambda a:a[:3])
-    return select_representation((r for _,_,_,r in rows),evaluate,tolerances,max_evaluations=max_evaluations)
+    return select_representation((r for _,_,_,r in rows),evaluate,tolerances,max_evaluations=max_evaluations,topology_audit=topology_audit)
 
 def calibrated_tail_provider(model,calibration,z,R,groups):
     """Predict total omitted tail for the whole active chart.
@@ -95,3 +95,16 @@ def calibrated_tail_provider(model,calibration,z,R,groups):
         y=model.predict(electronic_features(z,R,groups,c,state,electronic))
         return {},calibration.inflate(y)
     return predict
+
+
+def fit_joint_topology_policy(records,*,ridge=1e-3):
+    """Train physical error, topology error and measured cost jointly.
+
+    Each record is (group, Representation, context, physical_errors,
+    topology_errors, measured_cost); no simulated costs inserted.
+    """
+    rows=[]
+    for group,rep,context,physical,topology,cost in records:
+        if not physical or not topology or set(physical)&set(topology) or "cost" in physical or "cost" in topology:raise ValueError("distinct physical and topology labels required")
+        rows.append((group,representation_features(rep,context),{**physical,**topology,"cost":cost}))
+    return LogRidge.fit(rows,ridge=ridge)

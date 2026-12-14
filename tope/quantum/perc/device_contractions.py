@@ -65,3 +65,31 @@ class DeviceHodge:
     def apply(self,x):
         if x.ndim<1 or x.shape[0]!=self.n or x.device!=self.down[0].device or x.dtype!=self.dtype:raise ValueError("incompatible device Hodge input")
         return self._apply(self.down,self._apply(self.down,x),True)+self._apply(self.up,self._apply(self.up,x,True))
+
+
+def device_cancel_pivot(rows,cols,values,shape,i,j,*,max_entries=1000000):
+    """Sparse Schur cancellation of one nonzero pivot on the input device.
+
+    Returns compressed row/column indices, values and shape. COO input must
+    be unique; use a coalesced CPU/GPU source. Bound outer-product fill
+    before allocating. No CPU transfer of numerical arrays.
+    """
+    n,m=shape
+    if rows.dtype!=torch.long or cols.dtype!=torch.long or rows.shape!=cols.shape or rows.shape!=values.shape or rows.ndim!=1 or values.dtype not in (torch.float32,torch.float64) or any(t.device!=values.device for t in (rows,cols)) or not 0<=i<n or not 0<=j<m or max_entries<1:raise ValueError("invalid pivot data")
+    if len(rows)>max_entries or (rows<0).any() or (rows>=n).any() or (cols<0).any() or (cols>=m).any() or not torch.isfinite(values).all():raise ValueError("invalid COO entries")
+    key=rows*m+cols
+    if len(torch.unique(key))!=len(key):raise ValueError("COO must be coalesced")
+    pivot=values[(rows==i)&(cols==j)]
+    if len(pivot)!=1 or pivot[0]==0:raise ValueError("nonzero pivot required")
+    a=(cols==j)&(rows!=i);b=(rows==i)&(cols!=j);keep=(rows!=i)&(cols!=j)
+    ra,cb=rows[a],cols[b]
+    if len(ra)*len(cb)+int(keep.sum())>max_entries:raise ValueError("pivot fill budget exceeded")
+    rr=torch.cat((rows[keep],ra.repeat_interleave(len(cb))))
+    cc=torch.cat((cols[keep],cb.repeat(len(ra))))
+    v=torch.cat((values[keep],(-values[a,None]*values[b][None,:]/pivot[0]).reshape(-1)))
+    rr=rr-(rr>i).long();cc=cc-(cc>j).long()
+    if not len(v):return rr,cc,v,(n-1,m-1)
+    unique,inv=torch.unique(rr*(m-1)+cc,return_inverse=True)
+    out=v.new_zeros(len(unique)).index_add(0,inv,v)
+    nz=out!=0
+    return unique[nz]//(m-1),unique[nz]%(m-1),out[nz],(n-1,m-1)

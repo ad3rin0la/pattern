@@ -39,3 +39,8 @@ from .energetic_persistence import embedded_persistence, sheaf_persistence
 from .hierarchical_incidence import ConsistentRestrictionMaps
 from .hierarchical_response import matrix_free_hodge_response
 __all__ += ["OperatorMetric","MatrixFreeHodge","embedded_persistence","sheaf_persistence","ConsistentRestrictionMaps","matrix_free_hodge_response"]
+
+from .topological_renormalization import sparse_chain_reduce
+from .device_contractions import device_cancel_pivot
+from .topology_learning import fit_joint_topology_policy
+__all__ += ["sparse_chain_reduce","device_cancel_pivot","fit_joint_topology_policy"]
