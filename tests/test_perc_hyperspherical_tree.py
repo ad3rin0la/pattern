@@ -116,3 +116,16 @@ def test_shared_angular_operator_and_local_sweep():
     out,report=local_ritz_sweep(s,op,sweeps=2)
     assert report["history"][-1]<1e-9
     assert report["local_residual"]<1e-7
+
+
+def test_aligned_coulomb_beta_moment():
+    from scipy.special import betaln
+    from tope.quantum.perc.hyperspherical_tree import coulomb_subtree_term,SharedAngularOperator
+    A=balanced(range(3));B=balanced(range(3,6));t=(A,B)
+    s=random_tree(t,0,rank=1,seed=9)
+    radius=torch.tensor(2.,dtype=D,requires_grad=True)
+    term=coulomb_subtree_term(t,A,radius,total_mass=4.,reduced_mass=1.,charge_product=-1.)
+    E=SharedAngularOperator(t,[term]).energy(s)
+    ref=-.25*math.exp(betaln(1.,1.5)-betaln(1.5,1.5))
+    assert abs(float(E)-ref)<1e-10
+    assert abs(float(torch.autograd.grad(E,radius)[0])+ref/2)<1e-10
