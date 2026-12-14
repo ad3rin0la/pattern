@@ -178,3 +178,6 @@ __all__ += ["EnergeticSheafModel","energetic_sheaf_quadratic","EnergeticSheafRep
 
 from .topology_learning import fit_energetic_sheaf, energetic_sheaf_errors
 __all__ += ["fit_energetic_sheaf","energetic_sheaf_errors"]
+
+from .electronic import ElectronicSheafResult, coupled_active_space
+__all__ += ["ElectronicSheafResult","coupled_active_space"]
