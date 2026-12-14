@@ -227,3 +227,54 @@ def degree_block(operator,output_degrees,input_degrees,allowed_changes):
     mask=torch.zeros_like(delta,dtype=torch.bool)
     for k in allowed_changes:mask=mask|(delta==k)
     return operator*mask
+
+
+def tt_round(cores,max_rank,*,absolute_tol=0.):
+    """Right canonicalization followed by left SVD truncation.
+    Reports root-sum-square discarded singular values (absolute norm).
+    Fixed rank planning only; not a differentiable moving chart.
+    """
+    if not cores or max_rank<1 or absolute_tol<0:
+        raise ValueError("invalid rounding controls")
+    if cores[0].shape[0]!=1 or cores[-1].shape[-1]!=1:
+        raise ValueError("open TT boundary")
+    A=[v.clone() for v in cores]
+    for i in range(len(A)-1,0,-1):
+        l,p,r=A[i].shape
+        Q,R=torch.linalg.qr(A[i].reshape(l,p*r).mH,mode="reduced")
+        A[i]=Q.mH.reshape(Q.shape[1],p,r)
+        A[i-1]=torch.einsum("aib,bc->aic",A[i-1],R.mH)
+    error=A[0].real.new_zeros(())
+    local_tol=absolute_tol/(max(1,len(A)-1)**.5)
+    for i in range(len(A)-1):
+        l,p,r=A[i].shape
+        U,s,Vh=torch.linalg.svd(A[i].reshape(l*p,r),full_matrices=False)
+        k=min(max_rank,len(s))
+        for j in range(1,k+1):
+            if float(s[j:].norm().detach())<=local_tol:
+                k=j;break
+        error=error+s[k:].square().sum()
+        A[i]=U[:,:k].reshape(l,p,k)
+        A[i+1]=torch.einsum("ab,bic->aic",s[:k,None]*Vh[:k],A[i+1])
+    return A,error.sqrt()
+
+
+def tt_overlap(bra,ket):
+    if len(bra)!=len(ket) or not bra:raise ValueError("TT mismatch")
+    env=bra[0].new_ones((1,1))
+    for a,b in zip(bra,ket):
+        env=torch.einsum("ab,aic,bid->cd",env,a.conj(),b)
+    if env.shape!=(1,1):raise ValueError("open TT boundary")
+    return env[0,0]
+
+
+def tt_residual(operator,cores):
+    """Matrix-free Rayleigh quotient and residual norm, no state expansion.
+    Cancellation near zero residual limits attainable relative accuracy.
+    """
+    norm=tt_overlap(cores,cores).real
+    if norm<=0:raise ValueError("zero norm")
+    action=operator.apply(cores)
+    energy=tt_overlap(cores,action)/norm
+    h2=tt_overlap(action,action).real/norm
+    return energy, (h2-energy.abs().square()).clamp_min(0).sqrt()
