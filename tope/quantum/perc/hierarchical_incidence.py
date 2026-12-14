@@ -180,3 +180,36 @@ class CellularSheaf:
         op=HodgeOperator(self.dual_chain,rank,inverse,**options)
         metric=M.get(rank,CellMetric(np.ones(self.dual_chain.dim(rank)),self.dual_chain.dim(rank)))
         return op,metric.apply,metric.solve
+
+
+class ConsistentRestrictionMaps(nn.Module):
+    """Learn shared latent frames with exact path composition.
+
+    R_(f,c)=U_c U_f.T where each U has orthonormal columns.
+    Shared-channel partial-isometry family, not all possible sheaves.
+    """
+    def __init__(self,chain,stalk_dims,latent_rank=1):
+        super().__init__()
+        from .complex import ChainComplex
+        if not isinstance(chain,ChainComplex) or chain.labels is None or not stalk_dims or latent_rank<1 or latent_rank>min(stalk_dims.values()):raise ValueError("invalid shared channel")
+        cells=tuple(c for g in chain.labels for c in g)
+        if set(cells)!=set(stalk_dims):raise ValueError("stalk mismatch")
+        self.chain=chain;self.stalk_dims=dict(stalk_dims);self.cells=cells;self.index={c:i for i,c in enumerate(cells)}
+        self.frames=nn.ParameterList([nn.Parameter(torch.randn(stalk_dims[c],latent_rank,dtype=torch.float64)) for c in cells])
+        self.covers=tuple((c[:i]+c[i+1:],c) for c in cells if len(c)>1 for i in range(len(c)))
+    def forward(self):
+        U=[torch.linalg.qr(x,mode="reduced").Q for x in self.frames]
+        return {(f,c):U[self.index[c]]@U[self.index[f]].mT for f,c in self.covers}
+    def fit(self,targets,*,steps=200,lr=.03):
+        if not targets or set(targets)-set(self.covers) or steps<1 or lr<=0:raise ValueError("invalid training data")
+        opt=torch.optim.Adam(self.parameters(),lr=lr);history=[]
+        for _ in range(steps):
+            opt.zero_grad();maps=self();loss=0.
+            for k,y in targets.items():
+                t=torch.as_tensor(y).to(maps[k])
+                if t.shape!=maps[k].shape or not torch.isfinite(t).all():raise ValueError("invalid restriction target")
+                loss=loss+(maps[k]-t).square().mean()
+            loss=loss/len(targets);loss.backward();opt.step();history.append(float(loss.detach()))
+        return tuple(history)
+    def sheaf(self,*,tol=1e-8):
+        return CellularSheaf(self.chain,self.stalk_dims,{k:v.detach().cpu().numpy() for k,v in self().items()},tol=tol)

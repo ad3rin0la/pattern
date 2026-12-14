@@ -392,3 +392,109 @@ class HodgeOperator:
         """Return original-coordinate exact/coexact/harmonic cochains."""
         M=self.metrics[self.rank];y=M.whiten(x)
         return {k:M.whiten(Q@(Q.T@y),inverse=True) for k,Q in self.bases(tol=tol).items()}
+
+
+class OperatorMetric:
+    """Real SPD metric action with audited iterative inverse, no square root.
+
+    Sparse symmetric strictly diagonally dominant matrices are certified by
+    Gershgorin. Otherwise a positive lower_bound is a caller-supplied
+    certificate, not inferred from successful CG or sampled vectors.
+    """
+    def __init__(self,value,*,lower_bound=None,rtol=1e-11,maxiter=2000):
+        from scipy.sparse.linalg import aslinearoperator
+        if not 0<rtol<1 or maxiter<1:raise ValueError("invalid metric solve controls")
+        if sparse.issparse(value):
+            A=sparse.csr_matrix(value,dtype=float,copy=True)
+            if not np.isfinite(A.data).all() or A.shape[0]!=A.shape[1]:raise ValueError("invalid metric")
+            defect=A-A.T
+            if sparse.linalg.norm(defect)>1e-12*max(1.,sparse.linalg.norm(A)):raise ValueError("metric not symmetric")
+            A=(A+A.T)*.5
+            d=A.diagonal()
+            g=float(np.min(2*d-np.asarray(abs(A).sum(axis=1)).ravel())) if len(d) else 1.
+            self.lower_bound=g if lower_bound is None else float(lower_bound)
+            self.certificate="Gershgorin" if lower_bound is None else "caller certificate"
+            self._diagonal=d
+        else:
+            A=value
+            if lower_bound is None:raise ValueError("operator metric requires explicit SPD certificate")
+            self.lower_bound=float(lower_bound);self.certificate="caller certificate";self._diagonal=None
+        self.A=aslinearoperator(A);self.n=self.A.shape[0]
+        if self.A.shape!=(self.n,self.n) or not isfinite(self.lower_bound) or self.lower_bound<=0 or np.issubdtype(self.A.dtype,np.complexfloating):raise ValueError("positive real SPD metric certificate required")
+        self.rtol=rtol;self.maxiter=maxiter
+    def apply(self,x):
+        x=np.asarray(x)
+        if x.ndim not in (1,2) or x.shape[0]!=self.n or not np.isfinite(x).all():raise ValueError("metric vector mismatch")
+        y=self.A@x
+        if not np.isfinite(y).all():raise RuntimeError("nonfinite metric action")
+        return y
+    def solve(self,x):
+        from scipy.sparse.linalg import cg,LinearOperator
+        x=np.asarray(x)
+        if x.ndim==2:return np.column_stack([self.solve(v) for v in x.T]) if x.shape[1] else x.copy()
+        if x.shape!=(self.n,) or not np.isfinite(x).all():raise ValueError("metric vector mismatch")
+        if np.iscomplexobj(x):return self.solve(x.real)+1j*self.solve(x.imag)
+        if not self.n or not np.any(x):return np.zeros_like(x,dtype=float)
+        M=None
+        if self._diagonal is not None and np.all(self._diagonal>0):
+            M=LinearOperator(self.A.shape,matvec=lambda v:v/self._diagonal,dtype=float)
+        y,info=cg(self.A,x,rtol=self.rtol,atol=0.,maxiter=self.maxiter,M=M)
+        residual=np.linalg.norm(self.apply(y)-x)/max(np.linalg.norm(x),1e-30)
+        if info or not isfinite(residual) or residual>max(10*self.rtol,1e-13):raise RuntimeError("metric solve failed residual audit")
+        return y
+
+class MatrixFreeHodge:
+    """Original-coordinate metric Hodge and orthogonal projections.
+
+    Exact=im G^-1 B_down.T; coexact=im B_up. No dense basis, inverse,
+    or metric square root. Iterative singular compatible normal equations
+    are audited against the original projection constraints.
+    """
+    def __init__(self,chain,rank,metrics=None,*,rtol=1e-9,maxiter=3000):
+        if not isinstance(chain,ChainComplex) or not 0<=rank<=chain.max_rank or not 0<rtol<1 or maxiter<1:raise ValueError("invalid Hodge controls")
+        chain.validate();self.chain=chain;self.rank=rank;self.n=chain.dim(rank);self.rtol=rtol;self.maxiter=maxiter
+        metrics={} if metrics is None else metrics
+        if set(metrics)-set(range(len(chain.dims))):raise ValueError("unknown metric rank")
+        self.metrics={}
+        for k in (rank-1,rank,rank+1):
+            n=chain.dim(k);v=metrics.get(k,np.ones(n))
+            if isinstance(v,(CellMetric,OperatorMetric)):M=v
+            elif sparse.issparse(v):M=OperatorMetric(v,rtol=min(rtol*.01,1e-11),maxiter=maxiter)
+            else:M=CellMetric(v,n)
+            if M.n!=n:raise ValueError("metric dimension mismatch")
+            self.metrics[k]=M
+        self.down=chain.boundary(rank).astype(float);self.up=chain.boundary(rank+1).astype(float)
+    def apply(self,x):
+        k=self.rank;G=self.metrics[k]
+        return G.solve(self.down.T@self.metrics[k-1].apply(self.down@x))+self.up@self.metrics[k+1].solve(self.up.T@G.apply(x))
+    def decompose(self,x):
+        from scipy.sparse.linalg import LinearOperator,minres
+        x=np.asarray(x)
+        if x.ndim==2:
+            if x.shape[0]!=self.n:raise ValueError("source dimension mismatch")
+            parts=[self.decompose(v) for v in x.T]
+            return {k:np.column_stack([p[k] for p in parts]) if parts else x.copy() for k in ("exact","coexact","harmonic")}
+        if x.shape!=(self.n,) or not np.isfinite(x).all():raise ValueError("invalid source")
+        if np.iscomplexobj(x):
+            a=self.decompose(x.real);b=self.decompose(x.imag)
+            return {k:a[k]+1j*b[k] for k in a}
+        G=self.metrics[self.rank];B=self.down;U=self.up
+        def solve(rhs,action):
+            if not len(rhs) or not np.any(rhs):return np.zeros_like(rhs)
+            A=LinearOperator((len(rhs),len(rhs)),matvec=action,dtype=float)
+            y,info=minres(A,rhs,rtol=self.rtol*.01,maxiter=self.maxiter)
+            err=np.linalg.norm(A@y-rhs)
+            if info or not isfinite(err) or err>10*self.rtol*max(np.linalg.norm(rhs),1e-14):raise RuntimeError("projection normal equation failed")
+            return y
+        exact=G.solve(B.T@solve(B@x,lambda y:B@G.solve(B.T@y)))
+        coexact=U@solve(U.T@G.apply(x),lambda y:U.T@G.apply(U@y))
+        harmonic=x-exact-coexact
+        parts={"exact":exact,"coexact":coexact,"harmonic":harmonic}
+        for A,rhs in ((B,B@harmonic),(U.T,U.T@G.apply(harmonic))):
+            scale=max(1.,float(sparse.linalg.norm(A))*np.linalg.norm(x if A is B else G.apply(x)))
+            if np.linalg.norm(rhs)>20*self.rtol*scale:raise RuntimeError("harmonic constraint failed")
+        v=list(parts.values())
+        for i in range(3):
+            for j in range(i):
+                if abs(v[i]@G.apply(v[j]))>20*self.rtol*max(1.,np.linalg.norm(v[i])*np.linalg.norm(G.apply(v[j]))):raise RuntimeError("metric orthogonality failed")
+        return parts

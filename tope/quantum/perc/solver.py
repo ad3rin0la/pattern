@@ -136,6 +136,11 @@ class PERCSolver:
         h=HodgeOperator(chain,rank,metrics,max_dense=max_dense)
         return hodge_response(HierarchicalResponse(K,mass=mass,damping=damping,coarse=coarse),h,sources,omega=omega,shift=shift,rtol=rtol)
 
+    def solve_matrix_free_hodge_response(self,K,sources,*,chain,rank,metrics=None,mass=None,damping=None,omega=0.,shift=0.,rtol=1e-9):
+        from .complex import MatrixFreeHodge
+        from .hierarchical_response import HierarchicalResponse,matrix_free_hodge_response
+        return matrix_free_hodge_response(HierarchicalResponse(K,mass=mass,damping=damping),MatrixFreeHodge(chain,rank,metrics,rtol=rtol),sources,omega=omega,shift=shift,rtol=rtol)
+
     def qmmm_resolution(self,z,**options):
         """Construct a native fixed-region energy chart for conservative adaptation."""
         from .qmmm import native_qmmm_resolution

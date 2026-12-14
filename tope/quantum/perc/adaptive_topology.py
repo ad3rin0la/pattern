@@ -33,3 +33,9 @@ from .topological_renormalization import chain_map_defect, chain_reduce
 from .hierarchical_response import hodge_response
 from .device_contractions import DeviceHodge
 __all__ += ["ChainComplex","CellMetric","HodgeOperator","chain_defect","embedded_chains","generalized_incidence","incidence_gram","CellularSheaf","chain_map_defect","chain_reduce","hodge_response","DeviceHodge"]
+
+from .complex import OperatorMetric, MatrixFreeHodge
+from .energetic_persistence import embedded_persistence, sheaf_persistence
+from .hierarchical_incidence import ConsistentRestrictionMaps
+from .hierarchical_response import matrix_free_hodge_response
+__all__ += ["OperatorMetric","MatrixFreeHodge","embedded_persistence","sheaf_persistence","ConsistentRestrictionMaps","matrix_free_hodge_response"]

@@ -171,3 +171,20 @@ def hodge_response(response,hodge,sources,*,omega=0.,shift=0.,rtol=1e-9,tol=1e-9
     error=float(np.linalg.norm(total-full.action)/max(1e-30,np.linalg.norm(full.action)))
     if error>max(tol*10,rtol*100):raise RuntimeError("Hodge response reconstruction failed")
     return dict(action=full.action,blocks=blocks,responses=reports,full=full,reconstruction_error=error)
+
+
+def matrix_free_hodge_response(response,hodge,sources,*,omega=0.,shift=0.,rtol=1e-9):
+    """Physical response in ORIGINAL chain coordinates, no projector basis.
+    K, mass and damping act on original-coordinate vectors (not dual loads).
+    """
+    from .complex import MatrixFreeHodge
+    if not isinstance(hodge,MatrixFreeHodge) or response.n!=hodge.n:raise ValueError("incompatible Hodge response")
+    B=np.asarray(sources,dtype=complex);parts=hodge.decompose(B)
+    blocks={};reports={}
+    for b,s in parts.items():
+        r=response.solve(s,omega=omega,shift=shift,rtol=rtol);reports[b]=r
+        for a,v in hodge.decompose(r.action).items():blocks[a,b]=v
+    full=response.solve(B,omega=omega,shift=shift,rtol=rtol)
+    err=float(np.linalg.norm(sum(blocks.values(),np.zeros_like(full.action))-full.action)/max(1e-30,np.linalg.norm(full.action)))
+    if err>max(100*rtol,100*hodge.rtol):raise RuntimeError("matrix-free sector reconstruction failed")
+    return dict(action=full.action,blocks=blocks,responses=reports,full=full,reconstruction_error=err)
