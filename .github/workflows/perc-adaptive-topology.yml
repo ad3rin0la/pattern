@@ -20,6 +20,8 @@ on:
       - 'tests/test_perc_coupled_sheaf.py'
       - 'tests/test_perc_nonlinear_sheaf.py'
       - 'tests/test_perc_tensor_embedding.py'
+      - 'tests/test_perc_coupled_forces.py'
+      - 'benchmarks/perc_coupled_force_path.py'
       - 'benchmarks/perc_tensor_embedding.py'
       - 'benchmarks/perc_nonlinear_transfer.py'
       - 'benchmarks/perc_coupled_sheaf.py'
@@ -42,6 +44,8 @@ on:
       - 'tests/test_perc_coupled_sheaf.py'
       - 'tests/test_perc_nonlinear_sheaf.py'
       - 'tests/test_perc_tensor_embedding.py'
+      - 'tests/test_perc_coupled_forces.py'
+      - 'benchmarks/perc_coupled_force_path.py'
       - 'benchmarks/perc_tensor_embedding.py'
       - 'benchmarks/perc_nonlinear_transfer.py'
       - 'benchmarks/perc_coupled_sheaf.py'
@@ -67,7 +71,7 @@ jobs:
       - run: pip install 'numpy<2' scipy 'opt-einsum>=3.3' 'sympy>=1.12' pytest 'pyscf>=2.3'
       - name: adaptive energetic topology numerical regressions
         run: |
-          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py','tests/test_perc_topology_development.py','tests/test_perc_topology_advanced.py','tests/test_perc_embedded_cas_export.py','tests/test_perc_chain_algebra.py','tests/test_perc_scalable_topology.py','tests/test_perc_energetic_sheaf.py','tests/test_perc_coupled_sheaf.py','tests/test_perc_nonlinear_sheaf.py','tests/test_perc_tensor_embedding.py']))"
+          PYTHONPATH=benchmarks python -c "from perc_cpu import isolate; isolate(); import pytest; raise SystemExit(pytest.main(['-o','addopts=','-q','tests/test_perc_adaptive_topology.py','tests/test_perc_topology_solver.py','tests/test_perc_topology_development.py','tests/test_perc_topology_advanced.py','tests/test_perc_embedded_cas_export.py','tests/test_perc_chain_algebra.py','tests/test_perc_scalable_topology.py','tests/test_perc_energetic_sheaf.py','tests/test_perc_coupled_sheaf.py','tests/test_perc_nonlinear_sheaf.py','tests/test_perc_tensor_embedding.py','tests/test_perc_coupled_forces.py']))"
       - name: Finite-universe independent molecular audits
         run: |
           mkdir -p artifacts
@@ -90,6 +94,8 @@ jobs:
         run: python benchmarks/perc_nonlinear_transfer.py --output artifacts/nonlinear-transfer.json
       - name: Correlated tensor embedding beyond six orbitals
         run: python benchmarks/perc_tensor_embedding.py --output artifacts/tensor-embedding.json
+      - name: Static molecular path and conservative nuclear forces
+        run: python benchmarks/perc_coupled_force_path.py --output artifacts/coupled-force-path.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

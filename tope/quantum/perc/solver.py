@@ -141,6 +141,11 @@ class PERCSolver:
         from .hierarchical_response import HierarchicalResponse,matrix_free_hodge_response
         return matrix_free_hodge_response(HierarchicalResponse(K,mass=mass,damping=damping),MatrixFreeHodge(chain,rank,metrics,rtol=rtol),sources,omega=omega,shift=shift,rtol=rtol)
 
+    def coupled_molecular_forces(self,atomic_numbers,positions,environment,**options):
+        """Bounded conservative fixed-chart molecular force, atomic units."""
+        from .gradients import coupled_molecular_forces
+        return coupled_molecular_forces(atomic_numbers,positions,environment,**options)
+
     def solve_tensor_energetic_sheaf(self,source,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options):
         from .electronic import nonlinear_tensor_sheaf_active_space
         return nonlinear_tensor_sheaf_active_space(source,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options)

@@ -105,7 +105,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
                                response_tol=1e-7,stability_tol=1e-9,stability=True,differentiate=True,
                                max_parameters=10000,max_response_iterations=1000,max_stability_iterations=500,
                                integral_tol=1e-10,operator_tol=1e-12,max_operator_error=1e-6,
-                               max_operator_elements=10000000,local_elements=2000000,local_limit=512,sector_caps=None,max_recharts=3,max_polish_parameters=64):
+                               max_operator_elements=10000000,local_elements=2000000,local_limit=512,sector_caps=None,max_recharts=3,max_polish_parameters=64,exact_pairs=False,max_exact_pairs=21):
     """Joint nonlinear energy on correlated SU(2) tree tensors and stalks.
 
     Baseline ERIs are factorized into bounded density-channel MPO components.
@@ -138,8 +138,12 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
     tree=balanced(range(n)) if tree is None else tree
     if tuple(leaves(tree))!=tuple(range(n)):raise ValueError("differentiable MPO path requires ordered leaves")
     with torch.no_grad():
-        density=pivoted_columns(source,tol=integral_tol)
-        parts,report=FactorHamiltonian(density,rounding_tol=operator_tol,max_elements=local_elements,max_total_elements=max_operator_elements).build()
+        if exact_pairs:
+            from .direct_integrals import exact_pair_components
+            parts,report=exact_pair_components(source,max_pairs=max_exact_pairs,max_elements=local_elements,max_total_elements=max_operator_elements)
+        else:
+            density=pivoted_columns(source,tol=integral_tol)
+            parts,report=FactorHamiltonian(density,rounding_tol=operator_tol,max_elements=local_elements,max_total_elements=max_operator_elements).build()
     bound=report["integral_operator_bound"]+report["mpo_operator_bound"]
     if bound>max_operator_error:raise ValueError("baseline MPO error budget exceeded")
     x0=torch.linalg.solve(K.detach(),b.detach()) if initial is None else torch.as_tensor(initial,dtype=D)
@@ -298,7 +302,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
         # Return detached restart model and live differentiable tensors.
         for node in model.nodes:node.blocks={k:v.detach().clone() for k,v in tensors[node.tree].items()}
     return TensorEmbeddingResult(ee+es+ec,ee,es,ec,zfinal[chart.size:],tensors,er,sr,chart.size,lower,attached,iterations,model,bound,
-        dict(orbitals=n,rank=cap,tree=tree,operator_components=len(parts),operator_elements=report["elements"],stability_matvecs=actions,determinant_reconstruction=False,optimizer_message=str(opt.message),warm_block_sweeps=warm_sweeps,stationarity_tolerance=tol))
+        dict(orbitals=n,rank=cap,tree=tree,operator_components=len(parts),operator_elements=report["elements"],stability_matvecs=actions,determinant_reconstruction=False,optimizer_message=str(opt.message),warm_block_sweeps=warm_sweeps,stationarity_tolerance=tol,exact_pairs=bool(exact_pairs)))
 
 
 @torch.no_grad()

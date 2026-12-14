@@ -215,3 +215,70 @@ def device_tree_forces(atomic_numbers, positions, execution, *, shells=None,
     if abs(float(stationary.detach())-energy) > 10*tol:
         raise RuntimeError("tree energy inconsistent with derivative state")
     return stationary.detach(), -torch.autograd.grad(stationary, r)[0]
+
+
+def coupled_molecular_forces(atomic_numbers,positions,environment,*,shells=None,charge=0,two_spin=0,
+                              max_ao=4,max_exact_pairs=21,force_energy_tol=1e-8,
+                              solver_options=None):
+    """Complete analytic fixed-chart nuclear gradient for a bounded isolated
+    real correlated electronic/nonlinear-sheaf model, in Ha and bohr.
+
+    environment(r, X, mol) must return differentiable K,b,W,quartic,beta
+    and optionally delta_h and extra_energy (scalar). X is the moving
+    symmetric orthogonalization. Caller owns physical geometry dependence
+    of all supplied environment terms. No MM point-charge integral support
+    in this reference; extra_energy alone cannot supply missing QM/MM terms.
+    The variational envelope uses exact packed-pair electronic contractions,
+    not derivatives of a truncated Cholesky/MPO approximation.
+    """
+    from .device_gaussian import device_integrals
+    from .execution import Execution
+    from .compression.direct_integrals import IntegralColumns,one_body_channels,symmetric_pair_templates,exact_pair_records
+    from .compression.variational_response import nonlinear_tensor_embedding
+    import math
+    if not math.isfinite(force_energy_tol) or force_energy_tol<=0:raise ValueError("invalid energy parity tolerance")
+    opts=dict(solver_options or {})
+    if set(opts)&{"target","exact_pairs","max_exact_pairs","differentiate","delta_h","stability"}:raise ValueError("force driver owns chart derivative controls")
+    with torch.enable_grad():
+        r=torch.as_tensor(positions,dtype=torch.double,device="cpu").detach().clone().requires_grad_()
+        mol=device_integrals(atomic_numbers,r,shells=shells,charge=charge,max_ao=max_ao)
+        X=_lowdin_first_order(mol.overlap,Execution("cpu"))
+        h=X.T@mol.core@X
+        g=torch.einsum("abcd,ap,bq,cr,ds->pqrs",mol.eri,X,X,X,X)
+        n=len(h);env=dict(environment(r,X,mol))
+        names=("K","b","W","quartic","beta")
+        if set(env)-set((*names,"delta_h","extra_energy")) or any(k not in env for k in names):raise ValueError("invalid environment energy parameters")
+        params=[torch.as_tensor(env[k],dtype=torch.double,device="cpu") for k in names]
+        K,b,W,q,beta=params
+        dh=torch.as_tensor(env.get("delta_h",torch.zeros_like(h))).to(h)
+        extra=torch.as_tensor(env.get("extra_energy",r.new_zeros(()))).to(r)
+        if extra.ndim or not torch.isfinite(extra):raise ValueError("finite scalar environment energy required")
+        source=IntegralColumns.dense(h.detach(),g.detach(),float(mol.constant.detach()))
+        # The derivative is the stationary envelope, no implicit state
+        # derivative is needed. Require positive local tangent stability.
+        out=nonlinear_tensor_embedding(source,*(v.detach() for v in params),
+            target=(mol.electrons,two_spin,two_spin),delta_h=dh.detach(),exact_pairs=True,
+            max_exact_pairs=max_exact_pairs,differentiate=False,stability=True,**opts)
+        model=out.model;x=out.stalk_state.detach()
+        with torch.no_grad():
+            cores={id(v):model._core(v) for v in model.nodes};norm=model._norm(cores)
+            if norm<=1e-24:raise RuntimeError("zero stationary tensor norm")
+            def mean(op):return model._mpo_env(op.cores,cores)/norm
+            A=symmetric_pair_templates(n);pidx=[(i,j) for i in range(n) for j in range(i+1)]
+            gamma=torch.stack([mean(one_body_channels(v)) for v in A])
+            pair_values=[]
+            for i,j,ops in exact_pair_records(n,max_pairs=max_exact_pairs,max_elements=opts.get("local_elements",2000000)):
+                pair_values.append((pidx[i],pidx[j],sum(mean(op) for op in ops)))
+        # Same exact linear Hamiltonian as the stationary solve; retain all
+        # integral derivative channels, including zero-valued integrals.
+        shift=dh+torch.einsum("a,aij->ij",x+.5*beta*x.square(),W)
+        E=mol.constant+torch.stack([(h[i,j]+shift[i,j])*v for (i,j),v in zip(pidx,gamma)]).sum()
+        E=E+sum(g[i,j,k,l]*v for (i,j),(k,l),v in pair_values)
+        E=E+.5*x@(K@x)-b@x+.25*(q*x.pow(4)).sum()+extra
+        expected=out.energy.detach()+extra.detach()
+        parity=float((E.detach()-expected).abs())
+        if parity>force_energy_tol:raise RuntimeError(f"stationary force energy parity failed: {parity:g}")
+        force=-torch.autograd.grad(E,r)[0]
+        if not torch.isfinite(force).all():raise RuntimeError("nonfinite coupled nuclear force")
+        return dict(energy=E.detach(),forces=force.detach(),result=out,energy_parity=parity,units="Hartree; Hartree/bohr",
+                    force_scope="fixed real orbital chart, exact packed ERIs, caller-defined differentiable environment")

@@ -194,3 +194,66 @@ class FrozenHamiltonian:
 
 def freeze_hamiltonian(hamiltonian):
     return FrozenHamiltonian(*hamiltonian.build()) if isinstance(hamiltonian,FactorHamiltonian) else hamiltonian
+
+
+def symmetric_pair_templates(n):
+    """Unnormalized symmetric pair density templates in packed ERI order."""
+    out=[]
+    for i in range(n):
+        for j in range(i+1):
+            A=torch.zeros(n,n,dtype=D);A[i,j]=A[j,i]=1.
+            out.append(A)
+    return tuple(out)
+
+def multiply_mpo(a,b,*,max_elements=2000000):
+    """Exact local MPO product, no rank truncation."""
+    out=[]
+    for u,v in zip(a.cores,b.cores):
+        l,r,d,e=u.shape;L,R,_,_=v.shape
+        if l*L*r*R*d*e>max_elements:raise ValueError("exact pair MPO workspace exceeded")
+        out.append(torch.einsum("abpq,cdqs->acbdps",u,v).reshape(l*L,r*R,d,e))
+    return _MPO(tuple(out))
+
+def _scale_mpo(a,w):
+    return _MPO((a.cores[0]*w,*a.cores[1:]))
+
+def exact_pair_records(n,*,max_pairs=21,max_elements=2000000):
+    """Yield unweighted pair contributions to exact spin-free H2.
+    For a>b use (D_a D_b + D_b D_a - D_(A_a A_b+A_b A_a))/2.
+    For a=b use (D_a^2 - D_(A_a^2))/2.
+    Packed chemists' ERI coefficient multiplies each record.
+    """
+    A=symmetric_pair_templates(n)
+    if len(A)>max_pairs:raise ValueError("exact pair reference budget exceeded")
+    Dm=tuple(one_body_channels(v) for v in A)
+    for a in range(len(A)):
+        for b in range(a+1):
+            x,y=A[a],A[b]
+            pieces=[_scale_mpo(multiply_mpo(Dm[a],Dm[b],max_elements=max_elements),.5)]
+            if a!=b:pieces.append(_scale_mpo(multiply_mpo(Dm[b],Dm[a],max_elements=max_elements),.5))
+            correction=x@y if a==b else x@y+y@x
+            if torch.any(correction):pieces.append(_scale_mpo(one_body_channels(correction),-.5))
+            yield a,b,tuple(pieces)
+
+@torch.no_grad()
+def exact_pair_components(source,*,max_pairs=21,max_elements=2000000,max_total_elements=10000000):
+    """Bounded exact Hamiltonian, linear in every packed ERI coefficient.
+    No factorization or rounding changes the scalar energy used for forces.
+    """
+    n=source.n;p=n*(n+1)//2
+    if p>max_pairs:raise ValueError("exact pair reference budget exceeded")
+    G=torch.stack([torch.as_tensor(source.column(i),dtype=D) for i in range(p)],dim=1)
+    if G.shape!=(p,p) or not torch.isfinite(G).all() or not torch.allclose(G,G.T,rtol=0,atol=1e-10):raise ValueError("invalid symmetric ERI pair matrix")
+    out=[];count=0
+    def add(op):
+        nonlocal count
+        count+=sum(t.numel() for t in op.cores)
+        if count>max_total_elements:raise ValueError("exact pair total storage cap exceeded")
+        out.append(op)
+    add(one_body_channels(source.h))
+    if source.constant:
+        v=[torch.eye(4,dtype=D)[None,None] for _ in range(n)];v[0]=v[0]*source.constant;add(_MPO(tuple(v)))
+    for a,b,ops in exact_pair_records(n,max_pairs=max_pairs,max_elements=max_elements):
+        if G[a,b]!=0:
+            for op in ops:add(_scale_mpo(op,G[a,b]))
+    return tuple(out),dict(elements=count,components=len(out),integral_operator_bound=0.,mpo_operator_bound=0.)
