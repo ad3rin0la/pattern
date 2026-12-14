@@ -83,6 +83,9 @@ class MessagePlan:
     target: tuple
     face_source: tuple
     face_target: tuple
+    # Number of identical unsigned linear vertex-to-cell Hasse paths.
+    # Collapsing uses normalized path weights; nonlinear paths are distinct.
+    path_multiplicity: tuple
 
     @classmethod
     def build(cls,complex):
@@ -97,7 +100,8 @@ class MessagePlan:
             if len(c)>1:
                 for i in range(len(c)):
                     f.append(index[c[:i]+c[i+1:]]);g.append(j)
-        return cls(complex.nsites,cells,active,tuple(s),tuple(t),tuple(f),tuple(g))
+        return cls(complex.nsites,cells,active,tuple(s),tuple(t),tuple(f),tuple(g),
+                   tuple(math.factorial(len(cells[j])-1) for j in t))
 
     def indices(self,device):
         return tuple(torch.tensor(v,dtype=torch.long,device=device) for v in
@@ -271,9 +275,16 @@ class ATGCCANN(nn.Module):
         z=torch.tanh(self.project(features)).reshape(plan.nsites,self.sectors,self.rank)
         # Direct shared CP product (no pairwise message inventory).
         # Multiplicity axes are shared across all participants.
-        factors=1+z[s]
-        product=torch.ones(shape,dtype=z.dtype,device=z.device).scatter_reduce(
-            0,t[:,None,None].expand_as(factors),factors,reduce="prod",include_self=True)-1
+        product=z.new_zeros(shape)
+        groups={}
+        for j in plan.active:
+            groups.setdefault(len(plan.cells[j]),[]).append(j)
+        for order,ids in groups.items():
+            atoms=torch.tensor([plan.cells[j] for j in ids],device=z.device,dtype=torch.long)
+            dest=torch.tensor(ids,device=z.device,dtype=torch.long)
+            # One genuinely multilinear CP product; no constant/partial
+            # products introduced. Lower orders belong to separate cells.
+            product=product.index_copy(0,dest,z[atoms].prod(dim=1))
         counts=torch.bincount(t,minlength=n).clamp_min(1).to(z)
         pooled=features.new_zeros((n,self.width)).index_add(0,t,features[s])/counts[:,None]
         # Scalar invariant spectrum: K=0 constant, K>=2 even harmonics.
@@ -320,6 +331,7 @@ class ATGCCANN(nn.Module):
                     geometric_cost=(cost[:,None,None]*gate*w[:,None,None]).sum(),
                     active_coefficients=int((transmitted*(w.detach()!=0)[:,None]).sum()),
                     incidence_count=len(s),hasse_count=len(f),
+                    uncompiled_linear_path_count=sum(plan.path_multiplicity),
                     # Actual tensor contractions above are dense in cap rank.
                     allocated_coefficients=n*self.sectors*self.rank)
         return report
@@ -327,5 +339,61 @@ class ATGCCANN(nn.Module):
     def energy_forces(self,features,positions,masses,plan,*,create_graph=False,**options):
         if not positions.requires_grad:positions=positions.detach().requires_grad_(True)
         out=self(features,positions,masses,plan,**options)
+        force=-torch.autograd.grad(out["energy"],positions,create_graph=create_graph)[0]
+        return out,force
+
+
+def planar_index_cost(points,alphabet_size):
+    """Half perimeter of planar convex hull times log2(alphabet size).
+    Exact geometric expression from the shared-index model, evaluated
+    numerically. Singleton cost=0, segment half-perimeter=length.
+    Offline diagnostic only; not the learned continuous-message penalty.
+    """
+    from scipy.spatial import ConvexHull
+    import numpy as np
+    p=np.unique(np.asarray(points,dtype=float),axis=0)
+    if p.ndim!=2 or p.shape[1]!=2 or not len(p) or not np.isfinite(p).all():
+        raise ValueError("nonempty finite planar point set required")
+    if not isinstance(alphabet_size,int) or alphabet_size<1:
+        raise ValueError("positive integer alphabet size required")
+    if len(p)==1:return 0.
+    if np.linalg.matrix_rank(p-p[0])<2:
+        width=max(np.linalg.norm(a-b) for a in p for b in p)
+    else:width=ConvexHull(p).area/2
+    return float(width*math.log2(alphabet_size))
+
+
+class ATGPhysicalCCANN(nn.Module):
+    """PhysicalCCANN-style atomic embedding and energy/force interface.
+    Optional electronic/modal scalar features enter through a shared lift.
+    Nonperiodic fixed active-cell chart; external baseline in same units.
+    """
+    def __init__(self,width=32,rank=8,kmax=6,*,modal_width=0,fidelities=4,**options):
+        super().__init__()
+        if modal_width<0 or fidelities<1:raise ValueError("invalid feature controls")
+        self.atoms=nn.Embedding(119,width)
+        self.fidelity=nn.Embedding(fidelities,width)
+        self.context=nn.Linear(2,width)
+        self.modal=nn.Linear(modal_width,width,bias=False) if modal_width else None
+        self.core=ATGCCANN(width,rank,kmax,**options)
+        self.double()
+
+    def forward(self,z,positions,masses,plan,*,fidelity=0,charge=0.,spin=0.,modal=None,**options):
+        if z.dtype!=torch.long or z.shape!=(plan.nsites,) or (z<1).any() or (z>118).any():
+            raise ValueError("atomic number vector required")
+        if not 0<=fidelity<self.fidelity.num_embeddings:raise ValueError("invalid fidelity")
+        h=self.atoms(z)+self.fidelity.weight[fidelity]+self.context(positions.new_tensor([charge,spin]))
+        if self.modal is not None:
+            if modal is None or modal.shape!=(len(z),self.modal.in_features):raise ValueError("modal input required")
+            h=h+self.modal(modal)
+        elif modal is not None:raise ValueError("configure modal width first")
+        return self.core(h,positions,masses,plan,**options)
+
+    def energy_forces(self,z,positions,masses,plan,*,create_graph=False,modal_builder=None,**options):
+        if not positions.requires_grad:positions=positions.detach().requires_grad_(True)
+        if modal_builder is not None:
+            if "modal" in options:raise ValueError("use one modal input")
+            options["modal"]=modal_builder(positions)
+        out=self(z,positions,masses,plan,**options)
         force=-torch.autograd.grad(out["energy"],positions,create_graph=create_graph)[0]
         return out,force
