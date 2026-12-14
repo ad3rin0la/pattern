@@ -11,7 +11,7 @@ import math
 import copy
 import numpy as np
 import torch
-from scipy.optimize import minimize
+from scipy.optimize import minimize,root
 from scipy.sparse.linalg import LinearOperator,minres,eigsh
 from .spin_tree import orbital_site,balanced
 from .su2_dmrg import SU2TreeDMRG,D
@@ -105,7 +105,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
                                response_tol=1e-7,stability_tol=1e-9,stability=True,differentiate=True,
                                max_parameters=10000,max_response_iterations=1000,max_stability_iterations=500,
                                integral_tol=1e-10,operator_tol=1e-12,max_operator_error=1e-6,
-                               max_operator_elements=10000000,local_elements=2000000,local_limit=512,sector_caps=None,max_recharts=3):
+                               max_operator_elements=10000000,local_elements=2000000,local_limit=512,sector_caps=None,max_recharts=3,max_polish_parameters=64):
     """Joint nonlinear energy on correlated SU(2) tree tensors and stalks.
 
     Baseline ERIs are factorized into bounded density-channel MPO components.
@@ -130,7 +130,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
     if delta_h is None:delta_h=torch.zeros_like(source.h)
     if delta_h.shape!=(n,n) or delta_h.dtype!=D or delta_h.device.type!="cpu" or not torch.isfinite(delta_h).all() or not torch.allclose(delta_h,delta_h.T,atol=1e-12,rtol=0):raise ValueError("invalid differentiable one-body correction")
     if source.h.requires_grad:raise ValueError("pass differentiable integrals via delta_h; frozen baseline required")
-    if min(cap,max_iterations,max_parameters,max_response_iterations,max_stability_iterations,max_recharts)<1 or warm_sweeps<0 or not all(math.isfinite(t) and t>0 for t in (tol,response_tol,stability_tol,max_operator_error)):raise ValueError("invalid solver controls")
+    if min(cap,max_iterations,max_parameters,max_response_iterations,max_stability_iterations,max_recharts)<1 or warm_sweeps<0 or max_polish_parameters<0 or not all(math.isfinite(t) and t>0 for t in (tol,response_tol,stability_tol,max_operator_error)):raise ValueError("invalid solver controls")
     if len(target)!=3 or any(not isinstance(v,int) for v in target):raise ValueError("integer target required")
     N,S,M=target
     if not 0<N<=2*n or S<abs(M) or S>min(N,2*n-N) or (S-M)%2 or (N-S)%2:raise ValueError("invalid spin sector")
@@ -157,9 +157,53 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
             shift=delta_h.detach()+torch.einsum("a,aij->ij",x0+.5*beta.detach()*x0.square(),W.detach())
             eff=IntegralColumns(source.h+shift,source.diagonal,source.column,source.constant)
             model.history=[];model.sweep(eff,sweeps=warm_sweeps,tolerance=tol*.01)
-    chart=TreeChart(model,max_parameters=max_parameters)
+    # A local eigensolve avoids the projective chart's near-orthogonal
+    # starting-state singularity. Use the exact same factorized operator
+    # components as the differentiable objective, not a different Hamiltonian.
+    @torch.no_grad()
+    def relax_blocks(x,nsweeps):
+        shift=delta_h.detach()+torch.einsum("a,aij->ij",x+.5*beta.detach()*x.square(),W.detach())
+        ops=(*parts,one_body_channels(shift))
+        for _ in range(nsweeps):
+            for node in (*model.nodes,*reversed(model.nodes)):
+                cores={id(v):model._core(v) for v in model.nodes}
+                B=model._core(node,True)
+                Nmat=model._matrix(node,model.identity,cores,B)
+                Hmat=sum((model._matrix(node,p,cores,B) for p in ops),torch.zeros_like(Nmat))
+                if not torch.allclose(Hmat,Hmat.T,atol=1e-9,rtol=1e-8):raise TensorEmbeddingFailure("non-Hermitian local embedding operator")
+                ev,U=torch.linalg.eigh((Nmat+Nmat.T)*.5)
+                keep=ev>max(1e-16,float(ev[-1])*1e-12)
+                if not keep.any():raise TensorEmbeddingFailure("singular local tensor norm")
+                Q=U[:,keep]/ev[keep].sqrt()
+                _,V=torch.linalg.eigh(Q.T@((Hmat+Hmat.T)*.5)@Q)
+                v=Q@V[:,0];offset=0
+                for key,t in node.blocks.items():
+                    node.blocks[key]=v[offset:offset+t.numel()].reshape(t.shape).clone()
+                    offset+=t.numel()
+        cores={id(v):model._core(v) for v in model.nodes}
+        norm=model._norm(cores)
+        moments=torch.stack([model._mpo_env(one_body_channels(w.detach()).cores,cores)/norm for w in W])
+        return moments
+    def relax_stalk(x,g):
+        k,load,q,be=(t.detach().numpy() for t in (K,b,quartic,beta));g=g.numpy()
+        def obj(y):
+            return (.5*y@k@y-load@y+.25*np.dot(q,y**4)+np.dot(y+.5*be*y*y,g),
+                    k@y-load+q*y**3+(1+be*y)*g)
+        out=minimize(obj,x.numpy(),jac=True,method="BFGS",options={"gtol":tol*.05,"maxiter":max_iterations})
+        y=out.x
+        if np.linalg.norm(obj(y)[1])>tol*.1:
+            r=root(lambda z:obj(z)[1],y,jac=lambda z:k+np.diag(3*q*z*z+be*g),tol=min(1e-10,tol*.01))
+            if np.linalg.norm(obj(r.x)[1])<np.linalg.norm(obj(y)[1]) and obj(r.x)[0]<=obj(y)[0]+1e-13:y=r.x
+        if not np.isfinite(y).all() or obj(y)[0]>obj(x.numpy())[0]+1e-12:raise TensorEmbeddingFailure("stalk block descent failed")
+        return torch.from_numpy(y.copy())
     # Bound the full-channel coupling MPO before construction.
     if 16*n*(4*n+2)**2>max_operator_elements:raise ValueError("one-body channel workspace cap exceeded")
+    # Warm start by reciprocal block minimization for every backend.
+    # The local dense Ritz workspace is independently capped by _core.
+    if warm_sweeps:
+        for _ in range(warm_sweeps):
+            g=relax_blocks(x0,1);x0=relax_stalk(x0,g)
+    chart=TreeChart(model,max_parameters=max_parameters)
     def energy(z,params,chart,details=False):
         K,b,W,q,be,dh=params
         chart.install(z[:chart.size]);x=z[chart.size:]
@@ -190,6 +234,37 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
             for node in model.nodes:node.blocks={k:v.detach().clone() for k,v in node.blocks.items()}
         chart=TreeChart(model,max_parameters=max_parameters)
         z0=torch.cat((torch.zeros(chart.size,dtype=D),zopt[len(zopt)-d:]))
+        _,g=objective(z0.numpy())
+        if np.linalg.norm(g[:chart.size])<=tol and np.linalg.norm(g[chart.size:])<=tol:break
+        # Polish a stalled quasi-Newton solve with matrix-free trust-region
+        # Newton steps in the recentered chart. Never relax audit tolerance.
+        def hessp(y,v):
+            with torch.enable_grad():
+                z=torch.tensor(y,dtype=D,requires_grad=True)
+                E=energy(z,frozen,chart)
+                G=torch.autograd.grad(E,z,create_graph=True)[0]
+                return torch.autograd.grad(G,z,torch.as_tensor(v,dtype=D))[0].detach().numpy()
+        origin=z0.numpy().copy();e0,g0=objective(origin)
+        polish=minimize(objective,origin,jac=True,hessp=hessp,method="trust-ncg",
+            options={"gtol":tol*.02,"maxiter":max_iterations,"initial_trust_radius":.25})
+        iterations+=int(polish.nit)
+        ep,gp=objective(polish.x)
+        if np.isfinite(ep) and ep<=e0+1e-13 and np.linalg.norm(gp)<np.linalg.norm(g0):
+            origin=polish.x.copy();e0,g0=ep,gp
+        # Small-chart root polishing is a bounded tangent-space operation,
+        # never a determinant Hessian. Accept only actual residual decrease
+        # and no material energy increase.
+        if len(origin)<=max_polish_parameters and np.linalg.norm(g0)>tol*.1:
+            def jac(y):
+                return np.column_stack([hessp(y,v) for v in np.eye(len(y))])
+            rr=root(lambda y:objective(y)[1],origin,jac=jac,tol=min(1e-10,tol*.01))
+            ee,gg=objective(rr.x)
+            if np.isfinite(ee) and ee<=e0+1e-13 and np.linalg.norm(gg)<np.linalg.norm(g0):origin=rr.x.copy()
+        with torch.no_grad():
+            v=torch.from_numpy(origin);chart.install(v[:chart.size])
+            for node in model.nodes:node.blocks={k:t.detach().clone() for k,t in node.blocks.items()}
+        chart=TreeChart(model,max_parameters=max_parameters)
+        z0=torch.cat((torch.zeros(chart.size,dtype=D),v[len(v)-d:]))
         _,g=objective(z0.numpy())
         if np.linalg.norm(g[:chart.size])<=tol and np.linalg.norm(g[chart.size:])<=tol:break
     z=z0.requires_grad_(True)
@@ -223,7 +298,7 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
         # Return detached restart model and live differentiable tensors.
         for node in model.nodes:node.blocks={k:v.detach().clone() for k,v in tensors[node.tree].items()}
     return TensorEmbeddingResult(ee+es+ec,ee,es,ec,zfinal[chart.size:],tensors,er,sr,chart.size,lower,attached,iterations,model,bound,
-        dict(orbitals=n,rank=cap,tree=tree,operator_components=len(parts),operator_elements=report["elements"],stability_matvecs=actions,determinant_reconstruction=False,optimizer_message=str(opt.message)))
+        dict(orbitals=n,rank=cap,tree=tree,operator_components=len(parts),operator_elements=report["elements"],stability_matvecs=actions,determinant_reconstruction=False,optimizer_message=str(opt.message),warm_block_sweeps=warm_sweeps,stationarity_tolerance=tol))
 
 
 @torch.no_grad()

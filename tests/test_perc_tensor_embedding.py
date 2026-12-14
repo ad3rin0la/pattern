@@ -50,3 +50,13 @@ def test_zero_hopping_derivative_and_unified_api():
     out=PERCSolver().solve_nonlinear_energetic_sheaf(s,r,{(0,):1},{},{(0,):K},{(0,):torch.tensor(1.,dtype=D)},
         {(0,):b.detach()},{(0,):W},{(0,):q.detach()},{(0,):beta},target=(2,0,0),stability=False,tol=1e-7)
     assert "tensors" in out and "wavefunction" not in out
+
+
+def test_stationarity_from_multiple_initial_states():
+    s=system();K,b,W,q,beta=controls()
+    with torch.no_grad():
+        a=nonlinear_tensor_embedding(s,K,b,W,q,beta,target=(2,0,0),cap=2,seed=17,initial=[-.4],tol=1e-7,stability=True)
+        ref=SpinSectorEmbedding(s,(2,0,0))
+        v=nonlinear_embedding(ref.H0,K,b,ref.project_one_body(W),q,beta)
+    assert a.electronic_residual<=1e-7 and a.stalk_residual<=1e-7
+    torch.testing.assert_close(a.energy,v.energy,atol=1e-8,rtol=0)
