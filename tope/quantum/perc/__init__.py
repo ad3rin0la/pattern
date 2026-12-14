@@ -198,3 +198,8 @@ __all__ += ["TensorEmbeddingResult","nonlinear_tensor_embedding","nonlinear_tens
 
 from .gradients import coupled_molecular_forces
 __all__ += ['coupled_molecular_forces']
+
+# Hybrid hyperspherical geometry; native orbital Hamiltonian remains intact.
+from .hyperspherical import jacobi_coordinates, jacobi_rotation, harmonic_labels, invariant_stalk, spectral_features, recouple
+from .hyperspherical_embedding import SpectralResolution, solve_hybrid, force_environment
+__all__ += ["jacobi_coordinates", "jacobi_rotation", "harmonic_labels", "invariant_stalk", "spectral_features", "recouple", "SpectralResolution", "solve_hybrid", "force_environment"]
