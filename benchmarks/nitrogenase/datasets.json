@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "energy_unit": "hartree",
+  "coordinate_unit": "angstrom",
+  "datasets": [
+    {
+      "id": "fe2s2",
+      "filename": "Fe2S2.FCIDUMP",
+      "url": "https://raw.githubusercontent.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/main/Fe2S2_and_Fe4S4/Fe2S2/fe2s2",
+      "format": "fcidump",
+      "norb": 20,
+      "nelec": 30,
+      "doi": "10.1021/acs.jctc.7b00270"
+    },
+    {
+      "id": "fe4s4",
+      "filename": "Fe4S4.FCIDUMP",
+      "url": "https://raw.githubusercontent.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/main/Fe2S2_and_Fe4S4/Fe4S4/fe4s4",
+      "format": "fcidump",
+      "norb": 36,
+      "nelec": 54,
+      "doi": "10.1021/acs.jctc.7b00270"
+    },
+    {
+      "id": "reiher54",
+      "filename": "FeMoco_S0_charge+3_orbsRAS24.16_targetCAS54.54_test3.fcidump",
+      "url": "https://raw.githubusercontent.com/microsoft/qdk-chemistry-data/main/data/hamiltonians/FeMoco-Reiher2017/FeMoco_S0_charge%2B3_orbsRAS24.16_targetCAS54.54_test3.fcidump",
+      "format": "fcidump",
+      "norb": 54,
+      "nelec": 54,
+      "ms2": 0,
+      "core_energy": -13212.970326,
+      "sha256": "84f3a34d61cb1552797cc2574159ec4b6efa641c380631fb4f66be654a34940e",
+      "doi": "10.1073/pnas.1619152114"
+    },
+    {
+      "id": "reiher57",
+      "filename": "FeMoco_S1.5_charge0_orbsRAS21.12_targetCAS65.57_test7_b.fcidump",
+      "url": "https://raw.githubusercontent.com/microsoft/qdk-chemistry-data/main/data/hamiltonians/FeMoco-Reiher2017/FeMoco_S1.5_charge0_orbsRAS21.12_targetCAS65.57_test7_b.fcidump",
+      "format": "fcidump",
+      "norb": 57,
+      "nelec": 65,
+      "ms2": 3,
+      "core_energy": -13164.048069,
+      "sha256": "c3759d0bdc71801dc54f5f6536dd8b2d5fec16c6e0e57ae3dc22e4ef7a996073",
+      "doi": "10.1073/pnas.1619152114"
+    },
+    {
+      "id": "li76",
+      "filename": "Li2019.FCIDUMP.zip",
+      "url": "https://github.com/zhendongli2008/Active-space-model-for-FeMoco/raw/master/FCIDUMP.zip",
+      "format": "fcidump_zip",
+      "member": "FCIDUMP",
+      "output": "Li2019.FCIDUMP",
+      "norb": 76,
+      "nelec": 113,
+      "doi": "10.1063/1.5063376"
+    },
+    {
+      "id": "pdb3u7q",
+      "filename": "3U7Q.cif",
+      "url": "https://files.rcsb.org/download/3U7Q.cif",
+      "format": "cif",
+      "doi": "10.2210/pdb3U7Q/pdb",
+      "resolution_angstrom": 1
+    },
+    {
+      "id": "e4_xyz",
+      "filename": "SC-010-C9SC03610E-s002.zip",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/instance/7069239/bin/SC-010-C9SC03610E-s002.zip",
+      "format": "zip",
+      "doi": "10.1039/C9SC03610E",
+      "optional": true,
+      "license": "Article CC BY 3.0; confirm individual supplementary terms"
+    },
+    {
+      "id": "zhai2026",
+      "filename": "femoco-scripts-2026-master.zip",
+      "url": "https://zenodo.org/records/22116121/files/femoco-scripts-2026-master.zip?download=1",
+      "format": "zip",
+      "md5": "b90890b2a6e4aa31100d9bde1a8b4b50",
+      "doi": "10.5281/zenodo.22116121",
+      "paper_doi": "10.1126/sciadv.aeg7106",
+      "license": "GPL-3.0-only",
+      "optional": true
+    },
+    {
+      "id": "rubin2025",
+      "filename": "integrals.zip",
+      "url": "https://zenodo.org/records/17066718/files/integrals.zip?download=1",
+      "format": "zip",
+      "md5": "492b2d8ec99ca3555c63169be417afe6",
+      "doi": "10.5281/zenodo.17066718",
+      "license": "CC BY 4.0",
+      "optional": true
+    }
+  ],
+  "manual_sources": [
+    {
+      "id": "jiang_ryde_h2",
+      "doi": "10.1039/D3CP05181A",
+      "url": "https://pubs.rsc.org/en/content/articlelanding/2024/cp/d3cp05181a",
+      "note": "Supplementary download URL and redistribution terms not verified; obtain from publisher."
+    }
+  ],
+  "notes": [
+    "Reiher original files use standard chemists' integral ordering; do not use LIQUiD-indexed legacy copy.",
+    "Reiher models differ in geometry, spin and charge; not interchangeable with Li76.",
+    "For unpinned URLs, first import records observed SHA256, not a publisher-authenticated hash."
+  ]
+}
