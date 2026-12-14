@@ -129,3 +129,20 @@ def test_aligned_coulomb_beta_moment():
     ref=-.25*math.exp(betaln(1.,1.5)-betaln(1.5,1.5))
     assert abs(float(E)-ref)<1e-10
     assert abs(float(torch.autograd.grad(E,radius)[0])+ref/2)<1e-10
+
+
+def test_general_plane_rotation():
+    from tope.quantum.perc.hyperspherical_recoupling import rotate_plane
+    t=balanced(range(5))
+    s=random_tree(t,3,rank=2,seed=16)
+    x=torch.randn(30,5,dtype=D,generator=torch.Generator().manual_seed(16))
+    x=x/x.norm(dim=-1,keepdim=True)
+    for i,j in [(0,4),(3,1)]:
+        angle=torch.tensor(.31,dtype=D)
+        v=rotate_plane(s,i,j,angle)
+        y=x.clone()
+        y[:,i]=angle.cos()*x[:,i]-angle.sin()*x[:,j]
+        y[:,j]=angle.sin()*x[:,i]+angle.cos()*x[:,j]
+        assert v.tree==t
+        assert torch.allclose(v.evaluate(x),s.evaluate(y),atol=1e-8,rtol=1e-8)
+        assert torch.allclose(AngularOperator().overlap(v,v),AngularOperator().overlap(s,s),atol=1e-8)
