@@ -60,3 +60,18 @@ def test_stationarity_from_multiple_initial_states():
         v=nonlinear_embedding(ref.H0,K,b,ref.project_one_body(W),q,beta)
     assert a.electronic_residual<=1e-7 and a.stalk_residual<=1e-7
     torch.testing.assert_close(a.energy,v.energy,atol=1e-8,rtol=0)
+
+
+def test_one_body_channel_autograd_not_detached():
+    # Independent one-electron occupation-basis matrix contraction.
+    A=torch.tensor([[.2,0.],[0.,-.3]],dtype=D,requires_grad=True)
+    mpo=one_body_channels(A,fixed_channels=True)
+    a,b=mpo.cores
+    M=torch.einsum("xypq,yzrs->xzprqs",a,b).reshape(16,16)
+    assert M.requires_grad
+    # Off-diagonal hopping must have a derivative even at zero coefficient.
+    g=torch.autograd.grad(M[4,1],A,retain_graph=True)[0]
+    # 4 and 1 have the same spin on different spatial orbitals.
+    assert abs(float(g[0,1]))+abs(float(g[1,0]))==pytest.approx(1.)
+    g=torch.autograd.grad(M[12,12],A)[0]
+    assert float(g[0,0])==pytest.approx(2.)

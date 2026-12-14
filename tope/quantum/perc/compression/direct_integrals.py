@@ -89,7 +89,6 @@ def pivoted_columns(source,*,tol=1e-9,max_rank=None,negative_tol=1e-9):
         L=torch.zeros_like(h);L[pairs[0],pairs[1]]=x;L[pairs[1],pairs[0]]=x;out.append(L)
     return DensityFactors(h,tuple(out),source.constant,float(d.max()),float(d.sum()),len(cols),float(d.max())<=tol)
 
-@torch.no_grad()
 def one_body_channels(a,*,fixed_channels=False):
     """Direct O(n)-bond finite-state MPO for sum_{pq,s} a[p,q] c†ps c_qs.
 
