@@ -111,3 +111,23 @@ def test_cusp_antisymmetry_and_radial():
     H=radial_hamiltonian(grid,angular)
     assert torch.allclose(H,H.mT)
     assert abs(float(torch.linalg.eigvalsh(H)[1]-torch.linalg.eigvalsh(H)[0])-.4)<1e-9
+
+
+def test_joint_angular_search_and_transition_force():
+    from tope.quantum.perc.adaptive_complex import AdaptiveComplex
+    from tope.quantum.perc.topology_refinement import Representation
+    from tope.quantum.perc.hyperspherical_embedding import (
+        SpectralCandidate,select_spectral_candidates,blend_spectral_energies,smooth_gate)
+    rep=Representation(AdaptiveComplex.build(3,[(0,1,2)]),3,2,0,"float64","dmrg")
+    cells=sorted(rep.complex.closure)
+    a=SpectralCandidate(rep,tuple((c,2) for c in cells))
+    b=SpectralCandidate(rep,tuple((c,4) for c in cells))
+    def evaluate(candidate):
+        k=dict(candidate.angular_caps)[(0,1,2)]
+        return None,float(k),{"energy":1/k,"force":2/k}
+    selected,_,records=select_spectral_candidates([a,b],evaluate,{"energy":.3,"force":.6})
+    assert selected==b and not records[0]["accepted"]
+    r=torch.tensor(1.5,dtype=D,requires_grad=True)
+    w=smooth_gate(r,1.,2.)
+    E=blend_spectral_energies(torch.stack([r*0+1,r*0+3]),torch.stack([w,1-w]))
+    assert torch.allclose(torch.autograd.grad(E,r)[0],r.new_tensor(3.75))
