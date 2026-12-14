@@ -59,7 +59,7 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
     import numpy as np
     from .topology_refinement import EnergeticSheafRepresentation
     from itertools import islice
-    if max_iterations<1 or max_candidates<1 or stable_steps<1 or not 0<feedback<=1 or min(state_tol,representation_tol)<0 or not all(math.isfinite(v) and v>=0 for v in (state_tol,representation_tol,*tolerances.values())) or not tolerances:raise ValueError("invalid self-consistency controls")
+    if max_iterations<1 or max_candidates<1 or stable_steps<1 or not 0<feedback<=1 or min(state_tol,representation_tol)<0 or not all(math.isfinite(v) and v>=0 for v in (state_tol,representation_tol,*tolerances.values())) or not (set(tolerances)-{"solver_residual","chain_defect"}):raise ValueError("independent physical or topological tolerance required")
     current=initial;context={};previous=None;history=[];stable=0;seen=set()
     def key(r):
         a=r.resolution
@@ -79,6 +79,7 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
             if res.complex.nsites!=initial.complex.nsites:raise ValueError("physical site space changed")
             rep=EnergeticSheafRepresentation.predict(model,res,describe(res,dims,context),dims,latent_rank=rank)
             s=rep.solve(sources(rep));errors=dict(audit(rep,s))
+            if not errors:raise ValueError("independent audit cannot be empty")
             if "solver_residual" in errors or "chain_defect" in errors:raise ValueError("reserved audit keys")
             errors["solver_residual"]=s["residual"]
             d=rep.sheaf().dual_chain.validate()

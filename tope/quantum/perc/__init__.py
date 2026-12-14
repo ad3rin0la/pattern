@@ -175,3 +175,6 @@ from .hierarchical_incidence import EnergeticSheafModel, energetic_sheaf_quadrat
 from .topology_refinement import EnergeticSheafRepresentation
 from .self_consistent_topology import EnergeticSheafResult, self_consistent_energetic_sheaf
 __all__ += ["EnergeticSheafModel","energetic_sheaf_quadratic","EnergeticSheafRepresentation","EnergeticSheafResult","self_consistent_energetic_sheaf"]
+
+from .topology_learning import fit_energetic_sheaf, energetic_sheaf_errors
+__all__ += ["fit_energetic_sheaf","energetic_sheaf_errors"]

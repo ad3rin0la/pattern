@@ -108,3 +108,66 @@ def fit_joint_topology_policy(records,*,ridge=1e-3):
         if not physical or not topology or set(physical)&set(topology) or "cost" in physical or "cost" in topology:raise ValueError("distinct physical and topology labels required")
         rows.append((group,representation_features(rep,context),{**physical,**topology,"cost":cost}))
     return LogRidge.fit(rows,ridge=ridge)
+
+
+def fit_energetic_sheaf(model,records,*,steps=200,lr=.01,loss_weights=None,max_dofs=512):
+    """Fit shared maps, metrics, strengths and variational response jointly.
+
+    A record is a dict with group, resolution, features, stalk_dims,
+    latent_rank, sources and any of maps, metrics, weights, stalks, energy.
+    Reference labels must share the declared coordinate/energy convention.
+    No holdout labels or online audit are passed into the optimizer.
+    """
+    from .hierarchical_incidence import energetic_sheaf_quadratic
+    records=tuple(records);valid={"maps","metrics","weights","stalks","energy"}
+    if not records or steps<1 or not math.isfinite(lr) or lr<=0:raise ValueError("invalid training controls")
+    w={k:1. for k in valid}
+    if loss_weights is not None:w.update(loss_weights)
+    if set(w)!=valid or any(not math.isfinite(v) or v<0 for v in w.values()) or not any(w.values()):raise ValueError("invalid loss weights")
+    opt=torch.optim.Adam(model.parameters(),lr=lr);history=[]
+    for _ in range(steps):
+        opt.zero_grad();losses=[]
+        for row in records:
+            if "group" not in row:raise ValueError("training group required")
+            res=row["resolution"];dims=row["stalk_dims"]
+            T,G,W=model(res,row["features"],dims,latent_rank=row["latent_rank"])
+            state=energetic_sheaf_quadratic(res,dims,T,G,W,row["sources"],max_dofs=max_dofs)
+            pred={"maps":T,"metrics":G,"weights":W,"stalks":state["stalks"],"energy":state["energy"]}
+            terms=[]
+            for k in valid:
+                if k not in row or not w[k]:continue
+                if k=="energy":pairs=[(pred[k],row[k])]
+                else:
+                    if not row[k] or set(row[k])-set(pred[k]):raise ValueError("invalid supervision keys")
+                    pairs=[(pred[k][c],v) for c,v in row[k].items()]
+                errors=[]
+                for x,y in pairs:
+                    y=torch.as_tensor(y,dtype=x.dtype,device=x.device)
+                    if y.shape!=x.shape or not torch.isfinite(y).all():raise ValueError("invalid supervision label")
+                    errors.append((x-y).square().mean())
+                terms.append(w[k]*torch.stack(errors).mean())
+            if not terms:raise ValueError("missing physical supervision")
+            losses.append(torch.stack(terms).sum())
+        loss=torch.stack(losses).mean()
+        if not torch.isfinite(loss):raise RuntimeError("nonfinite energetic sheaf loss")
+        loss.backward();torch.nn.utils.clip_grad_norm_(model.parameters(),10.);opt.step()
+        history.append(float(loss.detach()))
+    return dict(loss=tuple(history),training_groups=tuple(sorted({r["group"] for r in records},key=str)))
+
+def energetic_sheaf_errors(snapshot,state,reference):
+    """Independent labelled errors in common cell coordinates. Fail on
+    missing active reference support, not silently compare intersections.
+    Reference maps/metrics may be partial; source/energy must match chart.
+    """
+    import numpy as np
+    errors={}
+    if "energy" in reference:errors["energy"]=abs(float(state["energy"])-float(reference["energy"]))
+    for name,pred in (("stalks",state["stalks"]),("metrics",snapshot.metrics),("maps",snapshot.restrictions),("weights",snapshot.weights)):
+        if name not in reference:continue
+        labels=reference[name];s=0.
+        if not labels:raise ValueError("empty reference labels")
+        for c,v in labels.items():
+            if c not in pred or np.shape(pred[c])!=np.shape(v):raise ValueError("incompatible reference coordinate chart")
+            s+=float(np.linalg.norm(np.asarray(pred[c])-np.asarray(v))**2)
+        errors[name]=math.sqrt(s)
+    return errors

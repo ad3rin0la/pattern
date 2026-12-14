@@ -700,3 +700,5 @@ MIT License
 **Observable-adaptive PERC:** [independent order/rank controls, CP/TT conservative training, spin and nonlinear response audits](docs/perc_observable_adaptive.md).
 
 **Hierarchical electronic residual PERC:** [Cartesian response, FCI spin tensors, active learning, independent calibration and joint resolution](docs/perc_hierarchical_observables.md).
+
+**Self-consistent energetic sheaf:** PERC jointly represents physical interaction support, validated boundaries, learned cell stalks/restrictions, SPD metrics and numerical resolution. Its current quadratic variational response model has independently audited sparse execution and a bounded differentiable training reference; see [adaptive topology methodology](docs/perc_adaptive_topology.md). This is experimental, not a full self-consistent correlated electronic solver.
