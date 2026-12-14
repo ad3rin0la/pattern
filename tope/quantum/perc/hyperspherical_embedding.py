@@ -179,3 +179,44 @@ def connected_correction(positions,cell_energies,*,lower,upper):
                 gate=gate*smooth_gate(torch.linalg.vector_norm(positions[i]-positions[j]),lower,upper)
         E=E+gate*e
     return E
+
+
+@dataclass(frozen=True)
+class SpectralCandidate:
+    """Extend an existing representation with independent cell angular caps.
+    Caps use canonical sorted (cell, degree) tuples, fixed per candidate.
+    """
+    representation: object
+    angular_caps: tuple
+    def __post_init__(self):
+        caps=dict(self.angular_caps)
+        if len(caps)!=len(self.angular_caps) or set(caps)!=set(self.representation.complex.closure):
+            raise ValueError("one angular degree per closure cell required")
+        if any(not isinstance(k,int) or k<0 for k in caps.values()):
+            raise ValueError("nonnegative integer angular degrees required")
+
+
+def select_spectral_candidates(candidates,evaluate,tolerances,*,max_evaluations=100,
+                               topology_audit=None):
+    """Joint search over physical topology, order, rank, fidelity and K.
+    evaluate(candidate) returns (state,cost,error_bounds) in common units.
+    No proxy is substituted for missing energy, force or response labels.
+    For independently resolved observables, run with separate tolerances
+    and share a common conservative energy chart for energy/force.
+    """
+    from .topology_refinement import select_representation
+    return select_representation(candidates,evaluate,tolerances,
+        max_evaluations=max_evaluations,topology_audit=topology_audit)
+
+
+def blend_spectral_energies(energies,weights):
+    """Differentiable fixed collection of energy charts. All energies must
+    share the same reference and physical units. Caller provides smooth
+    nonnegative partition of unity; autograd retains transition forces.
+    Not a variational wavefunction interpolation.
+    """
+    if energies.ndim!=1 or weights.shape!=energies.shape or not torch.isfinite(energies).all() or not torch.isfinite(weights).all():
+        raise ValueError("finite chart energies and weights required")
+    if (weights.detach()<0).any() or not torch.allclose(weights.detach().sum(),weights.new_ones(()),atol=1e-10,rtol=0):
+        raise ValueError("partition of unity required")
+    return energies@weights
