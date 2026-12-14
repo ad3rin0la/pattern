@@ -169,3 +169,39 @@ class CovariantRadial:
         normerr=abs(np.linalg.norm(y)-np.linalg.norm(v))/max(np.linalg.norm(v),1e-30)
         if info or max(err,normerr)>tol:raise RuntimeError("radial propagation audit failed")
         return torch.from_numpy(y.reshape(shape)),dict(residual=float(err),norm_error=float(normerr))
+
+
+def hybrid_quadrature_ritz(orbital_values,orbital_gradients,angular_values,angular_gradients,
+                           log_jastrow,gradient_jastrow,potential,weights,*,nstates=1,
+                           state_weights=None,metric_floor=1e-10,residual_tol=1e-7,
+                           gap_tol=1e-6):
+    """Physical common-space orbital/HS Rayleigh-Ritz coupling.
+    Input columns are already antisymmetric many-electron trial states
+    (e.g. evaluations of native orbital tensor states and HS complements)
+    on the SAME physical quadrature. All columns share one Jastrow.
+    The only dense matrices are the selected trial-span Gram/Hamiltonian.
+    No orbital-state amplitude evaluator or physical quadrature is supplied.
+    The force graph differentiates H and S at fixed stationary coefficients,
+    including live basis/integral/Jastrow derivatives from caller.
+    """
+    if orbital_values.ndim!=2 or angular_values.ndim!=2 or orbital_values.shape[0]!=angular_values.shape[0]:
+        raise ValueError("common quadrature required")
+    p=orbital_values.shape[1];q=angular_values.shape[1]
+    if min(p,q,nstates)<1 or nstates>p+q:raise ValueError("invalid trial dimensions")
+    base=torch.cat((orbital_values,angular_values),1)
+    grad=torch.cat((orbital_gradients,angular_gradients),1)
+    H,S=cusp_weak_form(base,grad,log_jastrow,gradient_jastrow,potential,weights)
+    # Freeze eigensolver coordinates; use full metric response below.
+    with torch.no_grad():
+        B=project_complement(S.detach(),p,floor=metric_floor)
+        if B.shape[1]!=p+q:raise RuntimeError("dependent moving chart; replan outside force evaluation")
+        A=B.mH@H.detach()@B
+        e,U=torch.linalg.eigh((A+A.mH)/2)
+        V=B@U[:,:nstates]
+        gap=float(e[nstates]-e[nstates-1]) if nstates<len(e) else None
+    w=H.real.new_full((nstates,),1/nstates) if state_weights is None else torch.as_tensor(state_weights).to(H.real)
+    E=stationary_chart_energy(lambda x:H@x,V,w,metric_action=lambda x:S@x,
+        residual_tol=residual_tol,cross_gap=gap,minimum_gap=gap_tol)
+    return dict(energy=E,eigenvalues=e[:nstates],coefficients=V,
+                overlap=S,hamiltonian=H,external_gap=gap,
+                residuals=(H@V-S@V*e[:nstates]).norm(dim=0).detach())
