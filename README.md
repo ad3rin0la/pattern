@@ -308,6 +308,10 @@ solver regression benchmarks; full CAS(30e,20o) has not been completed.
 The application benchmark is not yet evidence of enzyme electronic
 accuracy or scalability.
 
+#### Advanced application benchmark: nitrogenase
+
+[Dataset registry, importer and validation protocol](benchmarks/nitrogenase/README.md) covers Fe–S regression Hamiltonians, original Reiher FeMoco FCIDUMPs, Li's 113-electron/76-orbital model, 3U7Q, E4 geometries and Zhai's reference archive. Third-party datasets are downloaded into an ignored external cache with provenance and format checks; no nitrogenase solver performance is claimed yet.
+
 #### Benchmarks and validation
 
 ```bash
