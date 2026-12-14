@@ -68,7 +68,7 @@ fixed-chart feature gates with derivatives or explicitly audited charts.
 | K mixing | General angular Galerkin matrix | Molecular angular quadrature and integral convergence |
 | Tree changes | Audited complete-sector recoupling, SVD discarded norm | Scalable analytic recoupling and correlated state transfer with error audit |
 | Degeneracies | Polar block alignment, complement gap rejection | Multistate variational solver with state-averaged orbital response |
-| Adaptivity | Independent spectral controls, smooth feature gates | Joint calibrated cost/error search and full moving-chart response |
+| Adaptivity | Independent cell spectral caps, audited candidate selection, smooth feature gates and energy-chart blending | Reference-calibrated cost/error bounds and full moving-chart response |
 | Fragmentation | Smooth short-range connected correction with exact vanishing of cross-fragment increments | Electronic cluster separability and long-range multipoles, separated-fragment benchmarks |
 | Dynamics | Bounded radial coupled-channel Hamiltonian and polar link | Converged nonadiabatic radial/time propagation, scattering boundary conditions, quantum-classical dynamics |
 
@@ -83,7 +83,7 @@ correlated solver. Radial Hamiltonian is a dense Dirichlet reference.
 python -m pytest -o addopts='' -q tests/test_perc_hyperspherical.py
 ```
 
-The test suite checks coordinate invariance, harmonic counting, harmonicity,
+The test suite also checks independent angular candidate selection and transition forces from smooth energy blending. The test suite checks coordinate invariance, harmonic counting, harmonicity,
 recoupling, Lie commutators/Casimir, sheaf compatibility, geometric force
 derivatives, compression, complement algebra and a synthetic radial model.
 These are mathematical/synthetic tests, not a carbonic anhydrase calculation.
