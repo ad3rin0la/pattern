@@ -289,3 +289,31 @@ def energetic_sheaf_quadratic(representation,stalk_dims,maps,metrics,weights,sou
     x=torch.linalg.solve(K,b)
     return dict(stalks={c:x[s] for c,s in offsets.items()},energy=.5*x@(K@x)-b@x,stiffness=K,source=b,
                 residual=torch.linalg.vector_norm(K@x-b)/torch.linalg.vector_norm(b).clamp_min(1e-30),offsets=offsets)
+
+
+class TransferableSheafCoupling(nn.Module):
+    """Shared descriptor-to-operator mixing, independent of orbital count.
+
+    Physical templates have shape (stalk_dim,channels,norb,norb). They
+    must be covariant in the declared orbital frame. Shared scalar
+    coefficients preserve their orthogonal basis covariance. No orbital
+    identity, atom index or fixed molecule size is encoded. Geometry
+    derivatives pass through supplied differentiable descriptors/templates.
+    """
+    def __init__(self,feature_dim,channels,*,width=32,coupling_scale=.2,quartic_floor=.01,beta_scale=.5):
+        super().__init__()
+        import math
+        if min(feature_dim,channels,width)<1 or not all(math.isfinite(x) and x>0 for x in (coupling_scale,quartic_floor,beta_scale)):raise ValueError("invalid coupling model")
+        self.feature_dim=feature_dim;self.channels=channels;self.coupling_scale=coupling_scale;self.quartic_floor=quartic_floor;self.beta_scale=beta_scale
+        self.net=nn.Sequential(nn.Linear(feature_dim,width),nn.SiLU(),nn.Linear(width,channels+2)).double()
+    def forward(self,features,templates):
+        if not features or set(features)!=set(templates):raise ValueError("one feature/template per cell required")
+        p=next(self.parameters());W={};q={};beta={}
+        for c,f in features.items():
+            X=torch.as_tensor(f).to(p);A=torch.as_tensor(templates[c]).to(p)
+            if X.ndim!=2 or X.shape[1]!=self.feature_dim or A.ndim!=4 or A.shape[:2]!=(len(X),self.channels) or A.shape[-1]!=A.shape[-2] or not torch.isfinite(X).all() or not torch.isfinite(A).all() or not torch.allclose(A,A.mT,atol=1e-12,rtol=0):raise ValueError("invalid descriptor/template chart")
+            z=self.net(X)
+            W[c]=self.coupling_scale*torch.einsum("ac,acij->aij",torch.tanh(z[:,:self.channels]),A)
+            q[c]=torch.nn.functional.softplus(z[:,self.channels])+self.quartic_floor
+            beta[c]=self.beta_scale*torch.tanh(z[:,-1])
+        return W,q,beta

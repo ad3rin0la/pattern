@@ -141,6 +141,10 @@ class PERCSolver:
         from .hierarchical_response import HierarchicalResponse,matrix_free_hodge_response
         return matrix_free_hodge_response(HierarchicalResponse(K,mass=mass,damping=damping),MatrixFreeHodge(chain,rank,metrics,rtol=rtol),sources,omega=omega,shift=shift,rtol=rtol)
 
+    def solve_nonlinear_energetic_sheaf(self,sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options):
+        from .electronic import nonlinear_sheaf_active_space
+        return nonlinear_sheaf_active_space(sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options)
+
     def solve_coupled_energetic_sheaf(self,source,representation,couplings,sources,**options):
         """Reciprocal correlated active-space and frozen sheaf variational solve."""
         from .electronic import coupled_active_space

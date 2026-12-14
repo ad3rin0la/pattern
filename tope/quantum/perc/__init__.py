@@ -181,3 +181,7 @@ __all__ += ["fit_energetic_sheaf","energetic_sheaf_errors"]
 
 from .electronic import ElectronicSheafResult, coupled_active_space
 __all__ += ["ElectronicSheafResult","coupled_active_space"]
+
+from .electronic import SpinSectorEmbedding, NonlinearEmbeddingResult, nonlinear_embedding, nonlinear_sheaf_active_space
+from .hierarchical_incidence import TransferableSheafCoupling
+__all__ += ["SpinSectorEmbedding","NonlinearEmbeddingResult","nonlinear_embedding","nonlinear_sheaf_active_space","TransferableSheafCoupling"]

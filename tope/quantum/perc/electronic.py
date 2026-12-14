@@ -235,3 +235,159 @@ def coupled_active_space(source,representation,couplings,sources,*,target,backen
             minimum=float(eigh((D+D.T)*.5,subset_by_index=(0,0),eigvals_only=True)[0])
     psi=torch.zeros(4**n,dtype=torch.float64);psi[ids]=torch.as_tensor(v.copy())
     return ElectronicSheafResult(total,ee,es,ec,psi,{c:x[s].copy() for c,s in off.items()},re,rx,converged,tuple(hist),reason,minimum,backend,model)
+
+
+class SpinSectorEmbedding:
+    """Bounded differentiable one-body projection into a fixed real spin sector.
+
+    IntegralColumns provides the frozen baseline (including its constant).
+    Differentiable changes of one-electron integrals use project_one_body;
+    arbitrary differentiable projected H0 is accepted by nonlinear_embedding.
+    No differentiation through orbital selection or the determinant spin basis.
+    """
+    def __init__(self,source,target,*,max_elements=12000000):
+        import math
+        from itertools import product
+        from .compression.benchmark_carbonic_anhydrase import fci_row
+        from .compression.metal_benchmark import reference,matrix
+        n=source.n
+        if not 2<=n<=6 or len(target)!=3 or any(not isinstance(v,int) for v in target):raise ValueError("bounded real active space required")
+        N,S,M=target
+        if not 0<N<=2*n or S<abs(M) or S>min(N,2*n-N) or (S-M)%2 or (N-S)%2:raise ValueError("invalid spin target")
+        dim=math.comb(n,(N+M)//2)*math.comb(n,(N-M)//2)
+        pairs=tuple((i,j) for i in range(n) for j in range(i+1))
+        if (len(pairs)+n*n+8)*dim*dim>max_elements:raise ValueError("spin-sector projection budget exceeded")
+        row=fci_row(source,target)
+        if not all(math.isfinite(float(t)) for k in ("h","g") for t in row[k]) or not math.isfinite(row["ec"]):raise ValueError("nonfinite integrals")
+        if source.h.is_complex() or not torch.allclose(source.h,source.h.T,atol=1e-12,rtol=0):raise ValueError("real symmetric integrals required")
+        _,ops,_,_,_=reference(row);self.ids=ops["energy"].indices
+        ev,U=torch.linalg.eigh(ops["spin_residual"].matrix)
+        self.B=U[:,ev.abs()<1e-8]
+        if not self.B.shape[1]:raise ValueError("empty target spin sector")
+        self.H0=self.B.T@ops["energy"].matrix@self.B+float(source.constant)*torch.eye(self.B.shape[1],dtype=torch.double)
+        channels=[]
+        for p,q in pairs:
+            terms=[(1.,[(2*p+s,1),(2*q+s,0)]) for s in range(2)]
+            if p!=q:terms.extend([(1.,[(2*q+s,1),(2*p+s,0)]) for s in range(2)])
+            channels.append(self.B.T@matrix(self.ids,n,terms)@self.B)
+        self.channels=torch.stack(channels);self.pairs=pairs;self.n=n;self.target=target
+    def project_one_body(self,W):
+        if not isinstance(W,Tensor):W=torch.as_tensor(W,dtype=torch.double)
+        if W.dtype!=torch.float64 or W.is_complex() or W.shape[-2:]!=(self.n,self.n) or not torch.isfinite(W).all() or not torch.allclose(W,W.mT,rtol=0,atol=1e-12):raise ValueError("real symmetric double spatial operators required")
+        return torch.einsum("...a,aij->...ij",torch.stack([W[...,p,q] for p,q in self.pairs],dim=-1),self.channels.to(W))
+    def wavefunction(self,v):
+        full=v.new_zeros(4**self.n)
+        return full.index_copy(0,torch.as_tensor(self.ids,device=v.device,dtype=torch.long),self.B.to(v)@v)
+
+@dataclass(frozen=True)
+class NonlinearEmbeddingResult:
+    energy: Tensor
+    electronic_energy: Tensor
+    sheaf_energy: Tensor
+    coupling_energy: Tensor
+    electronic_state: Tensor
+    stalk_state: Tensor
+    electronic_residual: float
+    stalk_residual: float
+    stability_minimum: float
+    gap: float
+    iterations: int
+    differentiable: bool
+
+def nonlinear_embedding(H,K,b,W,quartic,beta,*,initial=None,starts=(),tol=1e-8,max_iterations=300,stability_tol=1e-7,differentiate=True,max_dofs=512):
+    """Nonlinear real spin-sector variational energy with implicit derivatives.
+
+    E(v,x)=v^T H v + x^T K x/2 - b^T x + sum q_a x_a^4/4
+           + sum (x_a+beta_a x_a^2/2) v^T W_a v.
+    K SPD; q strictly positive makes the classical energy coercive. All
+    quantities in Hartree and a declared physical stalk coordinate basis.
+    Numerical stationary search uses the exact lowest electronic root
+    and analytic reduced gradient. Reject degenerate or unstable branches.
+    First-order implicit state derivatives use the normalized KKT system;
+    higher-order arbitrary state derivatives are not supported. No
+    differentiation through chart changes, root switches or solver steps.
+    """
+    import math
+    import numpy as np
+    from scipy.optimize import minimize
+    from scipy.linalg import null_space
+    tensors=(H,K,b,W,quartic,beta)
+    if any(not isinstance(t,Tensor) or t.dtype!=torch.float64 or t.is_complex() or t.device!=H.device or not torch.isfinite(t).all() for t in tensors):raise ValueError("finite real float64 tensors on a common device required")
+    d=H.shape[0];n=b.numel()
+    if H.shape!=(d,d) or b.shape!=(n,) or K.shape!=(n,n) or W.shape!=(n,d,d) or quartic.shape!=(n,) or beta.shape!=(n,) or min(d,n)<1 or d+n+1>max_dofs:raise ValueError("embedding shapes or workspace cap")
+    if not all(math.isfinite(t) and t>0 for t in (tol,stability_tol)) or max_iterations<1:raise ValueError("invalid solver controls")
+    if any(not torch.allclose(t,t.mT,atol=1e-12,rtol=0) for t in (H,K,W)) or (quartic<=0).any():raise ValueError("symmetric operators and strictly positive quartic required")
+    _,info=torch.linalg.cholesky_ex(K.detach())
+    if int(info):raise ValueError("SPD stalk stiffness required")
+    h,k,load,w,q,be=(t.detach().cpu().numpy() for t in tensors)
+    def reduced(x):
+        a=x+.5*be*x*x
+        e,U=np.linalg.eigh(h+np.einsum("a,aij->ij",a,w));v=U[:,0]
+        g=np.einsum("i,aij,j->a",v,w,v)
+        f=float(e[0]+.5*x@k@x-load@x+.25*np.dot(q,x**4))
+        grad=k@x-load+q*x**3+(1+be*x)*g
+        return f,grad,e,v
+    guesses=(np.linalg.solve(k,load) if initial is None else initial,*starts);accepted=[]
+    for guess in guesses:
+        x0=np.asarray(guess,dtype=float)
+        if x0.shape!=(n,) or not np.isfinite(x0).all():raise ValueError("invalid initial stalks")
+        out=minimize(lambda x:reduced(x)[:2],x0,jac=True,method="BFGS",options={"gtol":tol*.05,"maxiter":max_iterations})
+        x=out.x;f,grad,e,v=reduced(x)
+        if not np.isfinite(f) or np.linalg.norm(grad)>tol:continue
+        gap=float(e[1]-e[0]) if d>1 else math.inf
+        if gap<=stability_tol:continue
+        # Full real constrained tangent Hessian, including mixed response.
+        Q=null_space(v[None,:])
+        Hx=h+np.einsum("a,aij->ij",x+.5*be*x*x,w)
+        g=np.einsum("i,aij,j->a",v,w,v)
+        cross=2*np.einsum("aij,j->ia",w,v)*(1+be*x)[None,:]
+        xx=k+np.diag(3*q*x*x+be*g)
+        A=np.block([[2*Q.T@(Hx-e[0]*np.eye(d))@Q,Q.T@cross],[cross.T@Q,xx]])
+        lower=float(np.linalg.eigvalsh((A+A.T)*.5)[0])
+        if lower<=stability_tol:continue
+        accepted.append((f,x,v,float(e[0]),lower,gap,int(out.nit)))
+    if not accepted:raise RuntimeError("no stable nondegenerate stationary embedding found within tolerance")
+    _,x,v,lam,lower,gap,iterations=min(accepted,key=lambda a:a[0])
+    # Fix a reproducible real phase locally; the norm constraint is included.
+    v=v*np.sign(v[np.argmax(abs(v))])
+    z0=H.new_tensor(np.r_[v,x,lam])
+    def residual(z):
+        u=z[:d];y=z[d:d+n];l=z[-1]
+        a=y+.5*beta*y.square();A=H+torch.einsum("a,aij->ij",a,W)
+        g=torch.einsum("i,aij,j->a",u,W,u)
+        return torch.cat((2*(A@u-l*u),K@y-b+quartic*y.pow(3)+(1+beta*y)*g,(1-u@u).reshape(1)))
+    F=residual(z0)
+    er=float(torch.linalg.vector_norm(F[:d]).detach())/2;sr=float(torch.linalg.vector_norm(F[d:d+n]).detach())
+    if er>tol or sr>tol or abs(float(F[-1].detach()))>tol:raise RuntimeError("joint KKT residual failed")
+    z=z0
+    if differentiate and torch.is_grad_enabled() and any(t.requires_grad for t in tensors):
+        # Only a first-order implicit attachment: forward value is unchanged.
+        J=torch.autograd.functional.jacobian(residual,z0,create_graph=False).detach()
+        z=z0-torch.linalg.solve(J,F-F.detach())
+    u=z[:d];y=z[d:d+n]
+    ee=u@(H@u);es=.5*y@(K@y)-b@y+.25*(quartic*y.pow(4)).sum()
+    ec=((y+.5*beta*y.square())*torch.einsum("i,aij,j->a",u,W,u)).sum()
+    return NonlinearEmbeddingResult(ee+es+ec,ee,es,ec,u,y,er,sr,lower,gap,iterations,bool(differentiate))
+
+def nonlinear_sheaf_active_space(sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,*,delta_h=None,projected_H=None,max_dofs=512,**options):
+    """Compose the existing learned sheaf with the nonlinear electronic solve.
+
+    Tensor inputs remain in autograd. projected_H can be differentiable
+    externally constructed integrals in the fixed sector; delta_h adds a
+    differentiable spatial one-body correction. Both are explicit.
+    """
+    from .hierarchical_incidence import energetic_sheaf_quadratic
+    chart=energetic_sheaf_quadratic(representation,stalk_dims,maps,metrics,weights,sources,max_dofs=max_dofs)
+    K,b,off=chart["stiffness"],chart["source"],chart["offsets"]
+    if set(couplings)-representation.complex.active or set(quartic)!=set(off) or set(beta)!=set(off):raise ValueError("invalid nonlinear cell support")
+    W=[];q=[];be=[]
+    for c,s in off.items():
+        n=s.stop-s.start
+        v=torch.as_tensor(couplings.get(c,K.new_zeros((n,sector.n,sector.n)))).to(K)
+        t=torch.as_tensor(quartic[c]).to(K);u=torch.as_tensor(beta[c]).to(K)
+        if v.shape!=(n,sector.n,sector.n) or t.shape!=(n,) or u.shape!=(n,):raise ValueError("nonlinear stalk dimension mismatch")
+        W.append(sector.project_one_body(v));q.append(t);be.append(u)
+    H=sector.H0.to(K) if projected_H is None else projected_H.to(K)
+    if delta_h is not None:H=H+sector.project_one_body(delta_h.to(K))
+    result=nonlinear_embedding(H,K,b,torch.cat(W),torch.cat(q),torch.cat(be),max_dofs=max_dofs,**options)
+    return dict(result=result,energy=result.energy,stalks={c:result.stalk_state[s] for c,s in off.items()},wavefunction=sector.wavefunction(result.electronic_state),stiffness=K)
