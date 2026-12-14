@@ -203,3 +203,7 @@ __all__ += ['coupled_molecular_forces']
 from .hyperspherical import jacobi_coordinates, jacobi_rotation, harmonic_labels, invariant_stalk, spectral_features, recouple
 from .hyperspherical_embedding import SpectralResolution, solve_hybrid, force_environment
 __all__ += ["jacobi_coordinates", "jacobi_rotation", "harmonic_labels", "invariant_stalk", "spectral_features", "recouple", "SpectralResolution", "solve_hybrid", "force_environment"]
+
+from .hyperspherical_tensor import AngularTree, AngularMPO, analytic_recoupling, tt_round, tt_residual
+from .hyperspherical_dynamics import lowest_states, hybrid_quadrature_ritz, stationary_chart_energy, CovariantRadial
+__all__ += ["AngularTree","AngularMPO","analytic_recoupling","tt_round","tt_residual","lowest_states","hybrid_quadrature_ritz","stationary_chart_energy","CovariantRadial"]
