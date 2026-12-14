@@ -90,3 +90,39 @@ These are mathematical/synthetic tests, not a carbonic anhydrase calculation.
 Next: evaluate geometry features on the ten published carbonic anhydrase
 frames, reproduce the embedded CAS(6e,6o) integrals, test physical coupling
 templates and compare correlated energies/forces at fixed angular caps.
+
+
+## Matrix-free extensions
+
+The hyperspherical_tensor module implements degree-blocked AngularTree
+evaluation and exact recursive overlap, selected analytical recoupling by
+sphere moments, sum-of-products AngularMPO action and expectations, TT
+canonicalization/rounding and residual estimates. AngularTree and TT
+coefficient charts are distinct: no automatic conversion or physical
+Coulomb operator construction is implied. Polynomial recoupling uses
+explicit term budgets and can still grow combinatorially. TT rounding
+reports discarded norm and is an offline rank decision.
+
+The hyperspherical_dynamics module provides matrix-free hybrid block
+actions, audited low-root eigensolves, Jastrow weak-form matrices,
+common-overlap complementary projection, hybrid quadrature Ritz and
+stationary generalized-eigenvalue derivatives. Physical antisymmetric
+trial amplitudes, gradients, quadrature, and all coupling elements must
+be supplied. This does not yet optimize multiple native SU(2) tree states
+or shared orbitals simultaneously. Fixed-size moving-chart derivatives
+include supplied overlap derivatives, not arbitrary rank switches.
+
+CovariantRadial applies the radial stencil without global matrix assembly
+and propagates via residual- and norm-audited Crank-Nicolson steps. Raw
+neighboring channel overlaps account for the projected kinetic operator
+on the grid. Boundary, time-step and channel convergence are required.
+It is not a full quantum-classical molecular dynamics driver.
+
+Additional tests:
+```bash
+python -m pytest -o addopts='' -q tests/test_perc_hyperspherical_tensor.py
+```
+No molecular performance or accuracy claim is made from these synthetic
+controls. Next priorities: actual angular Coulomb factors, degree-conserving
+tree-to-TT maps, compressed multistate variational sweeps, molecular trial
+amplitude evaluation, physical quadrature and moving-basis force validation.
