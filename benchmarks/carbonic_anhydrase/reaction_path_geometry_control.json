@@ -1,0 +1,93 @@
+{
+  "scope": "Executed geometry-only reaction coordinate from supplied 10-frame XYZ files. No electronic energies or forces, no barrier, no redistribution of original coordinates.",
+  "doi": "10.1021/acs.jctc.5c00022",
+  "full_xyz_sha256": "ac357a72cb2b419c9bee436103a2877cb09f9b4c2a42e33a43f4b18c4a773e2e",
+  "qm_xyz_sha256": "be40b3a602c6ed2856eadd543d1ebdb500ae7d76b557b2b0003f26d99b246bf6",
+  "full_atoms": 4108,
+  "qm_atoms": 178,
+  "mapped_atoms": 161,
+  "consistent_mapping": true,
+  "coordinate": "d(O142,H141) - d(O159,H141), Angstrom; provisional geometric relay assignment",
+  "frames": [
+    {
+      "frame": 0,
+      "donor_H_A": 1.003228,
+      "acceptor_H_A": 1.606567,
+      "relay_coordinate_A": -0.603339,
+      "zn_O142_A": 2.052954,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 1,
+      "donor_H_A": 1.010443,
+      "acceptor_H_A": 1.568705,
+      "relay_coordinate_A": -0.558262,
+      "zn_O142_A": 2.041424,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 2,
+      "donor_H_A": 1.022849,
+      "acceptor_H_A": 1.521144,
+      "relay_coordinate_A": -0.498295,
+      "zn_O142_A": 2.028342,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 3,
+      "donor_H_A": 1.051044,
+      "acceptor_H_A": 1.457921,
+      "relay_coordinate_A": -0.406877,
+      "zn_O142_A": 2.011886,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 4,
+      "donor_H_A": 1.135824,
+      "acceptor_H_A": 1.346576,
+      "relay_coordinate_A": -0.210752,
+      "zn_O142_A": 1.981642,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 5,
+      "donor_H_A": 1.278912,
+      "acceptor_H_A": 1.195821,
+      "relay_coordinate_A": 0.08309,
+      "zn_O142_A": 1.938123,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 6,
+      "donor_H_A": 1.408061,
+      "acceptor_H_A": 1.084455,
+      "relay_coordinate_A": 0.323606,
+      "zn_O142_A": 1.898103,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 7,
+      "donor_H_A": 1.501566,
+      "acceptor_H_A": 1.033184,
+      "relay_coordinate_A": 0.468382,
+      "zn_O142_A": 1.870202,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 8,
+      "donor_H_A": 1.555229,
+      "acceptor_H_A": 1.015956,
+      "relay_coordinate_A": 0.539273,
+      "zn_O142_A": 1.857124,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    },
+    {
+      "frame": 9,
+      "donor_H_A": 1.590278,
+      "acceptor_H_A": 1.008065,
+      "relay_coordinate_A": 0.582213,
+      "zn_O142_A": 1.84984,
+      "electronic_status": "not_run_missing_embedded_integrals"
+    }
+  ]
+}

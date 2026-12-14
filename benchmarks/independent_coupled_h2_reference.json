@@ -1,0 +1,52 @@
+{
+  "scope": "Executed independent NumPy/SciPy contracted STO-3G H2 singlet diagonalization; same illustrative environment as perc_coupled_force_path.py; finite differences of reoptimized energy, not PERC execution",
+  "step_bohr": 0.0001,
+  "half_step_bohr": 0.00005,
+  "rows": [
+    {
+      "distance_bohr": 1.2,
+      "energy_Ha": -1.1115485867786965,
+      "stalk": 0.14677201584087388,
+      "stalk_residual": 8.129781570165306e-15,
+      "fd_force_Ha_per_bohr": 0.09628041587661507,
+      "fd_half_step": 0.09628041217846217,
+      "fd_step_difference": 3.6981528950263964e-9
+    },
+    {
+      "distance_bohr": 1.4,
+      "energy_Ha": -1.116173058593548,
+      "stalk": 0.14851770314670015,
+      "stalk_residual": 3.125191078146017e-14,
+      "fd_force_Ha_per_bohr": -0.03556627467315998,
+      "fd_half_step": -0.035566276641585404,
+      "fd_step_difference": 1.9684254226604025e-9
+    },
+    {
+      "distance_bohr": 1.8,
+      "energy_Ha": -1.0773734118955862,
+      "stalk": 0.15270250710575958,
+      "stalk_residual": 8.935560624756533e-15,
+      "fd_force_Ha_per_bohr": -0.1351749329181473,
+      "fd_half_step": -0.13517493351766774,
+      "fd_step_difference": 5.995204332975845e-10
+    },
+    {
+      "distance_bohr": 2.5,
+      "energy_Ha": -0.9762158606709668,
+      "stalk": 0.15813386522615666,
+      "stalk_residual": 1.734723475976807e-17,
+      "fd_force_Ha_per_bohr": -0.13391894192582576,
+      "fd_half_step": -0.13391894207570587,
+      "fd_step_difference": 1.4988010832439613e-10
+    },
+    {
+      "distance_bohr": 3,
+      "energy_Ha": -0.9197311613629647,
+      "stalk": 0.1557738991671238,
+      "stalk_residual": 6.002143226879753e-16,
+      "fd_force_Ha_per_bohr": -0.09038157974816663,
+      "fd_half_step": -0.0903815797081986,
+      "fd_step_difference": 3.9968028886505635e-11
+    }
+  ]
+}
