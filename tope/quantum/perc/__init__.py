@@ -212,3 +212,6 @@ from .atg_ccann import (ATGCCANN, ATGPhysicalCCANN, MessagePlan, exact_operator_
     compiled_linear_messages, spectral_push_forward, native_tensor_parameters, solve_atg_tensor_embedding)
 __all__ += ["ATGCCANN","ATGPhysicalCCANN","MessagePlan","exact_operator_basis",
     "compiled_linear_messages","spectral_push_forward","native_tensor_parameters","solve_atg_tensor_embedding"]
+
+from .electron_nuclear_ccann import ModalChannel, FieldChannel, CCANNFeedback, VariationalENField, CoupledCCANNEN
+__all__ += ["ModalChannel", "FieldChannel", "CCANNFeedback", "VariationalENField", "CoupledCCANNEN"]

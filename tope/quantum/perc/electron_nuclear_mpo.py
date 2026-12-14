@@ -49,7 +49,7 @@ class MPOHamiltonian(Hamiltonian):
 
 class ReuseAdaptiveEN(AdaptiveEN):
     """Same certificate and acceptance test; retain bond headroom, enrich together."""
-    def run(self,initial,t_end,dt,callback=None):
+    def run(self,initial,t_end,dt,callback=None,*,rank_refiner=None):
         if initial.shape!=self.H.shape or t_end<=0 or dt<=0: raise ValueError('invalid initial state/time')
         x=TensorTrain(tuple(a.to(device='cpu',dtype=torch.complex128) for a in initial.cores))
         n=norm(x)
@@ -69,6 +69,10 @@ class ReuseAdaptiveEN(AdaptiveEN):
                 if e<=alloc and ed<=self.c.energy_tolerance: break
                 eligible=[i for i in range(len(caps)) if caps[i]<self.limits[i] and s[i]>max(1e-14,alloc*1e-4)]
                 if eligible:
+                    if rank_refiner is not None and attempt == 1:
+                        suggested=tuple(rank_refiner(x,tuple(caps),tuple(s),tuple(eligible),alloc))
+                        if suggested and set(suggested).issubset(eligible):
+                            eligible=list(dict.fromkeys(suggested))
                     for i in eligible: caps[i]=min(self.limits[i],max(caps[i]+1,math.ceil(1.5*caps[i])))
                 else:
                     h*=.5
