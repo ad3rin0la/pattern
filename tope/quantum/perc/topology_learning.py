@@ -171,3 +171,47 @@ def energetic_sheaf_errors(snapshot,state,reference):
             s+=float(np.linalg.norm(np.asarray(pred[c])-np.asarray(v))**2)
         errors[name]=math.sqrt(s)
     return errors
+
+
+def fit_nonlinear_embedding(model,records,evaluate,*,steps=100,lr=.01,loss_weights=None,heldout_groups=()):
+    """Fit through audited nonlinear stationary states, not optimizer iterates.
+
+    evaluate(model,row) returns energy and stalks; optionally W, quartic,
+    beta, or other explicitly supervised dictionaries. A record has group
+    and labels. Any failed stationary solve aborts; never train on an
+    unverified implicit derivative. Held-out group labels are prohibited.
+    """
+    rows=tuple(records)
+    if not rows or steps<1 or not math.isfinite(lr) or lr<=0:raise ValueError("invalid training controls")
+    if any(r["group"] in heldout_groups for r in rows):raise ValueError("training/holdout leakage")
+    weights={} if loss_weights is None else dict(loss_weights)
+    if any(not math.isfinite(v) or v<0 for v in weights.values()):raise ValueError("invalid loss weight")
+    opt=torch.optim.Adam(model.parameters(),lr=lr);history=[]
+    for _ in range(steps):
+        opt.zero_grad();loss=[]
+        for row in rows:
+            pred=evaluate(model,row)
+            if "result" not in pred or not pred["result"].differentiable:raise RuntimeError("stationary implicit gradient required for training")
+            terms=[]
+            for k,label in row["labels"].items():
+                w=weights.get(k,1.)
+                if not w:continue
+                if k not in pred:raise ValueError("unknown training target")
+                if isinstance(label,dict):
+                    if not label or set(label)-set(pred[k]):raise ValueError("invalid supervision support")
+                    pairs=[(pred[k][c],v) for c,v in label.items()]
+                else:pairs=[(pred[k],label)]
+                errs=[]
+                for x,y in pairs:
+                    y=torch.as_tensor(y).to(x)
+                    if x.shape!=y.shape or not torch.isfinite(y).all():raise ValueError("invalid reference label")
+                    errs.append((x-y).square().mean())
+                terms.append(w*torch.stack(errs).mean())
+            if not terms:raise ValueError("missing supervised physical quantity")
+            loss.append(torch.stack(terms).sum())
+        value=torch.stack(loss).mean()
+        if not torch.isfinite(value):raise RuntimeError("nonfinite embedding loss")
+        value.backward()
+        if any(p.grad is not None and not torch.isfinite(p.grad).all() for p in model.parameters()):raise RuntimeError("nonfinite implicit gradient")
+        torch.nn.utils.clip_grad_norm_(model.parameters(),10.);opt.step();history.append(float(value.detach()))
+    return dict(loss=tuple(history),training_groups=tuple(sorted({r["group"] for r in rows},key=str)))

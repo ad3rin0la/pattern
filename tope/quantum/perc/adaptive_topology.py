@@ -59,3 +59,6 @@ __all__ += ["ElectronicSheafResult","coupled_active_space"]
 from .electronic import SpinSectorEmbedding, NonlinearEmbeddingResult, nonlinear_embedding, nonlinear_sheaf_active_space
 from .hierarchical_incidence import TransferableSheafCoupling
 __all__ += ["SpinSectorEmbedding","NonlinearEmbeddingResult","nonlinear_embedding","nonlinear_sheaf_active_space","TransferableSheafCoupling"]
+
+from .topology_learning import fit_nonlinear_embedding
+__all__ += ["fit_nonlinear_embedding"]

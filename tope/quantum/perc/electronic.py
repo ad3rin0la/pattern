@@ -309,7 +309,7 @@ def nonlinear_embedding(H,K,b,W,quartic,beta,*,initial=None,starts=(),tol=1e-8,m
     """
     import math
     import numpy as np
-    from scipy.optimize import minimize
+    from scipy.optimize import minimize,root
     from scipy.linalg import null_space
     tensors=(H,K,b,W,quartic,beta)
     if any(not isinstance(t,Tensor) or t.dtype!=torch.float64 or t.is_complex() or t.device!=H.device or not torch.isfinite(t).all() for t in tensors):raise ValueError("finite real float64 tensors on a common device required")
@@ -333,6 +333,10 @@ def nonlinear_embedding(H,K,b,W,quartic,beta,*,initial=None,starts=(),tol=1e-8,m
         if x0.shape!=(n,) or not np.isfinite(x0).all():raise ValueError("invalid initial stalks")
         out=minimize(lambda x:reduced(x)[:2],x0,jac=True,method="BFGS",options={"gtol":tol*.05,"maxiter":max_iterations})
         x=out.x;f,grad,e,v=reduced(x)
+        if np.isfinite(f) and np.linalg.norm(grad)>tol and np.linalg.norm(grad)<1e-4:
+            polished=root(lambda y:reduced(y)[1],x,tol=tol*.05)
+            if np.linalg.norm(reduced(polished.x)[1])<np.linalg.norm(grad):
+                x=polished.x;f,grad,e,v=reduced(x)
         if not np.isfinite(f) or np.linalg.norm(grad)>tol:continue
         gap=float(e[1]-e[0]) if d>1 else math.inf
         if gap<=stability_tol:continue
@@ -360,14 +364,15 @@ def nonlinear_embedding(H,K,b,W,quartic,beta,*,initial=None,starts=(),tol=1e-8,m
     er=float(torch.linalg.vector_norm(F[:d]).detach())/2;sr=float(torch.linalg.vector_norm(F[d:d+n]).detach())
     if er>tol or sr>tol or abs(float(F[-1].detach()))>tol:raise RuntimeError("joint KKT residual failed")
     z=z0
-    if differentiate and torch.is_grad_enabled() and any(t.requires_grad for t in tensors):
+    attached=bool(differentiate and torch.is_grad_enabled() and any(t.requires_grad for t in tensors))
+    if attached:
         # Only a first-order implicit attachment: forward value is unchanged.
         J=torch.autograd.functional.jacobian(residual,z0,create_graph=False).detach()
         z=z0-torch.linalg.solve(J,F-F.detach())
     u=z[:d];y=z[d:d+n]
     ee=u@(H@u);es=.5*y@(K@y)-b@y+.25*(quartic*y.pow(4)).sum()
     ec=((y+.5*beta*y.square())*torch.einsum("i,aij,j->a",u,W,u)).sum()
-    return NonlinearEmbeddingResult(ee+es+ec,ee,es,ec,u,y,er,sr,lower,gap,iterations,bool(differentiate))
+    return NonlinearEmbeddingResult(ee+es+ec,ee,es,ec,u,y,er,sr,lower,gap,iterations,attached)
 
 def nonlinear_sheaf_active_space(sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,*,delta_h=None,projected_H=None,max_dofs=512,**options):
     """Compose the existing learned sheaf with the nonlinear electronic solve.
