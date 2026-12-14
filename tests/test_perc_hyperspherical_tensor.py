@@ -72,3 +72,22 @@ def test_cusp_hybrid_and_radial():
     out,report=radial.step(y,.01)
     assert report["norm_error"]<1e-10
     assert abs(float(out.norm())-1)<1e-10
+
+
+def test_tt_round_and_residual():
+    from tope.quantum.perc.hyperspherical_tensor import tt_round,tt_overlap,tt_residual
+    a=torch.arange(1.,5.,dtype=D).reshape(1,2,2)
+    b=torch.arange(2.,6.,dtype=D).reshape(2,2,1)
+    v=torch.einsum("aib,bjc->ij",a,b).flatten()
+    c,err=tt_round([a,b],1)
+    w=torch.einsum("aib,bjc->ij",*c).flatten()
+    assert torch.allclose((v-w).norm(),err,atol=1e-10)
+    X=torch.tensor([[0.,1.],[1.,0.]],dtype=D)
+    I=torch.eye(2,dtype=D)
+    op=AngularMPO(((1.,(X,I)),(.2,(I,X))))
+    H=torch.kron(X,I)+.2*torch.kron(I,X)
+    e,r=tt_residual(op,[a,b])
+    ref=v@H@v/(v@v)
+    assert torch.allclose(e,ref)
+    assert torch.allclose(r,(H@v-ref*v).norm()/v.norm(),atol=1e-10)
+    assert torch.allclose(tt_overlap([a,b],[a,b]),v@v)
