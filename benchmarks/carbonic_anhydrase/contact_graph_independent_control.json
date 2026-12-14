@@ -1,0 +1,98 @@
+{
+  "scope": "coordinate-derived graph response only; inverse distance edge weights; artificial shift 0.2; independent SciPy calculation, not PERC execution",
+  "sha256": "be40b3a602c6ed2856eadd543d1ebdb500ae7d76b557b2b0003f26d99b246bf6",
+  "cutoff_A": 2.5,
+  "perc_executed": false,
+  "frames": [
+    {
+      "frame": 0,
+      "atoms": 178,
+      "edges": 537,
+      "beta0": 1,
+      "beta1": 360,
+      "cg_relative_error": 1.9697935143808555e-12,
+      "cg_info": 0
+    },
+    {
+      "frame": 1,
+      "atoms": 178,
+      "edges": 539,
+      "beta0": 1,
+      "beta1": 362,
+      "cg_relative_error": 7.704339476562263e-13,
+      "cg_info": 0
+    },
+    {
+      "frame": 2,
+      "atoms": 178,
+      "edges": 538,
+      "beta0": 1,
+      "beta1": 361,
+      "cg_relative_error": 1.9191590080824507e-12,
+      "cg_info": 0
+    },
+    {
+      "frame": 3,
+      "atoms": 178,
+      "edges": 541,
+      "beta0": 1,
+      "beta1": 364,
+      "cg_relative_error": 3.5176741437907302e-12,
+      "cg_info": 0
+    },
+    {
+      "frame": 4,
+      "atoms": 178,
+      "edges": 543,
+      "beta0": 1,
+      "beta1": 366,
+      "cg_relative_error": 3.138428044847648e-12,
+      "cg_info": 0
+    },
+    {
+      "frame": 5,
+      "atoms": 178,
+      "edges": 542,
+      "beta0": 1,
+      "beta1": 365,
+      "cg_relative_error": 3.1842839187701713e-12,
+      "cg_info": 0
+    },
+    {
+      "frame": 6,
+      "atoms": 178,
+      "edges": 541,
+      "beta0": 1,
+      "beta1": 364,
+      "cg_relative_error": 3.0419745039811625e-12,
+      "cg_info": 0
+    },
+    {
+      "frame": 7,
+      "atoms": 178,
+      "edges": 541,
+      "beta0": 1,
+      "beta1": 364,
+      "cg_relative_error": 3.4706956798816194e-12,
+      "cg_info": 0
+    },
+    {
+      "frame": 8,
+      "atoms": 178,
+      "edges": 540,
+      "beta0": 1,
+      "beta1": 363,
+      "cg_relative_error": 2.7262472522254443e-12,
+      "cg_info": 0
+    },
+    {
+      "frame": 9,
+      "atoms": 178,
+      "edges": 544,
+      "beta0": 1,
+      "beta1": 367,
+      "cg_relative_error": 2.567405656084217e-12,
+      "cg_info": 0
+    }
+  ]
+}

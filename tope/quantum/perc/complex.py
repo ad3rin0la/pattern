@@ -469,7 +469,7 @@ class MatrixFreeHodge:
         k=self.rank;G=self.metrics[k]
         return G.solve(self.down.T@self.metrics[k-1].apply(self.down@x))+self.up@self.metrics[k+1].solve(self.up.T@G.apply(x))
     def decompose(self,x):
-        from scipy.sparse.linalg import LinearOperator,minres
+        from scipy.sparse.linalg import LinearOperator,minres,cg
         x=np.asarray(x)
         if x.ndim==2:
             if x.shape[0]!=self.n:raise ValueError("source dimension mismatch")
@@ -485,6 +485,9 @@ class MatrixFreeHodge:
             A=LinearOperator((len(rhs),len(rhs)),matvec=action,dtype=float)
             y,info=minres(A,rhs,rtol=self.rtol*.01,maxiter=self.maxiter)
             err=np.linalg.norm(A@y-rhs)
+            if info or not isfinite(err) or err>10*self.rtol*max(np.linalg.norm(rhs),1e-14):
+                y,info=cg(A,rhs,rtol=self.rtol*.1,atol=0.,maxiter=self.maxiter)
+                err=np.linalg.norm(A@y-rhs)
             if info or not isfinite(err) or err>10*self.rtol*max(np.linalg.norm(rhs),1e-14):raise RuntimeError("projection normal equation failed")
             return y
         exact=G.solve(B.T@solve(B@x,lambda y:B@G.solve(B.T@y)))
