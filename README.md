@@ -247,6 +247,17 @@ the sparse C++ path is the default reference for performance comparisons.
 | [Weighted complementary recursion](tope/quantum/perc/compression/WEIGHTED_COMPLEMENTARY.md) | Shared channels, sparse accumulation, rank continuation |
 | [Schmidt compression](tope/quantum/perc/compression/SCHMIDT_COMPRESSION.md) | Physical operator metric, pair factors and selective multiplet allocation |
 
+#### Hybrid hyperspherical–tensor-network PERC (experimental)
+
+[Mathematical conventions, API and validation gates](docs/perc_hyperspherical.md).
+The hybrid layer adds recursive Jacobi-polynomial harmonics, bounded audited
+coordinate recoupling and SO(d) generators, invariant spectral cell features,
+and a bridge to the native SU(2) nonlinear tensor/sheaf solver and fixed-chart
+analytic force driver. The orbital Hamiltonian remains unchanged. Cusp,
+complement, fragmentation and radial-channel kernels are reference primitives,
+not validated real-space electronic or enzyme dynamics. Angular order is a
+separate control; scalable joint adaptive optimization remains outstanding.
+
 #### Primary application benchmark: carbonic anhydrase
 
 The primary application target is the proton-transfer reaction path of
