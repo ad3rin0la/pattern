@@ -217,7 +217,7 @@ def random_tree(tree,kmax,rank=2,*,root_degrees=None,seed=0,dtype=torch.double,d
                         entries[ka,kb,k]=rand((ra,rb,rk))
             cores[t]=entries
         ranks[t]={(key if isinstance(t,int) else key[2]):v.shape[-1] for key,v in cores[t].items()}
-    return AngularTree(tree,cores)
+    return canonicalize_angular(AngularTree(tree,cores))
 
 
 def optimize_angular(state,operator,*,steps=200,tol=1e-7):
@@ -268,3 +268,100 @@ def state_average(states,operator,weights,*,steps=200,tol=1e-7):
     opt.step(closure);loss=closure()
     residual=math.sqrt(sum(float(p.grad.norm().square()) for p in params))
     return dict(energy=loss.detach(),residual=residual,converged=residual<=tol)
+
+
+def canonicalize_angular(state):
+    """Bottom-up degree-wise QR and exact parent absorption, followed by
+    root normalization. Rank drops only when the row dimension requires
+    it (no singular-value cutoff). Offline gauge chart; detached tensors.
+    """
+    tree=state.tree
+    cores={t:{k:v.detach().clone() for k,v in c.items()} for t,c in state.cores.items()}
+    parents={child:(t,i) for t in nodes(tree) if not isinstance(t,int) for i,child in enumerate(t)}
+    for t in nodes(tree):
+        if t==tree:continue
+        sectors=sorted({k if isinstance(t,int) else k[2] for k in cores[t]})
+        for k in sectors:
+            keys=[j for j in cores[t] if (j if isinstance(t,int) else j[2])==k]
+            blocks=[cores[t][j] for j in keys]
+            rank=blocks[0].shape[-1]
+            A=torch.cat([v.reshape(-1,rank) for v in blocks])
+            Q,R=torch.linalg.qr(A,mode="reduced")
+            off=0
+            for j,v in zip(keys,blocks):
+                n=math.prod(v.shape[:-1])
+                cores[t][j]=Q[off:off+n].reshape(*v.shape[:-1],Q.shape[1])
+                off+=n
+            par,side=parents[t]
+            for j,v in list(cores[par].items()):
+                if j[side]!=k:continue
+                cores[par][j]=(torch.einsum("ia,abc->ibc",R,v) if side==0 else
+                               torch.einsum("ib,abc->aic",R,v))
+    norm=torch.sqrt(sum(v.abs().square().sum() for v in cores[tree].values()))
+    if not torch.isfinite(norm) or norm<=0:raise RuntimeError("zero angular tree")
+    cores[tree]={k:v/norm for k,v in cores[tree].items()}
+    return AngularTree(tree,{t:{k:v.contiguous().requires_grad_() for k,v in c.items()} for t,c in cores.items()})
+
+
+def local_ritz_sweep(state,operator,*,sweeps=4,metric_tol=1e-10,
+                     local_limit=256,residual_tol=1e-7):
+    """Alternating variational local Ritz solves. Only bounded local norm
+    matrix is assembled; H action comes from differentiating a quadratic
+    recursive environment, with matrix-free Lanczos in the whitened local
+    span (tiny blocks use a dense local fallback). Real CPU FP64 path.
+    No global vector or full harmonic operator. Audits local residuals.
+    """
+    from scipy.sparse.linalg import LinearOperator,eigsh
+    if sweeps<1 or local_limit<1:raise ValueError("invalid sweep controls")
+    state=canonicalize_angular(state)
+    if any(v.dtype!=torch.double or v.device.type!="cpu" for v in state.parameters()):
+        raise ValueError("local Ritz currently real CPU FP64")
+    history=[];max_residual=math.inf
+    for _ in range(sweeps):
+        before=float(operator.energy(state).detach())
+        max_residual=0.
+        for t in (*tuple(nodes(state.tree)),*tuple(reversed(tuple(nodes(state.tree))))):
+            keys=tuple(state.cores[t]);shapes=[state.cores[t][k].shape for k in keys]
+            sizes=[math.prod(s) for s in shapes];n=sum(sizes)
+            if n>local_limit:raise ValueError("local metric budget exceeded")
+            frozen={u:{k:v.detach() for k,v in c.items()} for u,c in state.cores.items()}
+            def install(z):
+                c=dict(frozen);c[t]={k:v.reshape(s) for k,v,s in zip(keys,z.split(sizes),shapes)}
+                return AngularTree(state.tree,c)
+            def matvec(v,metric):
+                z=v.detach().clone().requires_grad_()
+                s=install(z)
+                q=operator.overlap(s,s).real if metric else operator.matrix_element(s,s).real
+                return torch.autograd.grad(q,z)[0].detach()/2
+            I=torch.eye(n,dtype=torch.double)
+            S=torch.stack([matvec(v,True) for v in I],1)
+            if (S-S.mT).norm()>1e-8:raise RuntimeError("local norm is not symmetric")
+            e,U=torch.linalg.eigh((S+S.mT)/2)
+            keep=e>max(metric_tol*float(e[-1]),1e-30)
+            if not keep.any():raise RuntimeError("empty local norm support")
+            W=U[:,keep]/e[keep].sqrt();m=W.shape[1]
+            def mv(v):
+                return W.mT@matvec(W@v,False)
+            if m<=3:
+                H=torch.stack([mv(v) for v in torch.eye(m,dtype=W.dtype)],1)
+                if (H-H.mT).norm()>1e-8:raise RuntimeError("local H is not symmetric")
+                ev,V=torch.linalg.eigh((H+H.mT)/2);val=ev[0];v=V[:,0]
+            else:
+                A=LinearOperator((m,m),matvec=lambda v:mv(torch.from_numpy(np.array(v,copy=True))).numpy(),dtype=np.float64)
+                ev,V=eigsh(A,k=1,which="SA",tol=residual_tol*.01,v0=np.ones(m)/math.sqrt(m))
+                val=torch.tensor(ev[0],dtype=W.dtype);v=torch.from_numpy(V[:,0].copy())
+            residual=float((mv(v)-val*v).norm())
+            if residual>residual_tol:raise RuntimeError("local Ritz audit failed")
+            max_residual=max(max_residual,residual)
+            new=install(W@v)
+            state=AngularTree(new.tree,{u:{k:v.detach().requires_grad_() for k,v in c.items()} for u,c in new.cores.items()})
+        state=canonicalize_angular(state)
+        after=float(operator.energy(state).detach())
+        if after>before+1e-8:raise RuntimeError("angular sweep increased energy")
+        history.append(after)
+        if abs(after-before)<=residual_tol:break
+    # Audit all fixed-chart tensor gradients at the final normalized state.
+    g=torch.autograd.grad(operator.energy(state),state.parameters(),allow_unused=True)
+    stationarity=math.sqrt(sum(float(v.norm().square()) for v in g if v is not None))
+    return state,dict(history=history,local_residual=max_residual,
+                      gradient_residual=stationarity,converged=stationarity<=residual_tol)
