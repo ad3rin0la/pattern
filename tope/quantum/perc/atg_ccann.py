@@ -1,0 +1,299 @@
+"""ATG-CCANN: shared hyperedge channels, exact operator compilation and
+degree-resolved scalar hyperspherical messages.
+
+Arithmetic-geometric cost is a planning surrogate for continuous features,
+not the planar shared-index lower-bound theorem. K labels denote invariant
+spectral descriptors, not full SO(d) irreps or electronic wavefunctions.
+All energy units follow the trained reference; positions use caller units.
+"""
+from dataclasses import dataclass
+from fractions import Fraction
+import math
+import torch
+from torch import nn
+from .adaptive_complex import AdaptiveComplex
+from .hyperspherical import invariant_stalk
+
+
+def exact_operator_basis(columns, *, max_entries=100000):
+    """Exact rational dependency elimination on structural operator columns.
+
+    Input columns: sparse dictionaries {hashable operator-word: rational}.
+    Return independent original column indices and rational coordinates C
+    satisfying columns[j] = sum_i columns[pivots[i]] * C[i][j].
+    Only explicit integer/Fraction coefficients accepted; never rationalize
+    learned floating weights. Sparse elimination is budgeted, offline.
+    """
+    if sum(len(c) for c in columns)>max_entries:
+        raise ValueError("structural inventory budget exceeded")
+    pivots=[]; echelon=[]; coordinates=[]
+    for j,col in enumerate(columns):
+        if any(not isinstance(v,(int,Fraction)) for v in col.values()):
+            raise TypeError("exact integer or Fraction coefficients required")
+        v={k:Fraction(a) for k,a in col.items() if a}
+        coeff=[Fraction(0)]*len(pivots)
+        for key,row,relation in echelon:
+            a=v.get(key,Fraction(0))
+            if not a:continue
+            for i,b in enumerate(relation):coeff[i]+=a*b
+            for k,b in row.items():
+                t=v.get(k,Fraction(0))-a*b
+                if t:v[k]=t
+                elif k in v:del v[k]
+        if v:
+            key=next(iter(v));a=v[key]
+            relation=[-b/a for b in coeff]+[1/a]
+            echelon.append((key,{k:b/a for k,b in v.items()},relation))
+            pivots.append(j)
+            coeff=[Fraction(0)]*(len(pivots)-1)+[Fraction(1)]
+        coordinates.append(coeff)
+        if (sum(len(row)+len(rel) for _,row,rel in echelon)
+            +len(pivots)*len(columns)>max_entries):
+            raise ValueError("exact elimination workspace budget exceeded")
+    C=tuple(tuple(c[i] if i<len(c) else Fraction(0) for c in coordinates)
+            for i in range(len(pivots)))
+    return tuple(pivots),C
+
+
+def compiled_linear_messages(columns,features,operators,*,max_entries=100000):
+    """Evaluate each independent structural operator once.
+
+    features[j] is the source for operator j; operators[i] is the matrix
+    for original column i in the SAME frames. Caller must guarantee that
+    structural words faithfully describe these linear maps. An exact
+    identity of words is not an identity of nonlinear messages.
+    """
+    if features.ndim<2 or len(columns)!=len(features) or len(operators)!=len(columns):
+        raise ValueError("message inventory mismatch")
+    pivots,C=exact_operator_basis(columns,max_entries=max_entries)
+    if not pivots:
+        return operators[0]@torch.zeros_like(features[0])
+    # Preserve live feature and operator gradients; C is structural.
+    A=features.new_tensor([[float(x) for x in row] for row in C])
+    grouped=torch.einsum("ij,j...->i...",A,features)
+    return sum((operators[j]@grouped[i] for i,j in enumerate(pivots)))
+
+
+@dataclass(frozen=True)
+class MessagePlan:
+    nsites: int
+    cells: tuple
+    active: tuple
+    source: tuple
+    target: tuple
+    face_source: tuple
+    face_target: tuple
+
+    @classmethod
+    def build(cls,complex):
+        if not isinstance(complex,AdaptiveComplex):raise TypeError("AdaptiveComplex required")
+        cells=tuple(sorted(complex.closure,key=lambda c:(len(c),c)))
+        index={c:i for i,c in enumerate(cells)}
+        active=tuple(index[c] for c in cells if c in complex.active)
+        s=[];t=[];f=[];g=[]
+        for j in active:
+            c=cells[j]
+            for i in c:s.append(i);t.append(j)
+            if len(c)>1:
+                for i in range(len(c)):
+                    f.append(index[c[:i]+c[i+1:]]);g.append(j)
+        return cls(complex.nsites,cells,active,tuple(s),tuple(t),tuple(f),tuple(g))
+
+    def indices(self,device):
+        return tuple(torch.tensor(v,dtype=torch.long,device=device) for v in
+                     (self.active,self.source,self.target,self.face_source,self.face_target))
+
+
+def smoothstep(x):
+    t=x.clamp(0,1)
+    return t.pow(3)*(10-15*t+6*t.square())
+
+
+def shared_geometry(positions,masses,plan,kmax,r_on,r_off):
+    """Live invariant spectral features, compact cell gates, and smooth
+    RMS pair-distance cost. RMS is a 3D surrogate, not convex-hull width.
+    Closure-only cells have zero physical gates.
+    """
+    active=set(plan.active)
+    spectra=[];gate=[];cost=[]
+    for j,c in enumerate(plan.cells):
+        x=positions[list(c)]
+        spectra.append(invariant_stalk(x,masses[list(c)],kmax))
+        if len(c)==1:
+            a=x.sum()*0
+            gate.append(a+1);cost.append(a)
+        else:
+            i,k=torch.triu_indices(len(c),len(c),1,device=x.device)
+            d2=(x[i]-x[k]).square().sum(-1)
+            w=(1-smoothstep((d2-r_on**2)/(r_off**2-r_on**2))).prod()
+            gate.append(w if j in active else w*0)
+            cost.append((d2.mean()+1e-12).sqrt())
+    return torch.stack(spectra),torch.stack(gate),torch.stack(cost)
+
+
+def spectral_mask(degrees,allowed_changes):
+    """Explicit scalar spectral channel selection, caller-defined.
+    A K label alone does not establish an SO(3) or SO(d) intertwiner.
+    """
+    delta=degrees[:,None]-degrees[None,:]
+    mask=torch.zeros_like(delta,dtype=torch.bool)
+    for k in allowed_changes:mask=mask|(delta==k)
+    return mask
+
+
+def shared_frames(raw):
+    """Independent orthogonal latent frames per K block; matrix exponential
+    is smooth. All cells share the same retained latent dimension.
+    """
+    return torch.matrix_exp(raw-raw.mT)
+
+
+def transport_frames(U,source,target,x):
+    """Blockwise compatible transport U_b U_a^T, never mixes K blocks."""
+    return (U[target]@(U[source].mT@x[...,None])).squeeze(-1)
+
+
+def sheaf_action(x,metric,weights,source,target):
+    """Matrix-free SPD stiffness in a common latent chart.
+    E=1/2 sum metric*x^2 - b*x +1/2 sum w||x_b-x_a||^2.
+    Each edge is counted once. Frames are decoded after solving.
+    """
+    y=metric*x
+    if len(source):
+        d=(x[target]-x[source])*weights[:,None,None]
+        y=y.index_add(0,target,d).index_add(0,source,-d)
+    return y
+
+
+def stationary_sheaf(metric,b,weights,source,target,*,tol=1e-9,maxiter=500):
+    """Jacobi-preconditioned matrix-free CG; stationary energy envelope.
+    No differentiation through iterations. Returned latent states are
+    detached: differentiate energy, not state-dependent observables.
+    """
+    if metric.shape!=b.shape or (metric.detach()<=0).any() or (weights.detach()<0).any():
+        raise ValueError("positive metric and nonnegative strengths required")
+    if tol<=0 or maxiter<1:raise ValueError("invalid CG controls")
+    with torch.no_grad():
+        m=metric.detach();rhs=b.detach();w=weights.detach()
+        d=m.clone()
+        if len(source):
+            z=w[:,None,None].expand(-1,*m.shape[1:])
+            d=d.index_add(0,source,z).index_add(0,target,z)
+        x=torch.zeros_like(rhs);r=rhs.clone();z=r/d;p=z.clone()
+        rz=(r*z).sum();scale=max(1.,float(rhs.norm()))
+        it=0
+        for it in range(maxiter):
+            if float(r.norm())<=tol*scale:break
+            Ap=sheaf_action(p,m,w,source,target)
+            den=(p*Ap).sum()
+            if not bool(den>0):raise RuntimeError("nonpositive CG curvature")
+            a=rz/den;x=x+a*p;r=r-a*Ap
+            z=r/d;new=(r*z).sum()
+            if float(r.norm())<=tol*scale:break
+            p=z+(new/rz)*p;rz=new
+        residual=float((sheaf_action(x,m,w,source,target)-rhs).norm())/scale
+        if not math.isfinite(residual) or residual>tol:
+            raise RuntimeError("ATG sheaf stationarity failed: "+str(residual))
+    energy=.5*(x*sheaf_action(x,metric,weights,source,target)).sum()-(b*x).sum()
+    return energy,x,residual,it+1
+
+
+class ATGCCANN(nn.Module):
+    """Shared hyperedge CP messages + compatible spectral sheaf.
+
+    Site features are invariant scalars. K=0 and even K descriptor
+    channels are explicitly separated; no claim of full equivariance for
+    arbitrary vector/spin inputs. Physical gates and rank gates are C2.
+    The variational latent chart is common to every cell and has a strictly
+    positive metric. A scalar energy is differentiated for forces.
+    """
+    def __init__(self,width=32,rank=8,kmax=6,*,r_on=4.,r_off=5.,
+                 cost_scale=.05,metric_floor=.1):
+        super().__init__()
+        if min(width,rank)<1 or kmax<0 or kmax%2 or not 0<=r_on<r_off or cost_scale<0 or metric_floor<=0:
+            raise ValueError("invalid ATG dimensions or controls")
+        self.width=width;self.rank=rank;self.kmax=kmax;self.sectors=kmax//2+1
+        self.r_on=r_on;self.r_off=r_off;self.cost_scale=cost_scale;self.metric_floor=metric_floor
+        self.project=nn.Linear(width,self.sectors*rank)
+        self.geo=nn.Linear(2,self.sectors*rank)
+        self.importance=nn.Linear(width+2,self.sectors*rank)
+        self.metric=nn.Linear(width+2,self.sectors*rank)
+        self.frames=nn.Linear(2,self.sectors*rank*rank)
+        self.atomic=nn.Linear(width,1)
+        self.readout=nn.Parameter(torch.zeros(self.sectors,rank))
+        self.strength=nn.Parameter(torch.zeros(self.sectors))
+        self.double()
+
+    def forward(self,features,positions,masses,plan,*,angular_caps=None,
+                rank_caps=None,adaptive=True,baseline=None,tol=1e-9,maxiter=500):
+        if not isinstance(plan,MessagePlan) or features.shape!=(plan.nsites,self.width) or positions.shape!=(plan.nsites,3):
+            raise ValueError("site feature or geometry mismatch")
+        if features.dtype!=torch.double or positions.dtype!=torch.double:
+            raise ValueError("FP64 reference required")
+        if features.device!=positions.device or not torch.isfinite(features).all() or not torch.isfinite(positions).all():
+            raise ValueError("common finite feature and geometry chart required")
+        m=torch.as_tensor(masses).to(positions)
+        if m.shape!=(plan.nsites,) or not torch.isfinite(m).all() or (m<=0).any():raise ValueError("positive masses required")
+        active,s,t,f,g=plan.indices(positions.device)
+        spec,w,cost=shared_geometry(positions,m,plan,self.kmax,self.r_on,self.r_off)
+        n=len(plan.cells);shape=(n,self.sectors,self.rank)
+        # Exact source/target incidence is compiled once. Site projection
+        # occurs once per atom and is reused across all hyperedges.
+        z=torch.tanh(self.project(features)).reshape(plan.nsites,self.sectors,self.rank)
+        # Direct shared CP product (no pairwise message inventory).
+        # Multiplicity axes are shared across all participants.
+        factors=1+z[s]
+        product=torch.ones(shape,dtype=z.dtype,device=z.device).scatter_reduce(
+            0,t[:,None,None].expand_as(factors),factors,reduce="prod",include_self=True)-1
+        counts=torch.bincount(t,minlength=n).clamp_min(1).to(z)
+        pooled=features.new_zeros((n,self.width)).index_add(0,t,features[s])/counts[:,None]
+        # Scalar invariant spectrum: K=0 constant, K>=2 even harmonics.
+        # Radius enters a separate radial descriptor.
+        spectral=spec[:,1:]
+        radial=torch.stack((torch.log1p(spec[:,0]),torch.log1p(cost)),dim=-1)
+        context=torch.cat((pooled,radial),dim=-1)
+        raw=self.importance(context).reshape(shape)-self.cost_scale*cost[:,None,None]
+        gate=smoothstep((raw+1)/2) if adaptive else torch.ones_like(raw)
+        gate=torch.cat((torch.ones_like(gate[...,:1]),gate[...,1:].cumprod(-1)),dim=-1)
+        degrees=2*torch.arange(self.sectors,device=z.device)
+        if angular_caps is not None:
+            cap=torch.as_tensor(angular_caps,device=z.device)
+            if cap.shape!=(n,) or (cap<0).any() or (cap>self.kmax).any():raise ValueError("angular cap mismatch")
+            gate=gate*(degrees[None,:,None]<=cap[:,None,None])
+        if rank_caps is not None:
+            cap=torch.as_tensor(rank_caps,device=z.device)
+            if cap.shape!=(n,self.sectors) or (cap<1).any() or (cap>self.rank).any():raise ValueError("rank cap mismatch")
+            gate=gate*(torch.arange(self.rank,device=z.device)[None,None,:]<cap[...,None])
+        # Scalar spectral sectors share one latent chart. No arbitrary
+        # off-diagonal angular maps are introduced in the core transport.
+        local=product*spectral[...,None]+self.geo(radial).reshape(shape)*spectral[...,None]
+        source=w[:,None,None]*gate*local
+        metric=torch.nn.functional.softplus(self.metric(context).reshape(shape))+self.metric_floor
+        # Only active cofaces couple; closure-only cells have zero load.
+        # Full latent space is retained for a stationary smooth chart.
+        strength=torch.nn.functional.softplus(self.strength).mean()
+        edge_weights=w[g]*strength
+        Es,x,residual,iterations=stationary_sheaf(metric,source,edge_weights,f,g,tol=tol,maxiter=maxiter)
+        U=shared_frames(self.frames(radial).reshape(n,self.sectors,self.rank,self.rank))
+        decoded=(U@x[...,None]).squeeze(-1)
+        # Readout of live source, not detached state. Es already contains
+        # stationary response. Additional x-dependent energy would require
+        # reoptimization or implicit response.
+        E=self.atomic(features).sum()+Es+(source*self.readout).sum()
+        if baseline is not None:E=E+baseline(positions)
+        transmitted=(gate.detach()!=0).sum(-1)
+        report=dict(energy=E,sheaf_energy=Es,states=decoded,latent=x,frames=U,
+                    source=source,gates=gate,spectral_features=spec,
+                    cell_weights=w,residual=residual,iterations=iterations,
+                    geometric_cost=(cost[:,None,None]*gate*w[:,None,None]).sum(),
+                    active_coefficients=int((transmitted*(w.detach()!=0)[:,None]).sum()),
+                    incidence_count=len(s),hasse_count=len(f),
+                    # Actual tensor contractions above are dense in cap rank.
+                    allocated_coefficients=n*self.sectors*self.rank)
+        return report
+
+    def energy_forces(self,features,positions,masses,plan,*,create_graph=False,**options):
+        if not positions.requires_grad:positions=positions.detach().requires_grad_(True)
+        out=self(features,positions,masses,plan,**options)
+        force=-torch.autograd.grad(out["energy"],positions,create_graph=create_graph)[0]
+        return out,force
