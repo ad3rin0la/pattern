@@ -113,15 +113,25 @@ def reassociate_at(state,t,*,rank=None):
                 row.append(v.permute(1,2,0,3).reshape(rs[kb,kc],cs[ka,K]))
             rows.append(torch.cat(row,1))
         M=torch.cat(rows,0)
-        U,s,Vh=torch.linalg.svd(M,full_matrices=False)
-        keep=len(s) if rank is None else min(rank,len(s))
-        discard=discard+s[keep:].square().sum()
+        if rank is None:
+            # Exact differentiable split using identity on the smaller
+            # side. No singular-vector derivatives or arbitrary gauge.
+            keep=min(M.shape)
+            if M.shape[0]<=M.shape[1]:
+                U=torch.eye(keep,dtype=M.dtype,device=M.device);V=M
+            else:
+                U=M;V=torch.eye(keep,dtype=M.dtype,device=M.device)
+        else:
+            U,s,Vh=torch.linalg.svd(M,full_matrices=False)
+            keep=min(rank,len(s))
+            discard=discard+s[keep:].square().sum()
+            V=s[:keep,None]*Vh[:keep]
         off=0
         for kb,kc in rowkeys:
             size=rs[kb,kc]
             child[kb,kc,kbc]=U[off:off+size,:keep].reshape(state.ranks[B][kb],state.ranks[C][kc],keep)
             off+=size
-        V=s[:keep,None]*Vh[:keep];off=0
+        off=0
         for ka,K in colkeys:
             size=cs[ka,K]
             parent[ka,kbc,K]=V[:,off:off+size].mT.reshape(state.ranks[A][ka],state.ranks[t][K],keep).permute(0,2,1).contiguous()
@@ -221,16 +231,10 @@ def rotate_plane(state,i,j,angle):
     enumeration. Intermediate ranks can grow; no unreported truncation.
     Returns coefficients for f(Q x), with Q standard CCW in plane (i,j).
     """
-    from .hyperspherical_tree import canonicalize_angular
     if i==j or i not in leaves(state.tree) or j not in leaves(state.tree):
         raise ValueError("invalid plane")
-    # This QR would normalize the state; restore its original norm.
-    from .hyperspherical_tree import AngularOperator
-    norm=AngularOperator().overlap(state,state).real.sqrt()
-    if not bool(norm.detach()>0):raise ValueError("zero state")
-    state=canonicalize_angular(state)
-    cores=dict(state.cores);cores[state.tree]={k:v*norm for k,v in cores[state.tree].items()}
-    state=AngularTree(state.tree,cores)
+    if any(r!=1 for u in leaves(state.tree) for r in state.ranks[u].values()):
+        raise ValueError("canonical Cartesian leaf ranks required")
     history=[]
     state,t=_expose(state,state.tree,i,history)
     a,b=t
