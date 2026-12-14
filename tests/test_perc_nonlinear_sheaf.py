@@ -83,3 +83,20 @@ def test_training_with_implicit_state_labels():
     fit=fit_nonlinear_embedding(model,rows,evaluate,steps=25,lr=.02)
     assert fit["loss"][-1]<fit["loss"][0]
     with pytest.raises(ValueError):fit_nonlinear_embedding(model,rows,evaluate,heldout_groups=["train"])
+
+
+def test_learned_wrapper_coordinate_derivative():
+    from tope.quantum.perc import PERCSolver
+    torch.manual_seed(12)
+    h=torch.tensor([[-.1,-.6],[-.6,.1]],dtype=D);g=torch.zeros((2,)*4,dtype=D);g[0,0,0,0]=g[1,1,1,1]=.5
+    sec=SpinSectorEmbedding(IntegralColumns.dense(h,g),(2,0,0))
+    c=AdaptiveComplex.build(1);r=Representation(c,1,1,0,"float64","dmrg");dims={(0,):1}
+    sf=EnergeticSheafModel(1,1,width=4,metric_floor=1.);cm=TransferableSheafCoupling(1,1,width=4)
+    P=torch.diag(torch.tensor([1.,-1.],dtype=D))
+    def run(t):
+        return PERCSolver().solve_learned_nonlinear_energetic_sheaf(sec,r,dims,sf,cm,{(0,):t.reshape(1)},
+            {(0,):t.reshape(1,1)},{(0,):(t*P)[None,None]}, {(0,):torch.tensor([.2],dtype=D)},latent_rank=1,delta_h=.1*t*P)
+    t=torch.tensor(.4,dtype=D,requires_grad=True);a=run(t)
+    grad=torch.autograd.grad(a["energy"],t)[0];eps=1e-4
+    with torch.no_grad():fd=(run(t+eps)["energy"]-run(t-eps)["energy"])/(2*eps)
+    torch.testing.assert_close(grad,fd,atol=1e-6,rtol=1e-5)

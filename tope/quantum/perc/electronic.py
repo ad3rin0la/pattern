@@ -396,3 +396,18 @@ def nonlinear_sheaf_active_space(sector,representation,stalk_dims,maps,metrics,w
     if delta_h is not None:H=H+sector.project_one_body(delta_h.to(K))
     result=nonlinear_embedding(H,K,b,torch.cat(W),torch.cat(q),torch.cat(be),max_dofs=max_dofs,**options)
     return dict(result=result,energy=result.energy,stalks={c:result.stalk_state[s] for c,s in off.items()},wavefunction=sector.wavefunction(result.electronic_state),stiffness=K)
+
+
+def learned_nonlinear_sheaf(sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,*,latent_rank,**options):
+    """Compose both trainable models with a single differentiable stationary solve.
+
+    Features and templates must be evaluated in the same physical chart;
+    inactive closure cells carry no directly applied electronic operator.
+    Model parameters and differentiable input descriptors remain attached.
+    """
+    maps,G,weights=sheaf_model(representation,sheaf_features,stalk_dims,latent_rank=latent_rank)
+    W,q,beta=coupling_model(coupling_features,templates)
+    if set(W)!=set(stalk_dims):raise ValueError("one learned coupling chart per stalk required")
+    out=nonlinear_sheaf_active_space(sector,representation,stalk_dims,maps,G,weights,sources,
+        {c:W[c] for c in representation.complex.active},q,beta,**options)
+    return {**out,"maps":maps,"metrics":G,"weights":weights,"W":{c:W[c] for c in representation.complex.active},"quartic":q,"beta":beta}

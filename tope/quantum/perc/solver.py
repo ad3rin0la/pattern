@@ -141,6 +141,43 @@ class PERCSolver:
         from .hierarchical_response import HierarchicalResponse,matrix_free_hodge_response
         return matrix_free_hodge_response(HierarchicalResponse(K,mass=mass,damping=damping),MatrixFreeHodge(chain,rank,metrics,rtol=rtol),sources,omega=omega,shift=shift,rtol=rtol)
 
+    def solve_learned_nonlinear_energetic_sheaf(self,sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options):
+        from .electronic import learned_nonlinear_sheaf
+        return learned_nonlinear_sheaf(sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options)
+
+    def solve_adaptive_nonlinear_energetic_sheaf(self,sector,initial,candidates,model,describe,coupling_model,coupling_features,sources,audit,tolerances,*,inner_options=None,**options):
+        """Audited discrete chart selection using nonlinear reciprocal states.
+
+        coupling_features(snapshot,context) returns features and templates.
+        Frozen snapshot tensors are intentionally detached in this outer
+        selection. Re-evaluate the chosen chart with the learned solver for
+        implicit gradients; no derivative through discrete selection.
+        """
+        import numpy as np
+        import torch
+        from .electronic import nonlinear_sheaf_active_space
+        def inner(rep,b,context):
+            f,A=coupling_features(rep,context)
+            kw=dict(inner_options or {})
+            if set(kw)&{"initial","differentiate"}:raise ValueError("outer solver owns initial state and differentiation")
+            if rep.resolution.precision!="float64" or rep.resolution.fidelity!="dmrg":raise ValueError("nonlinear active-space candidate requires float64 correlated fidelity")
+            param=next(coupling_model.parameters())
+            tensor=lambda x:torch.as_tensor(np.array(x,copy=True),dtype=param.dtype,device=param.device)
+            with torch.no_grad():
+                W,q,beta=coupling_model(f,A)
+                if set(W)!=set(rep.stalk_dims):raise ValueError("one learned coupling chart per stalk required")
+                order=sorted(rep.stalk_dims,key=lambda c:(len(c),c))
+                guess=np.concatenate([context[c] if c in context and context[c].shape==(rep.stalk_dims[c],) else np.zeros(rep.stalk_dims[c]) for c in order]) if context else None
+                result=nonlinear_sheaf_active_space(sector,rep.resolution,rep.stalk_dims,
+                    {c:tensor(v) for c,v in rep.restrictions.items()},{c:tensor(v) for c,v in rep.metrics.items()},
+                    {c:tensor(v) for c,v in rep.weights.items()},b,{c:W[c] for c in rep.complex.active},q,beta,initial=guess,differentiate=False,**kw)
+            a=result["result"];K,_=rep.stiffness()
+            return dict(stalks={c:v.detach().cpu().numpy() for c,v in result["stalks"].items()},energy=float(a.energy),
+                        residual=max(a.electronic_residual,a.stalk_residual),stiffness=K,
+                        electronic_wavefunction=result["wavefunction"].detach().cpu().numpy(),nonlinear=a,inner_converged=True)
+        if "snapshot_solver" in options:raise ValueError("nonlinear outer solver owns inner stationary solve")
+        return self.solve_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,snapshot_solver=inner,**options)
+
     def solve_nonlinear_energetic_sheaf(self,sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options):
         from .electronic import nonlinear_sheaf_active_space
         return nonlinear_sheaf_active_space(sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options)

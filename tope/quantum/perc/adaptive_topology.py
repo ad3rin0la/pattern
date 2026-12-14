@@ -62,3 +62,6 @@ __all__ += ["SpinSectorEmbedding","NonlinearEmbeddingResult","nonlinear_embeddin
 
 from .topology_learning import fit_nonlinear_embedding
 __all__ += ["fit_nonlinear_embedding"]
+
+from .electronic import learned_nonlinear_sheaf
+__all__ += ["learned_nonlinear_sheaf"]
