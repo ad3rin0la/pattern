@@ -145,6 +145,38 @@ class PERCSolver:
         from .self_consistent_topology import self_consistent_energetic_sheaf
         return self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,**options)
 
+    def solve_native_energetic_sheaf(self,z,R,initial,candidates,model,describe,sources,audit,tolerances,*,groups,
+                                      fragment_charges=None,forces=False,method_options=None,max_subsets=1000,**options):
+        """Native closed-shell electronic fragment feedback to energetic sheaf.
+
+        Each candidate uses actual RHF/RKS/DMRG fidelity and active support;
+        DMRG rank sets bond_dim. Fixed geometry native calculations are
+        cached by complete discrete resolution. describe(...,physical)
+        receives energy/forces/Mobius increments/electronic diagnostics.
+        The sheaf state does NOT modify the native Hamiltonian in this
+        adapter. Reciprocal embedding requires a physical_evaluate provider.
+        """
+        z=torch.as_tensor(z,dtype=torch.long);R=torch.as_tensor(R,dtype=torch.double)
+        groups=tuple(tuple(g) for g in groups);cache={}
+        if "physical_evaluate" in options:raise ValueError("native adapter owns electronic evaluation")
+        if len(groups)!=initial.complex.nsites or R.shape!=(len(z),3):raise ValueError("invalid native sheaf geometry/partition")
+        def evaluate(res,context):
+            if res.fidelity not in ("rhf","rks","dmrg") or res.precision!="float64" or res.spatial_level!=0 or res.tree is not None:
+                raise ValueError("native fragment adapter requires float64, native fidelity, fixed spatial convention")
+            k=(res.complex.active,res.fidelity,res.rank)
+            if k not in cache:
+                import time
+                kw=dict((method_options or {}).get(res.fidelity,{}))
+                if res.fidelity=="dmrg":
+                    if "bond_dim" in kw:raise ValueError("rank owns native DMRG bond dimension")
+                    kw["bond_dim"]=res.rank
+                electronic={};start=time.perf_counter()
+                e,f,inc=FragmentChart(groups,res.complex,res.fidelity).evaluate(self,z,R,forces=forces,fragment_charges=fragment_charges,options=kw,max_subsets=max_subsets,electronic_state=electronic)
+                cache[k]=dict(energy=e,forces=f,increments=inc,electronic=electronic,method=res.fidelity,subset_count=len(res.complex.closure),seconds=time.perf_counter()-start)
+            return cache[k]
+        if "cost" not in options:options["cost"]=lambda rep,state:float(state["physical"]["subset_count"])
+        return self.solve_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,physical_evaluate=evaluate,**options)
+
     def qmmm_resolution(self,z,**options):
         """Construct a native fixed-region energy chart for conservative adaptation."""
         from .qmmm import native_qmmm_resolution

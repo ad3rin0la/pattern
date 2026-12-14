@@ -69,3 +69,25 @@ def test_joint_fixed_point_rank_and_support():
         lambda rep:{c:b[c][:dim] for c,dim in rep.stalk_dims.items()},audit,{"stalks":1e-8,"topology":0.,"chain_defect":1e-10},max_iterations=8)
     assert result.converged and result.representation.resolution==r
     assert result.history[0]["candidates"][0]["accepted"] is False
+
+
+def test_native_electronic_feedback():
+    torch.manual_seed(8)
+    solver=PERCSolver();z=[1,1,1,1];R=torch.tensor([[0.,0.,0.],[0.,0.,.74],[0.,0.,5.],[0.,0.,5.74]],dtype=torch.double)
+    small=Representation(AdaptiveComplex.build(2),1,1,0,"float64","rhf")
+    full=Representation(AdaptiveComplex.build(2,[(0,1)]),2,1,0,"float64","rhf")
+    model=EnergeticSheafModel(2,1)
+    with torch.no_grad():
+        for p in model.parameters():p.zero_()
+    d=lambda r:{c:1 for c in r.complex.closure}
+    ref=solver.solve_fixed(z,R,forces=False).energy
+    def describe(res,dims,ctx,physical):
+        assert all("density" in physical["electronic"][c] for c in dims)
+        return {c:[float(physical["increments"][c][0])/100.,float(np.linalg.norm(ctx.get(c,[0.]))) ] for c in dims}
+    def audit(rep,state):
+        return {"electronic_energy":abs(float(state["physical"]["energy"]-ref)),"support":float((0,1) not in rep.complex.active)}
+    result=solver.solve_native_energetic_sheaf(z,R,small,lambda current,ctx:[(small,d(small),1),(full,d(full),1)],
+       model,describe,lambda rep:{c:np.array([.1]) if len(c)==1 else np.zeros(1) for c in rep.complex.closure},audit,
+       {"electronic_energy":1e-8,"support":0.},groups=[[0,1],[2,3]],max_iterations=8)
+    assert result.converged and result.representation.resolution==full
+    assert result.state["physical"]["method"]=="rhf"

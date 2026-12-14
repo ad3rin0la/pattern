@@ -43,7 +43,7 @@ class EnergeticSheafResult:
     history: tuple
     reason: str
 
-def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,*,max_iterations=30,max_candidates=32,state_tol=1e-7,representation_tol=1e-7,stable_steps=2,feedback=.5,cost=None):
+def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,audit,tolerances,*,max_iterations=30,max_candidates=32,state_tol=1e-7,representation_tol=1e-7,stable_steps=2,feedback=.5,cost=None,physical_evaluate=None):
     """Joint learned sheaf solve/refine loop.
 
     candidates(current_resolution, accepted_or_trial_state) yields
@@ -77,8 +77,12 @@ def self_consistent_energetic_sheaf(initial,candidates,model,describe,sources,au
         if len(proposals)>max_candidates:raise ValueError("candidate budget exceeded")
         for i,(res,dims,rank) in enumerate(proposals):
             if res.complex.nsites!=initial.complex.nsites:raise ValueError("physical site space changed")
-            rep=EnergeticSheafRepresentation.predict(model,res,describe(res,dims,context),dims,latent_rank=rank)
-            s=rep.solve(sources(rep));errors=dict(audit(rep,s))
+            physical=None if physical_evaluate is None else physical_evaluate(res,context)
+            descriptors=describe(res,dims,context) if physical_evaluate is None else describe(res,dims,context,physical)
+            rep=EnergeticSheafRepresentation.predict(model,res,descriptors,dims,latent_rank=rank)
+            s=rep.solve(sources(rep))
+            if physical_evaluate is not None:s["physical"]=physical
+            errors=dict(audit(rep,s))
             if not errors:raise ValueError("independent audit cannot be empty")
             if "solver_residual" in errors or "chain_defect" in errors:raise ValueError("reserved audit keys")
             errors["solver_residual"]=s["residual"]
