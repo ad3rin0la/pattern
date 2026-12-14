@@ -47,7 +47,9 @@ def _rank_barcodes(chains,inclusions,levels,*,tol=1e-9,max_dense=512,max_stages=
         Z=[];D=[]
         for c,Q in zip(chains,inclusions):
             A=c.boundary(k).toarray()
-            V=null_space(A,rcond=tol) if min(A.shape) else np.eye(c.dim(k))
+            if min(A.shape):
+                _,s,Vh=np.linalg.svd(A,full_matrices=True);V=Vh[int((s>tol).sum()):].T
+            else:V=np.eye(c.dim(k))
             Z.append(Q[k]@V);D.append(Q[k]@c.boundary(k+1).toarray())
         r=np.zeros((N,N+1),dtype=int)
         for i in range(N):

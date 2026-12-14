@@ -405,6 +405,7 @@ class OperatorMetric:
         from scipy.sparse.linalg import aslinearoperator
         if not 0<rtol<1 or maxiter<1:raise ValueError("invalid metric solve controls")
         if sparse.issparse(value):
+            if np.iscomplexobj(value.data):raise ValueError('real metric required')
             A=sparse.csr_matrix(value,dtype=float,copy=True)
             if not np.isfinite(A.data).all() or A.shape[0]!=A.shape[1]:raise ValueError("invalid metric")
             defect=A-A.T

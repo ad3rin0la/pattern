@@ -127,10 +127,10 @@ def sparse_chain_reduce(chain,*,births=None,max_pairs=100,pivot_tol=1e-10,tol=1e
         if score[0]+B.nnz>max_nnz:reason="pivot fill cap";break
         left=np.delete(np.arange(current.dim(k-1)),i);right=np.delete(np.arange(current.dim(k)),j)
         p=[sp.eye(d,format="csr") for d in current.dims];q=[a.copy() for a in p]
-        p[k-1]=p[k-1][left]-B[left,j]@sp.csr_matrix(([1/v],([0],[i])),shape=(1,current.dim(k-1)))
+        p[k-1]=p[k-1][left]-B[left][:,[j]]@sp.csr_matrix(([1/v],([0],[i])),shape=(1,current.dim(k-1)))
         q[k-1]=q[k-1][:,left]
         p[k]=p[k][right]
-        q[k]=q[k][:,right]-sp.csr_matrix(([1/v],([j],[0])),shape=(current.dim(k),1))@B[i,right]
+        q[k]=q[k][:,right]-sp.csr_matrix(([1/v],([j],[0])),shape=(current.dim(k),1))@B[[i]][:,right]
         h=sp.csr_matrix(([1/v],([j],[i])),shape=(current.dim(k),current.dim(k-1)))
         H[k-1]=H[k-1]+I[k]@h@P[k-1]
         P=[a@b for a,b in zip(p,P)];I=[a@b for a,b in zip(I,q)]
