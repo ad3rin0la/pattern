@@ -99,3 +99,20 @@ def test_covariant_radial_action_and_propagation():
     hg=CovariantRadial(grid,2,lambda z:torch.einsum("rij,rj->ri",Ug.to(z),z),links=links)
     xg=torch.einsum("rij,rj->ri",G.mT,x)
     assert torch.allclose(hg.action(xg),torch.einsum("rij,rj->ri",G.mT,h.action(x)),atol=1e-10)
+
+
+def test_shared_angular_operator_and_local_sweep():
+    from tope.quantum.perc.hyperspherical_tree import SharedAngularOperator,local_ritz_sweep,nodes
+    t=((0,1),2)
+    s=random_tree(t,2,rank=1,seed=13)
+    f=lambda u:u
+    terms=[ProductAngularTerm({t:f},.3),ProductAngularTerm({t:f,0:lambda x:x},.2)]
+    a=AngularOperator(terms,kinetic_scale=1.)
+    b=SharedAngularOperator(t,terms,kinetic_scale=1.)
+    assert b.channel_count<(len(terms)+1)*len(tuple(nodes(t)))
+    assert torch.allclose(a.energy(s),b.energy(s),atol=1e-10)
+    # Pure K=0 ground state is exactly accessible in this small tree.
+    op=SharedAngularOperator(t,kinetic_scale=1.)
+    out,report=local_ritz_sweep(s,op,sweeps=2)
+    assert report["history"][-1]<1e-9
+    assert report["local_residual"]<1e-7
