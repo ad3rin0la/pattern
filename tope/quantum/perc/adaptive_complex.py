@@ -51,3 +51,15 @@ class AdaptiveComplex:
             for k in range(len(c)):
                 rr.append(lookup[c[:k]+c[k+1:]]);cc.append(j);vv.append((-1)**k)
         return coo_matrix((vv,(rr,cc)),shape=(len(rows),len(cols)),dtype=int).tocsr()
+
+    def chain_complex(self,*,max_rank=None):
+        """Validated closure, without activating any additional interactions."""
+        from .complex import ChainComplex
+        top=max(map(len,self.closure))-1 if max_rank is None else max_rank
+        if top<0:raise ValueError("invalid skeleton rank")
+        cells={k:tuple(sorted(c for c in self.closure if len(c)==k+1)) for k in range(top+1)}
+        return ChainComplex.simplicial(cells)
+
+    def embedded(self,**options):
+        from .complex import embedded_chains
+        return embedded_chains(self.active,self.chain_complex(),**options)

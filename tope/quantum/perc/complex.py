@@ -95,6 +95,13 @@ class PERC:
                 cells.setdefault(count - 1, set()).update(combinations(coupling.sites, count))
         return {rank: tuple(sorted(group)) for rank, group in sorted(cells.items())}
 
+    def chain_complex(self,min_energy=0.,min_response=0.,*,max_rank=None):
+        return ChainComplex.simplicial(self.closure(min_energy,min_response,max_rank=max_rank))
+
+    def embedded(self,min_energy=0.,min_response=0.,**options):
+        active={c.sites for c in self.active(min_energy,min_response)}|{(i,) for i in self.sites}
+        return embedded_chains(active,self.chain_complex(min_energy,min_response),**options)
+
     def membership(self, min_energy=0.0, min_response=0.0):
         """Return physical cells and a [physical cell, site] sparse incidence map."""
         selected = self.active(min_energy, min_response)
@@ -183,3 +190,188 @@ class PERC:
 
         down, up = normalized_boundary(rank), normalized_boundary(rank + 1)
         return (down.T @ down + up @ up.T).tocsr()
+
+
+# Validated topology is distinct from arbitrary physical incidence.
+def chain_defect(left,right):
+    """Absolute and relative Frobenius norm of a candidate composition."""
+    A=sparse.csr_matrix(left);B=sparse.csr_matrix(right)
+    if A.shape[1]!=B.shape[0]:raise ValueError("incompatible chain spaces")
+    C=A@B;C.eliminate_zeros()
+    norm=lambda M:float(sparse.linalg.norm(M))
+    value=norm(C);scale=norm(A)*norm(B)
+    return dict(absolute=value,relative=value/scale if scale else 0.,nonzeros=C.nnz)
+
+class ChainComplex:
+    """Finite real chain complex with validated, oriented degree -1 maps.
+
+    dims[k] is dim C_k; boundaries[k] maps C_k to C_(k-1).
+    All integer inputs are checked exactly using integer products (bounded
+    by int64 arithmetic); floating inputs use relative and absolute tolerance.
+    No generalized incidence is implicitly promoted to a boundary.
+    """
+    def __init__(self,dims,boundaries,*,atol=1e-10,rtol=1e-10,labels=None):
+        self.dims=tuple(int(n) for n in dims)
+        if not self.dims or any(n<0 for n in self.dims) or any(int(n)!=n for n in dims) or not all(isfinite(t) and t>=0 for t in (atol,rtol)):
+            raise ValueError("invalid chain dimensions/tolerance")
+        self.atol=atol;self.rtol=rtol;self.labels=None if labels is None else tuple(tuple(x) for x in labels)
+        if self.labels is not None and (len(self.labels)!=len(self.dims) or any(len(x)!=n for x,n in zip(self.labels,self.dims))):raise ValueError("label count mismatch")
+        if set(boundaries)!=set(range(1,len(self.dims))):raise ValueError("one boundary for every positive rank required")
+        self._B={}
+        for k,A in boundaries.items():
+            B=sparse.csr_matrix(A,copy=True);B.sum_duplicates();B.eliminate_zeros()
+            if B.shape!=(self.dims[k-1],self.dims[k]) or not np.isfinite(B.data).all() or np.iscomplexobj(B.data):
+                raise ValueError("invalid real boundary")
+            B=B.astype(np.int64 if B.dtype.kind in "biu" else np.float64)
+            self._B[k]=B
+        self.validate()
+    @property
+    def max_rank(self):return len(self.dims)-1
+    def dim(self,k):return self.dims[k] if 0<=k<len(self.dims) else 0
+    def boundary(self,k):
+        if not 0<=k<=len(self.dims):raise ValueError("invalid rank")
+        return self._B[k].copy() if k in self._B else sparse.csr_matrix((self.dim(k-1),self.dim(k)),dtype=np.int64)
+    def validate(self):
+        reports={}
+        for k in range(1,self.max_rank):
+            A,B=self._B[k],self._B[k+1];d=chain_defect(A,B);reports[k]=d
+            if A.dtype.kind in "iu" and B.dtype.kind in "iu":
+                # Guard against integer overflow before trusting exact cancellation.
+                bound=int(A.shape[1])*int(np.abs(A.data.astype(object)).max() if A.nnz else 0)*int(np.abs(B.data.astype(object)).max() if B.nnz else 0)
+                if bound>np.iinfo(np.int64).max:raise ValueError("integer chain product may overflow")
+                ok=d["nonzeros"]==0
+            else:ok=d["absolute"]<=self.atol+self.rtol*float(sparse.linalg.norm(A))*float(sparse.linalg.norm(B))
+            if not ok:raise ValueError(f"chain condition failed at rank {k}: {d}")
+        return reports
+    @classmethod
+    def simplicial(cls,cells,**options):
+        if not cells or any(not isinstance(k,int) or k<0 for k in cells):raise ValueError("invalid graded cells")
+        labels=tuple(tuple(tuple(c) for c in cells.get(k,())) for k in range(max(cells)+1))
+        for k,group in enumerate(labels):
+            if len(set(group))!=len(group) or any(len(c)!=k+1 or tuple(sorted(set(c)))!=c for c in group):raise ValueError("canonical distinct simplices required")
+            if k and any(c[:i]+c[i+1:] not in set(labels[k-1]) for c in group for i in range(len(c))):raise ValueError("missing simplex face")
+        B={k:PERC.boundary(dict(enumerate(labels)),k) for k in range(1,len(labels))}
+        return cls(tuple(map(len,labels)),B,labels=labels,**options)
+    def betti(self,*,tol=1e-9,max_dense=2048):
+        """Bounded numerical real homology; not integer torsion."""
+        if not isfinite(tol) or tol<=0:raise ValueError("positive rank tolerance required")
+        if max(self.dims)>max_dense:raise ValueError("dense rank budget exceeded")
+        def rank(A):
+            return int(np.linalg.matrix_rank(A.toarray(),tol=tol)) if min(A.shape) else 0
+        r=[rank(self.boundary(k)) for k in range(len(self.dims)+1)]
+        return tuple(n-r[k]-r[k+1] for k,n in enumerate(self.dims))
+
+def embedded_chains(active,ambient,*,kind="infimum",tol=1e-9,max_dense=2048):
+    """Real embedded hypergraph chains and orthonormal ambient inclusions.
+
+    active contains original hyperedges, not closure-only faces. Ambient
+    is a labelled simplicial ChainComplex. Dense basis reference, bounded.
+    """
+    from scipy.linalg import null_space,orth
+    if not isinstance(ambient,ChainComplex) or ambient.labels is None or kind not in ("infimum","supremum") or not 0<tol<1 or max(ambient.dims)>max_dense:
+        raise ValueError("invalid embedded chain controls")
+    active={tuple(c) for c in active}
+    if not active.issubset({c for group in ambient.labels for c in group}):raise ValueError("active cell outside ambient")
+    ix=[np.array([i for i,c in enumerate(g) if c in active],dtype=int) for g in ambient.labels]
+    basis=[]
+    for k,n in enumerate(ambient.dims):
+        S=np.eye(n)[:,ix[k]]
+        if kind=="infimum" and k:
+            missing=np.setdiff1d(np.arange(ambient.dim(k-1)),ix[k-1])
+            A=(ambient.boundary(k)@S)[missing]
+            Z=null_space(A,rcond=tol) if A.shape[0] and A.shape[1] else np.eye(S.shape[1])
+            Q=S@Z
+        elif kind=="supremum":
+            U=ambient.boundary(k+1)[:,ix[k+1]].toarray() if k<ambient.max_rank else np.zeros((n,0))
+            Q=orth(np.column_stack((S,U)),rcond=tol) if n and S.shape[1]+U.shape[1] else np.zeros((n,0))
+        else:Q=S
+        basis.append(Q)
+    B={}
+    for k in range(1,len(basis)):
+        A=ambient.boundary(k)@basis[k];B[k]=basis[k-1].T@A
+        if np.linalg.norm(A-basis[k-1]@B[k])>tol*max(1.,np.linalg.norm(A)):raise RuntimeError("embedded boundary not closed")
+    return ChainComplex([q.shape[1] for q in basis],B,atol=tol,rtol=tol),tuple(basis)
+
+class CellMetric:
+    """SPD inner product, diagonal or bounded dense/block-sparse reference.
+
+    Sparse non-diagonal inputs are accepted with a dense Cholesky size cap.
+    Diagonal metrics never materialize a dense matrix. C.T C = G.
+    """
+    def __init__(self,value,n,*,max_dense=2048):
+        import scipy.linalg as la
+        if sparse.issparse(value):
+            A=value.tocsr()
+            if A.shape!=(n,n):raise ValueError("metric shape mismatch")
+            d=A.diagonal();off=A-sparse.diags(d,shape=A.shape);off.eliminate_zeros()
+            if not off.nnz:value=d
+            elif n>max_dense:raise ValueError("non-diagonal metric factorization cap exceeded")
+            else:value=A.toarray()
+        a=np.asarray(value)
+        if np.iscomplexobj(a) or not np.isfinite(a).all():raise ValueError("finite real metric required")
+        a=a.astype(float);self.n=n
+        if a.shape==(n,):
+            if np.any(a<=0):raise ValueError("positive diagonal required")
+            self.diagonal=a.copy();self.C=np.sqrt(a)
+        elif a.shape==(n,n) and n<=max_dense and np.allclose(a,a.T,rtol=1e-12,atol=1e-12):
+            self.diagonal=None
+            try:self.C=la.cholesky((a+a.T)/2,lower=False)
+            except la.LinAlgError as exc:raise ValueError("SPD metric required") from exc
+        else:raise ValueError("invalid or oversized metric")
+    def whiten(self,x,*,transpose=False,inverse=False):
+        import scipy.linalg as la
+        x=np.asarray(x)
+        if x.ndim not in (1,2) or x.shape[0]!=self.n:raise ValueError("metric vector shape mismatch")
+        if self.diagonal is not None:
+            d=self.C.reshape((-1,)+(1,)*(x.ndim-1))
+            return x/d if inverse else x*d
+        C=self.C.T if transpose else self.C
+        return la.solve_triangular(C,x,lower=transpose) if inverse else C@x
+    def apply(self,x):
+        return self.whiten(self.whiten(x),transpose=True)
+    def solve(self,x):
+        return self.whiten(self.whiten(x,transpose=True,inverse=True),inverse=True)
+
+class HodgeOperator:
+    """Weighted Hodge in orthonormalized coordinates, matrix-free action.
+
+    Q_k = C_(k-1) B_k C_k^-1, L_k = Q_k.T Q_k + Q_(k+1) Q_(k+1).T.
+    Original coordinates use x = C_k^-1 y. Only validated ChainComplex
+    instances accepted. No dense Laplacian is formed by apply/operator.
+    """
+    def __init__(self,chain,rank,metrics=None,*,max_dense=2048):
+        if not isinstance(chain,ChainComplex) or not 0<=rank<=chain.max_rank:raise ValueError("validated chain and rank required")
+        chain.validate();self.chain=chain;self.rank=rank;self.n=chain.dim(rank);self.max_dense=max_dense
+        metrics={} if metrics is None else metrics
+        if set(metrics)-set(range(len(chain.dims))):raise ValueError("unknown metric rank")
+        self.metrics={k:CellMetric(metrics.get(k,np.ones(chain.dim(k))),chain.dim(k),max_dense=max_dense) for k in (rank-1,rank,rank+1)}
+        self.down=chain.boundary(rank);self.up=chain.boundary(rank+1)
+    def _q(self,k,B,x,adjoint=False):
+        lo,hi=self.metrics[k-1],self.metrics[k]
+        if adjoint:return hi.whiten(B.T@lo.whiten(x,transpose=True),transpose=True,inverse=True)
+        return lo.whiten(B@hi.whiten(x,inverse=True))
+    def apply(self,x):
+        k=self.rank;x=np.asarray(x)
+        return self._q(k,self.down,self._q(k,self.down,x),True)+self._q(k+1,self.up,self._q(k+1,self.up,x,True))
+    def operator(self):
+        return sparse.linalg.LinearOperator((self.n,self.n),matvec=self.apply,matmat=self.apply,rmatvec=self.apply,dtype=np.float64)
+    def adjoint(self,k,x):
+        """Metric adjoint B_k* in original coordinates, adjacent ranks only."""
+        if k not in (self.rank,self.rank+1):raise ValueError("adjoint outside operator ranks")
+        return self.metrics[k].solve(self.chain.boundary(k).T@self.metrics[k-1].apply(x))
+    def bases(self,*,tol=1e-9):
+        """Bounded SVD reference bases in whitened coordinates."""
+        from scipy.linalg import orth,null_space
+        if max(self.chain.dim(k) for k in (self.rank-1,self.rank,self.rank+1))>self.max_dense or not 0<tol<1:raise ValueError("projection budget/tolerance")
+        k=self.rank
+        exact=self._q(k,self.down,np.eye(self.n)).T
+        coexact=self._q(k+1,self.up,np.eye(self.chain.dim(k+1)))
+        Q=lambda A:orth(A,rcond=tol) if min(A.shape) else np.zeros((self.n,0))
+        E,C=Q(exact),Q(coexact)
+        if np.linalg.norm(E.T@C)>tol*max(1.,np.sqrt(self.n)):raise RuntimeError("Hodge subspaces not orthogonal")
+        U=np.column_stack((E,C));H=null_space(U.T,rcond=tol) if U.shape[1] else np.eye(self.n)
+        return {"exact":E,"coexact":C,"harmonic":H}
+    def decompose(self,x,*,tol=1e-9):
+        """Return original-coordinate exact/coexact/harmonic cochains."""
+        M=self.metrics[self.rank];y=M.whiten(x)
+        return {k:M.whiten(Q@(Q.T@y),inverse=True) for k,Q in self.bases(tol=tol).items()}

@@ -58,3 +58,103 @@ class HierarchicalIncidence(nn.Module):
         if len(features)!=len(cells):raise ValueError("cell features mismatch")
         u=features+torch.zeros_like(features).index_add(0,b,self.face(features[a]))
         return u+torch.zeros_like(u).index_add(0,a,self.face(u[b]))
+
+
+def generalized_incidence(lower,upper,*,weight=None,max_entries=1000000):
+    """Unsigned subset incidence between arbitrary ranks, or weighted maps.
+
+    Rows are lower cells, columns upper cells. This is NOT a boundary.
+    A custom weight(face,cell) is only evaluated on subset relations.
+    """
+    import numpy as np
+    from scipy import sparse
+    from itertools import combinations
+    lower=tuple(tuple(c) for c in lower);upper=tuple(tuple(c) for c in upper)
+    for group in (lower,upper):
+        if len(set(group))!=len(group) or any(not c or tuple(sorted(set(c)))!=c for c in group):raise ValueError("invalid cells")
+    lookup={c:i for i,c in enumerate(lower)}
+    sizes=sorted({len(c) for c in lower});rr=[];cc=[];vv=[]
+    from math import comb
+    work=0
+    for j,c in enumerate(upper):
+        for k in sizes:
+            if k>len(c):continue
+            work+=comb(len(c),k)
+            if work>max_entries:raise ValueError("incidence enumeration budget exceeded")
+            for f in combinations(c,k):
+                if f not in lookup:continue
+                rr.append(lookup[f]);cc.append(j);vv.append(1. if weight is None else weight(f,c))
+    if not np.isfinite(vv).all():raise ValueError("nonfinite physical incidence")
+    return sparse.csr_matrix((vv,(rr,cc)),shape=(len(lower),len(upper)))
+
+def incidence_gram(terms,n):
+    """Sum I.H W I for explicit Hermitian PSD weights (diagonal only here)."""
+    import numpy as np
+    from scipy import sparse
+    out=sparse.csr_matrix((n,n),dtype=np.complex128)
+    for I,w in terms:
+        I=sparse.csr_matrix(I);w=np.asarray(w)
+        if I.shape[1]!=n or w.shape!=(I.shape[0],) or np.iscomplexobj(w) or not np.isfinite(w).all() or (w<0).any() or not np.isfinite(I.data).all():raise ValueError("invalid incidence Gram term")
+        out+=I.conjugate().T@sparse.diags(w)@I
+    return out
+
+class CellularSheaf:
+    """Covariant face-to-coface maps on a validated simplicial face poset.
+
+    Stalks have cell-dependent dimensions. Cover restriction maps
+    R[(face,coface)] go from lower to higher degree. Consistency of every
+    diamond is checked separately from the signed coboundary product.
+    """
+    def __init__(self,chain,stalk_dims,restrictions,*,tol=1e-9,max_entries=1000000):
+        import numpy as np
+        from scipy import sparse
+        from .complex import ChainComplex
+        if not isinstance(chain,ChainComplex) or chain.labels is None or not 0<tol<1:raise ValueError("labelled simplicial chain required")
+        chain.validate()
+        labels=chain.labels;cells={c for g in labels for c in g}
+        # Only canonical simplicial orientations are used for signed maps.
+        ChainComplex.simplicial(dict(enumerate(labels)))
+        if set(stalk_dims)!=cells or any(int(v)!=v or v<1 for v in stalk_dims.values()):raise ValueError("positive stalk dimension required for every cell")
+        self.stalk_dims=dict(stalk_dims);self.labels=labels;self.maps={}
+        covers={(c[:i]+c[i+1:],c) for c in cells if len(c)>1 for i in range(len(c))}
+        if set(restrictions)!=covers:raise ValueError("one map per cover required")
+        total=0
+        for f,c in covers:
+            A=np.asarray(restrictions[f,c])
+            if np.iscomplexobj(A) or A.shape!=(stalk_dims[c],stalk_dims[f]) or not np.isfinite(A).all():raise ValueError("invalid restriction")
+            total+=A.size
+            if total>max_entries:raise ValueError("sheaf block budget exceeded")
+            self.maps[f,c]=A.astype(float,copy=True)
+        self.max_defect=0.
+        from itertools import combinations
+        for c in cells:
+            if len(c)<3:continue
+            for i,j in combinations(range(len(c)),2):
+                a=c[:i]+c[i+1:];b=c[:j]+c[j+1:]
+                f=tuple(v for t,v in enumerate(c) if t not in (i,j))
+                A=self.maps[a,c]@self.maps[f,a];B=self.maps[b,c]@self.maps[f,b]
+                err=float(np.linalg.norm(A-B));self.max_defect=max(self.max_defect,err)
+                if err>tol*max(1.,np.linalg.norm(A),np.linalg.norm(B)):raise ValueError("sheaf restriction diamond inconsistent")
+        dims=[];offsets={}
+        for group in labels:
+            off=0
+            for c in group:offsets[c]=off;off+=stalk_dims[c]
+            dims.append(off)
+        self.offsets=offsets
+        D={}
+        for k in range(1,len(labels)):
+            rr=[];cc=[];vv=[]
+            for c in labels[k]:
+                for i in range(len(c)):
+                    f=c[:i]+c[i+1:];A=self.maps[f,c];r,s=np.nonzero(A)
+                    rr.extend((r+offsets[c]).tolist());cc.extend((s+offsets[f]).tolist());vv.extend(((-1)**i*A[r,s]).tolist())
+            D[k]=sparse.csr_matrix((vv,(rr,cc)),shape=(dims[k],dims[k-1]))
+        self._D=D
+        # Transposed coboundaries form a chain complex; sheaf cohomology
+        # dimensions equal the real homology of this dual chain.
+        self.dual_chain=ChainComplex(dims,{k:A.T for k,A in D.items()},atol=tol,rtol=tol)
+    def coboundary(self,k):
+        return self.dual_chain.boundary(k+1).T.tocsr()
+    def hodge(self,rank,metrics=None,**options):
+        from .complex import HodgeOperator
+        return HodgeOperator(self.dual_chain,rank,metrics,**options)
