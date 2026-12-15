@@ -3,7 +3,6 @@ import argparse
 import json
 import statistics
 import time
-from contextlib import nullcontext
 
 import torch
 from tope.quantum.perc.execution import Execution
@@ -22,7 +21,7 @@ def benchmark(device, atoms, frames, trace=None):
     modes = ("eager","graph","graph_deferred","resident_graph_deferred") if device=="cuda" else ("eager","resident")
     for mode in modes:
         run=Execution(device,cuda_graphs="graph" in mode,
-                      deferred_audit="deferred" in mode,profile_sweeps=bool(trace))
+                      deferred_audit="deferred" in mode,profile_sweeps=False)
         provider=TreeProvider([1]*atoms,run) if "resident" in mode else None
         r=run.tensor(torch.tensor([[0.,0.,1.5*i] for i in range(atoms)],dtype=torch.double))
         times,errors,force_errors=[],[],[]
@@ -59,6 +58,7 @@ def benchmark(device, atoms, frames, trace=None):
             row["peak_allocated_bytes"]=torch.cuda.max_memory_allocated(run.device)
         # Profile separately, so instrumentation does not contaminate timings.
         if trace:
+            run.profile_sweeps=True
             with torch.profiler.profile(activities=activities,record_shapes=True) as prof:
                 evaluate(frames)
                 run.synchronize()
