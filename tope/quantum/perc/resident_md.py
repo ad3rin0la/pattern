@@ -56,10 +56,11 @@ class TreeProvider:
     The current native tree force implementation supports 2-4 spatial AOs.
     A failed force calculation invalidates the warm-start session.
     """
-    def __init__(self, atomic_numbers, execution, **options):
+    def __init__(self, atomic_numbers, execution, *, graph=None, **options):
         self.atomic_numbers = tuple(atomic_numbers)
         self.execution, self.options = execution, dict(options)
         self.cache = {}
+        self.graph = graph
 
     def __call__(self, positions, previous):
         from .gradients import device_tree_forces
@@ -67,7 +68,7 @@ class TreeProvider:
             self.cache.clear()
         try:
             energy, forces = device_tree_forces(self.atomic_numbers, positions,
-                self.execution, _resident=self.cache, **self.options)
+                self.execution, _resident=self.cache, _graph=self.graph, **self.options)
         except Exception:
             self.cache.clear()
             raise
