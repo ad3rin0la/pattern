@@ -156,7 +156,7 @@ def _lowdin_first_order(overlap, execution):
 
 
 def device_tree_forces(atomic_numbers, positions, execution, *, shells=None,
-                       charge=0, two_spin=0, cap=4, sweeps=8, _resident=None):
+                       charge=0, two_spin=0, cap=4, sweeps=8, _resident=None, _graph=None):
     """Energy and first nuclear forces for a stationary real SU(2) tree.
 
     Small isolated molecules only (2-4 spatial orbitals). Fixed balanced
@@ -221,7 +221,7 @@ def device_tree_forces(atomic_numbers, positions, execution, *, shells=None,
             tree = SU2TreeDMRG([orbital_site()]*n, balanced(range(n)),
                                (mol.electrons, two_spin, two_spin), cap=cap)
             tree.canonicalize()
-            _resident.update(signature=signature, tree=ResidentTree(tree, plan, execution))
+            _resident.update(signature=signature, tree=ResidentTree(tree, plan, execution, graph=_graph))
         session = _resident["tree"]
         tree, plan = session.model, session.plan
         energy = session.sweep(coeff.detach(), sweeps, tolerance=tol)
