@@ -80,10 +80,14 @@ class _SweepEnvironments:
         l = torch.einsum("tab,tpq->tapbq", self.left[i], self.ops[i])
         r = torch.einsum("trs,tij->trisj", self.ops[i+1], self.right[i+2])
         a, b = l.shape[1]*l.shape[2], r.shape[1]*r.shape[2]
-        from .resident import audited_weighted_product
-        h, _, _ = audited_weighted_product(l.flatten(1), r.flatten(1), self.weights,
-                                           graph=self.graph, mixed=self.mixed,
-                                           atol=self.contraction_atol)
+        from .resident import audited_weighted_product, bounded_weighted_product
+        if self.mixed == 'bounded':
+            h, _, _ = bounded_weighted_product(l.flatten(1), r.flatten(1), self.weights,
+                                               atol=self.contraction_atol)
+        else:
+            h, _, _ = audited_weighted_product(l.flatten(1), r.flatten(1), self.weights,
+                                               graph=self.graph, mixed=self.mixed,
+                                               atol=self.contraction_atol)
         h = h.reshape(a,a,b,b).transpose(1,2).reshape(a*b,a*b)
         tol = 2e-5 if h.dtype == torch.float32 else 1e-8
         if not torch.allclose(h, h.T, atol=tol, rtol=tol):
