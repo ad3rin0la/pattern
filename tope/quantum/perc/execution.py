@@ -18,7 +18,7 @@ class Execution:
     """Prefer CUDA then Metal for auto. Explicit unavailable devices raise."""
 
     def __init__(self, device="cpu", *, cuda_graphs=False, graph_entries=32,
-                 profile_sweeps=False):
+                 profile_sweeps=False, deferred_audit=False):
         available = available_devices()
         self.device = torch.device(available[-1] if device == "auto" else device)
         kind, index = self.device.type, self.device.index
@@ -30,6 +30,7 @@ class Execution:
         self.graph = GraphCache(enabled=cuda_graphs and kind == "cuda",
                                 max_entries=graph_entries)
         self.profile_sweeps = profile_sweeps
+        self.deferred_audit = deferred_audit and kind == 'cuda'
 
     def tensor(self, x):
         if x.is_complex():
