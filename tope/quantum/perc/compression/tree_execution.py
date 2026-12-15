@@ -90,18 +90,65 @@ class _Operator:
         return out
 
 
+class ResidentTree:
+    """Fixed ordered SU(2) chart; reuse device bases, vectors and norm messages.
+
+    Owns the model exclusively until export. Changing topology, rank, sectors
+    or the local basis requires a new session. ProductPlan coefficients can
+    change, but its operator snapshots and site order must remain fixed.
+    """
+    def __init__(self, model, plan, run):
+        if (tuple(model.order) != tuple(range(len(model.sites))) or
+                tuple(s.dim for s in model.sites) != plan.dims or
+                plan.execution is not run):
+            raise ValueError("resident tree requires compatible ordered product chart")
+        self.model, self.plan, self.run = model, plan, run
+        self.bases = {id(n): run.tensor(model._core(n, True)) for n in model.nodes}
+        self.cores = {id(n): run.tensor(model._core(n)) for n in model.nodes}
+        self.vectors = {id(n): run.tensor(torch.cat([b.flatten() for b in n.blocks.values()]))
+                        for n in model.nodes}
+        self.batch = min(model.batch, max(1, model.local_elements //
+                         max(b.numel() for b in self.bases.values())))
+        self.norm = _Operator(model, model.identity, self.cores, run, self.batch)
+
+    def sweep(self, coefficients, sweeps=8, tolerance=1e-11):
+        return device_sweep(self.model, coefficients, sweeps, tolerance,
+                            self.run, session=self)
+
+    def export(self):
+        """Explicit host synchronization for consumers of model.blocks."""
+        _export_vectors(self.model, self.vectors)
+        return self.model
+
+
+def _export_vectors(model, vectors):
+    for node in model.nodes:
+        vector = vectors[id(node)].cpu().double()
+        offset = 0
+        for key, block in node.blocks.items():
+            node.blocks[key] = vector[offset:offset+block.numel()].reshape_as(block).clone()
+            offset += block.numel()
+
+
 @torch.no_grad()
-def device_sweep(model, hamiltonian, sweeps, tolerance, run):
-    prepared = _prepare(hamiltonian, model.sites, model.order)
-    bases = {id(n): run.tensor(model._core(n, True)) for n in model.nodes}
-    cores = {id(n): run.tensor(model._core(n)) for n in model.nodes}
+def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None):
+    if session is None:
+        prepared = _prepare(hamiltonian, model.sites, model.order)
+        bases = {id(n): run.tensor(model._core(n, True)) for n in model.nodes}
+        cores = {id(n): run.tensor(model._core(n)) for n in model.nodes}
+    else:
+        if session.model is not model or session.run is not run:
+            raise ValueError("resident tree owner mismatch")
+        prepared = (session.plan.weights(hamiltonian), session.plan.ops)
+        bases, cores = session.bases, session.cores
     batch = min(model.batch, max(1, model.local_elements // max(b.numel() for b in bases.values())))
-    norm = _Operator(model, model.identity, cores, run, batch)
+    norm = (_Operator(model, model.identity, cores, run, batch)
+            if session is None else session.norm)
     ham = _Operator(model, prepared, cores, run, batch)
     single = run.dtype == torch.float32
     threshold = 2e-5 if single else 1e-8
-    vectors = {id(n): run.tensor(torch.cat([b.flatten() for b in n.blocks.values()]))
-               for n in model.nodes}
+    vectors = ({id(n): run.tensor(torch.cat([b.flatten() for b in n.blocks.values()]))
+                for n in model.nodes} if session is None else session.vectors)
     history = []
     for _ in range(sweeps):
         for node in (*reversed(model.nodes), *model.nodes):
@@ -143,12 +190,8 @@ def device_sweep(model, hamiltonian, sweeps, tolerance, run):
         if len(history) > 1 and abs(history[-1] - history[-2]) <= tolerance:
             break
 
-    for node in model.nodes:
-        vector = vectors[id(node)].cpu().double()
-        offset = 0
-        for key, block in node.blocks.items():
-            node.blocks[key] = vector[offset:offset+block.numel()].reshape_as(block).clone()
-            offset += block.numel()
+    if session is None:
+        _export_vectors(model, vectors)
     model.local_solves += 2 * len(model.nodes) * len(history)
     model.max_local_dimension = max(model.max_local_dimension, *(b.shape[-1] for b in bases.values()))
     model.max_magnetic_dimension = max(model.max_magnetic_dimension,
