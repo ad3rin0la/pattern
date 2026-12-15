@@ -127,6 +127,7 @@ class ResidentTree:
     change, but its operator snapshots and site order must remain fixed.
     """
     def __init__(self, model, plan, run, graph=None):
+        graph = graph if graph is not None else getattr(run, 'graph', None)
         self.graph = graph
         if (tuple(model.order) != tuple(range(len(model.sites))) or
                 tuple(s.dim for s in model.sites) != plan.dims or
@@ -144,7 +145,8 @@ class ResidentTree:
 
     def sweep(self, coefficients, sweeps=8, tolerance=1e-11):
         return device_sweep(self.model, coefficients, sweeps, tolerance,
-                            self.run, session=self)
+                            self.run, session=self,
+                            profile=getattr(self.run, 'profile_sweeps', False))
 
     def export(self):
         """Explicit host synchronization for consumers of model.blocks."""
