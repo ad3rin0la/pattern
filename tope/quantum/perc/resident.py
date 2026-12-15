@@ -183,3 +183,51 @@ class ReducedPlan:
                    graph.call("complementary-reduce", _reduce_blocks, w, values))
             result.update(zip(keys,out.unbind()))
         return result
+
+
+def bounded_weighted_product(left, right, weights, *, atol=1e-9):
+    """Experimental norm-bounded FP32 GEMM, with FP64 fallback.
+
+    Bounds rounding of a full FP32 dot product (no TF32), including input
+    conversion and a conservative allowance for flushed subnormals.
+    The bound concerns this contraction only, not a force or eigenvalue.
+    The backend must implement ordinary IEEE-like FP32 multiplication
+    and accumulation; otherwise take the reference path.
+    """
+    if not math.isfinite(atol) or atol < 0:
+        raise ValueError("invalid tolerance")
+    if any(x.dtype != torch.float64 or x.requires_grad for x in (left,right,weights)):
+        raise ValueError("real FP64 inference inputs required")
+    if left.ndim!=2 or right.ndim!=2 or weights.ndim!=1 or len(left)!=len(right) or len(left)!=len(weights):
+        raise ValueError("incompatible weighted product")
+    k = len(weights)
+    if min(k,left.shape[1],right.shape[1])<1:
+        raise ValueError("nonempty contraction required")
+    a = left.T * weights
+    # Conservative guard against reduced-precision backend settings.
+    supported = (a.device.type in ("cpu","cuda") and
+                 torch.get_float32_matmul_precision()=="highest" and
+                 (a.device.type!="cuda" or not torch.backends.cuda.matmul.allow_tf32))
+    u = 2.**-24
+    if not supported or 2*k*u>=.5:
+        return a@right, a.new_tensor(float("inf")), False
+    af,bf = a.float(),right.float()
+    ar,br = af.double(),bf.double()
+    # Scalar max row/column 1/inf norms bound every output element.
+    na = ar.abs().sum(1).amax()
+    nb = br.abs().amax()
+    da = (a-ar).abs().sum(1).amax()
+    db = (right-br).abs().amax()
+    gamma = 2*k*u/(1-2*k*u)
+    magnitude = na*nb
+    bound = (da*(nb+db)+na*db+gamma*magnitude+
+             (4*k+4)*torch.finfo(torch.float32).tiny) * (1+1e-10)
+    # Avoid possible overflow even in partial sums; do not run a low
+    # precision multiply until the bound and magnitude pass.
+    ok = bool(torch.isfinite(bound) & torch.isfinite(magnitude) &
+              (magnitude < torch.finfo(torch.float32).max/4) & (bound<=atol))
+    if ok:
+        low = (af@bf).double()
+        if bool(torch.isfinite(low).all()):
+            return low,bound,True
+    return a@right,bound,False
