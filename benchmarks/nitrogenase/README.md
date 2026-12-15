@@ -1,19 +1,39 @@
 # PERC nitrogenase benchmark datasets
 
-Advanced strong-correlation application benchmark; carbonic anhydrase remains the reactive QM/MM baseline. The files here are an acquisition and validation layer, not a completed PERC electronic-structure benchmark.
+The [verified import report](verified_hamiltonians.json) covers all five electronic Hamiltonians. A clean download and offline validation reproduced the same report. PySCF 2.15.1 independently confirmed the orbital and electron counts, MS2, scalar energies and counts of nonzero symmetry-unique integrals. No PERC solver energies or timings have been measured here.
 
-## Import
+## Reproduce the Hamiltonian checks
 
-From the Pattern repository root, using Python 3.9+:
+Run from the repository root with Python 3.9 or newer. The importer uses only the standard library.
 
 ```bash
-python benchmarks/nitrogenase/import_datasets.py
-python benchmarks/nitrogenase/import_datasets.py --dataset e4_xyz
-python benchmarks/nitrogenase/import_datasets.py --dataset zhai2026
+python benchmarks/nitrogenase/import_datasets.py --hamiltonians
+python benchmarks/nitrogenase/import_datasets.py --hamiltonians --offline
+cmp benchmarks/nitrogenase/external/import_report.json benchmarks/nitrogenase/verified_hamiltonians.json
+```
+
+| ID | MS2 | One-body records | Two-body records | Scalar energy (Hartree) |
+|---|---:|---:|---:|---:|
+| fe2s2 | 0 | 210 | 22,155 | 0 |
+| fe4s4 | 0 | 666 | 222,111 | 0 |
+| reiher54 | 0 | 1,485 | 1,103,355 | −13,212.970326 |
+| reiher57 | 3 | 1,653 | 1,367,031 | −13,164.048069 |
+| li76 | 3 | 2,926 | 4,282,201 | −21,021.2140122 |
+
+Each file ends with one scalar record. Include that offset once when computing total energies. Microsoft publishes the two Reiher SHA-256 hashes. The other three hashes are local fingerprints from the first import, checked against fresh downloads from pinned Git commits. Li76 also has a separate SHA-256 for its extracted FCIDUMP.
+
+Run `python -m pytest -o addopts='' -q tests/test_nitrogenase_import.py` for the offline tests. The independent reader checks skip when PySCF or the corresponding cached inputs are missing.
+
+## Structure and reference archives
+
+The default import adds 3U7Q to the five Hamiltonians. Use `--all` to include the E4 geometries, the 2.7 GB Zhai archive and the Rubin integrals. To validate a cache, repeat the same selection with `--offline`.
+
+```bash
+python benchmarks/nitrogenase/import_datasets.py --all
 python benchmarks/nitrogenase/import_datasets.py --all --offline
 ```
 
-Use `--all` to fetch all registered files, including the 2.7 GB Zhai archive; allow additional disk space for the Li76 extracted FCIDUMP. The default downloads six core datasets. The optional Rubin archive contains independent tensor-factorization reference integrals. `--offline` checks cached files without network access; select the same dataset IDs used when downloading. A JSON report records each acquired file's size, SHA-256, available upstream digest verification, active-space metadata and errors. For datasets without published checksums, the recorded SHA-256 is an observed fingerprint, not independent proof of authenticity. For reproducible runs archive the report alongside results. The importer does not unpack the large reference archives, except the single Li76 FCIDUMP member. The PMC supplementary endpoint may require manual download if automated requests are blocked; put the exact archive at `external/e4_xyz/SC-010-C9SC03610E-s002.zip` and validate offline.
+Every run replaces `external/import_report.json` with results and errors for that selection. A failed download leaves other successful imports in the cache and yields a nonzero exit status. Archive checks read members for CRC errors without installing or running the contents. Only the Li76 FCIDUMP is extracted. For manual downloads, put the original file at `external/<id>/<filename>` using [datasets.json](datasets.json) and run with `--dataset <id> --offline`.
 
 ## References and intended tests
 
@@ -35,11 +55,11 @@ The original Reiher FCIDUMPs are published at [Microsoft QDK chemistry data](htt
 
 ## Next validation gates
 
-1. Validate actual downloads and integral formats, then compare native PERC integral contractions and energies against an independent reader/solver on small explicitly defined active spaces. Preserve orbital ordering, frozen-core conventions, spin and scalar energy.
+1. Compare native PERC integral contractions and energies against an independent reader/solver on small explicitly defined active spaces. Preserve orbital ordering, frozen-core conventions, spin and scalar energy.
 2. Establish matched-sector Fe2S2/Fe4S4 baselines before full Reiher and Li76 calculations. Report wall time, hardware, peak memory, bond dimensions, operator ranks, residuals and energy error at matched accuracy.
 3. Compare Li76 against Zhai reference runs only after verifying Hamiltonian identity, orbital basis and energy offsets. Do not treat extrapolated energies or resource estimates as direct variational calculations.
 4. Prepare 3U7Q and E4 geometries with explicit protonation, charge, spin, ligands and QM/MM boundary choices; no automatic reactive Hamiltonian is implied by crystallographic coordinates.
 
 ## Data and licensing
 
-Pattern's MIT license does not relicense upstream inputs. The Zhai archive is GPL-3.0-only; Rubin's archive is CC BY 4.0. Other files retain their original terms. Keep acquired files in the ignored external directory and cite original authors. No external code or binary dataset is vendored here. The importer is not a substitute for a solver or full FCIDUMP semantic audit. The upstream URLs and published hashes were checked against source pages, but this initial contribution has not executed the real downloads or nitrogenase calculations.
+Pattern's MIT license does not relicense upstream inputs. The Zhai archive is GPL-3.0-only; Rubin's archive is CC BY 4.0. Other files retain their original terms. Keep acquired files in the ignored external directory and cite original authors.

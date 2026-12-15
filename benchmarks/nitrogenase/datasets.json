@@ -6,25 +6,31 @@
     {
       "id": "fe2s2",
       "filename": "Fe2S2.FCIDUMP",
-      "url": "https://raw.githubusercontent.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/main/Fe2S2_and_Fe4S4/Fe2S2/fe2s2",
+      "url": "https://raw.githubusercontent.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/9a08b9de0af9a28b70fffaf9c88318a28ef256b8/Fe2S2_and_Fe4S4/Fe2S2/fe2s2",
       "format": "fcidump",
       "norb": 20,
       "nelec": 30,
-      "doi": "10.1021/acs.jctc.7b00270"
+      "doi": "10.1021/acs.jctc.7b00270",
+      "ms2": 0,
+      "core_energy": 0.0,
+      "observed_sha256": "95d8786af06eeea2107e19ffd98c66a6ca97fc8c9864175a4f6d64512b6f2df9"
     },
     {
       "id": "fe4s4",
       "filename": "Fe4S4.FCIDUMP",
-      "url": "https://raw.githubusercontent.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/main/Fe2S2_and_Fe4S4/Fe4S4/fe4s4",
+      "url": "https://raw.githubusercontent.com/zhendongli2008/Active-space-model-for-Iron-Sulfur-Clusters/9a08b9de0af9a28b70fffaf9c88318a28ef256b8/Fe2S2_and_Fe4S4/Fe4S4/fe4s4",
       "format": "fcidump",
       "norb": 36,
       "nelec": 54,
-      "doi": "10.1021/acs.jctc.7b00270"
+      "doi": "10.1021/acs.jctc.7b00270",
+      "ms2": 0,
+      "core_energy": 0.0,
+      "observed_sha256": "0b840102a4894fee4648944f2bf3bb5d85828deb4b7e71b964136bbc4c9e01ce"
     },
     {
       "id": "reiher54",
       "filename": "FeMoco_S0_charge+3_orbsRAS24.16_targetCAS54.54_test3.fcidump",
-      "url": "https://raw.githubusercontent.com/microsoft/qdk-chemistry-data/main/data/hamiltonians/FeMoco-Reiher2017/FeMoco_S0_charge%2B3_orbsRAS24.16_targetCAS54.54_test3.fcidump",
+      "url": "https://raw.githubusercontent.com/microsoft/qdk-chemistry-data/eaadc022cc3bf521f1a66ab1f6f9001bfdd7f510/data/hamiltonians/FeMoco-Reiher2017/FeMoco_S0_charge%2B3_orbsRAS24.16_targetCAS54.54_test3.fcidump",
       "format": "fcidump",
       "norb": 54,
       "nelec": 54,
@@ -36,7 +42,7 @@
     {
       "id": "reiher57",
       "filename": "FeMoco_S1.5_charge0_orbsRAS21.12_targetCAS65.57_test7_b.fcidump",
-      "url": "https://raw.githubusercontent.com/microsoft/qdk-chemistry-data/main/data/hamiltonians/FeMoco-Reiher2017/FeMoco_S1.5_charge0_orbsRAS21.12_targetCAS65.57_test7_b.fcidump",
+      "url": "https://raw.githubusercontent.com/microsoft/qdk-chemistry-data/eaadc022cc3bf521f1a66ab1f6f9001bfdd7f510/data/hamiltonians/FeMoco-Reiher2017/FeMoco_S1.5_charge0_orbsRAS21.12_targetCAS65.57_test7_b.fcidump",
       "format": "fcidump",
       "norb": 57,
       "nelec": 65,
@@ -48,13 +54,17 @@
     {
       "id": "li76",
       "filename": "Li2019.FCIDUMP.zip",
-      "url": "https://github.com/zhendongli2008/Active-space-model-for-FeMoco/raw/master/FCIDUMP.zip",
+      "url": "https://raw.githubusercontent.com/zhendongli2008/Active-space-model-for-FeMoco/f7bc6a2ceaa3763f2e842148cce3bd32afb2a468/FCIDUMP.zip",
       "format": "fcidump_zip",
       "member": "FCIDUMP",
       "output": "Li2019.FCIDUMP",
       "norb": 76,
       "nelec": 113,
-      "doi": "10.1063/1.5063376"
+      "doi": "10.1063/1.5063376",
+      "extracted_sha256": "e5a48af746fd075026dec9e8f5df2d363802a121e8c53af9a0b984bde695e1bd",
+      "ms2": 3,
+      "core_energy": -21021.2140122,
+      "observed_sha256": "39dbf2988f45aa0a6a8d14d3ea06ac9066afd98fa0d9303e74daeed023903d8a"
     },
     {
       "id": "pdb3u7q",
@@ -106,6 +116,6 @@
   "notes": [
     "Reiher original files use standard chemists' integral ordering; do not use LIQUiD-indexed legacy copy.",
     "Reiher models differ in geometry, spin and charge; not interchangeable with Li76.",
-    "For unpinned URLs, first import records observed SHA256, not a publisher-authenticated hash."
+    "observed_sha256 and extracted_sha256 are local reproducibility checks. Only sha256 and md5 represent upstream checksums."
   ]
 }

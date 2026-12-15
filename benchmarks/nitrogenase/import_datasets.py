@@ -1,14 +1,15 @@
 """Fetch external nitrogenase benchmarks without vendoring third-party data."""
+
 import argparse
 import hashlib
 import json
 import math
-from pathlib import Path
 import re
 import shutil
 import tempfile
-from urllib.request import Request, urlopen
 import zipfile
+from pathlib import Path
+from urllib.request import Request, urlopen
 
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "datasets.json"
@@ -23,9 +24,13 @@ def digest(path, algorithm="sha256"):
 
 
 def verify_hash(path, entry):
-    for alg in ("sha256", "md5"):
-        if alg in entry and digest(path, alg) != entry[alg]:
-            raise ValueError(f"{entry['id']}: {alg} mismatch")
+    sha256 = digest(path)
+    for key in ("sha256", "observed_sha256"):
+        if key in entry and sha256 != entry[key]:
+            raise ValueError(f"{entry['id']}: {key} mismatch")
+    if "md5" in entry and digest(path, "md5") != entry["md5"]:
+        raise ValueError(f"{entry['id']}: md5 mismatch")
+    return sha256
 
 
 def inspect_fcidump(path, entry):
@@ -52,10 +57,10 @@ def inspect_fcidump(path, entry):
             if key.lower() in entry and fields[key.lower()] != entry[key.lower()]:
                 raise ValueError(f"{key} mismatch: {fields[key.lower()]}")
         n, e, m = (fields[k] for k in ("norb", "nelec", "ms2"))
-        if not (0 <= e <= 2*n and abs(m) <= min(e, 2*n-e) and (e-m)%2 == 0):
+        if not (0 <= e <= 2 * n and abs(m) <= min(e, 2 * n - e) and (e - m) % 2 == 0):
             raise ValueError("invalid electron/spin sector")
-        core = []
-        count = 0
+        core = None
+        one_body = two_body = 0
         for line in f:
             if not line.strip():
                 continue
@@ -64,14 +69,27 @@ def inspect_fcidump(path, entry):
             idx = tuple(map(int, idx))
             if len(idx) != 4 or not math.isfinite(value) or any(i < 0 or i > n for i in idx):
                 raise ValueError("invalid integral record")
+            if core is not None:
+                raise ValueError("unexpected record after scalar/core energy")
             if idx == (0, 0, 0, 0):
-                core.append(value)
-            count += 1
-        if len(core) != 1 or count < 2:
-            raise ValueError("expected one scalar/core record and integrals")
-        if "core_energy" in entry and abs(core[0] - entry["core_energy"]) > 1e-5:
+                core = value
+            elif idx[0] and idx[1] and idx[2:] == (0, 0):
+                one_body += 1
+            elif all(idx):
+                two_body += 1
+            else:
+                raise ValueError("invalid integral index pattern")
+        if core is None or not one_body or not two_body:
+            raise ValueError("expected one- and two-body integrals and a final scalar/core record")
+        if "core_energy" in entry and abs(core - entry["core_energy"]) > 1e-5:
             raise ValueError("core energy mismatch")
-    return dict(fields, core_energy=core[0], records=count)
+    return dict(
+        fields,
+        core_energy=core,
+        records=one_body + two_body + 1,
+        one_body_records=one_body,
+        two_body_records=two_body,
+    )
 
 
 def inspect(path, entry):
@@ -81,9 +99,11 @@ def inspect(path, entry):
     if kind in ("zip", "fcidump_zip"):
         with zipfile.ZipFile(path) as z:
             if kind == "zip":
-                # Archive is retained intact; verify publisher hash when available.
-                if not z.namelist():
+                if not any(not info.is_dir() and info.file_size for info in z.infolist()):
                     raise ValueError("empty ZIP")
+                bad = z.testzip()
+                if bad is not None:
+                    raise ValueError(f"corrupt ZIP member: {bad}")
                 return {"archive_members": len(z.namelist())}
             member = entry["member"]
             output = path.parent / entry["output"]
@@ -91,10 +111,12 @@ def inspect(path, entry):
                 staged = Path(tmp) / output.name
                 with z.open(member) as src, staged.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
+                extracted_sha256 = digest(staged)
+                if "extracted_sha256" in entry and extracted_sha256 != entry["extracted_sha256"]:
+                    raise ValueError("extracted FCIDUMP sha256 mismatch")
                 result = inspect_fcidump(staged, entry)
                 staged.replace(output)
-            return dict(result, extracted_file=output.name,
-                        extracted_sha256=digest(output))
+            return dict(result, extracted_file=output.name, extracted_sha256=extracted_sha256)
     if kind == "cif":
         with path.open("rb") as f:
             head = f.read(65536)
@@ -108,7 +130,7 @@ def acquire(entry, root, offline=False):
     target = root / entry["id"] / entry["filename"]
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
-        verify_hash(target, entry)
+        sha256 = verify_hash(target, entry)
         meta = inspect(target, entry)
     else:
         if offline:
@@ -117,30 +139,41 @@ def acquire(entry, root, offline=False):
             staged = Path(tmp) / target.name
             request = Request(entry["url"], headers={"User-Agent": "PERC-nitrogenase-benchmark/1"})
             with urlopen(request, timeout=90) as src, staged.open("wb") as dst:
-                shutil.copyfileobj(src, dst, length=1024*1024)
-            verify_hash(staged, entry)
+                shutil.copyfileobj(src, dst, length=1024 * 1024)
+            sha256 = verify_hash(staged, entry)
             meta = inspect(staged, entry)
             if entry["format"] == "fcidump_zip":
                 (staged.parent / entry["output"]).replace(target.parent / entry["output"])
             staged.replace(target)
-    return dict(id=entry["id"], source=entry["url"], doi=entry["doi"],
-                path=str(target.relative_to(root)), bytes=target.stat().st_size,
-                sha256=digest(target), publisher_hash_verified=any(
-                    k in entry for k in ("sha256", "md5")), **meta)
+    return dict(
+        id=entry["id"],
+        source=entry["url"],
+        doi=entry["doi"],
+        path=str(target.relative_to(root)),
+        bytes=target.stat().st_size,
+        sha256=sha256,
+        publisher_hash_verified=any(k in entry for k in ("sha256", "md5")),
+        observed_hash_verified="observed_sha256" in entry,
+        **meta,
+    )
 
 
 def main():
     entries = json.loads(MANIFEST.read_text())["datasets"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=HERE / "external")
-    parser.add_argument("--dataset", action="append", choices=[e["id"] for e in entries])
-    parser.add_argument("--all", action="store_true", help="Include optional large archives")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--dataset", action="append", choices=[e["id"] for e in entries])
+    selection.add_argument("--all", action="store_true", help="Include optional large archives")
+    selection.add_argument("--hamiltonians", action="store_true", help="Only the five FCIDUMPs")
     parser.add_argument("--offline", action="store_true", help="Validate cached files only")
     args = parser.parse_args()
-    if args.all and args.dataset:
-        parser.error("choose --all or --dataset")
-    selected = [e for e in entries if args.all or
-                (e["id"] in args.dataset if args.dataset else not e.get("optional"))]
+    if args.hamiltonians:
+        selected = [e for e in entries if e["format"] in ("fcidump", "fcidump_zip")]
+    elif args.dataset:
+        selected = [e for e in entries if e["id"] in args.dataset]
+    else:
+        selected = [e for e in entries if args.all or not e.get("optional")]
     args.root.mkdir(parents=True, exist_ok=True)
     results, errors = [], []
     for entry in selected:
