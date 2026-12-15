@@ -5,7 +5,8 @@ from .su2_dmrg import _MPO, _prepare
 
 
 class _Messages:
-    def __init__(self, root, cores, operators, mpo):
+    def __init__(self, root, cores, operators, mpo, graph=None):
+        self.graph = graph
         self.root, self.cores, self.mpo = root, cores, mpo
         self.up = {}
         self.outside = {}
@@ -29,7 +30,7 @@ class _Messages:
         if key not in self.up:
             c = self.cores[key]
             rule = "xyab,yzcd,ace,bdf->xzef" if self.mpo else "tab,tcd,ace,bdf->tef"
-            self.up[key] = torch.einsum(rule, self.inside(node.left), self.inside(node.right), c, c)
+            self.up[key] = self.contract(rule, self.inside(node.left), self.inside(node.right), c, c)
             self.builds += 1
         return self.up[key]
 
@@ -44,8 +45,13 @@ class _Messages:
             else:
                 sibling = parent.left
                 rule = "xyab,xzef,ace,bdf->yzcd" if self.mpo else "tab,tef,ace,bdf->tcd"
-            self.outside[key] = torch.einsum(rule, self.inside(sibling), self.down(parent), c, c)
+            self.outside[key] = self.contract(rule, self.inside(sibling), self.down(parent), c, c)
         return self.outside[key]
+
+    def contract(self, rule, *args):
+        if self.graph is None:
+            return torch.einsum(rule, *args)
+        return self.graph.call('tree:'+rule, lambda *x: torch.einsum(rule, *x), *args)
 
     def changed(self, node):
         # A changed core invalidates its ancestors and every outside message
@@ -61,7 +67,7 @@ class _Messages:
 
 
 class _Operator:
-    def __init__(self, model, prepared, cores, run, batch):
+    def __init__(self, model, prepared, cores, run, batch, graph=None):
         self.parts = []
         if isinstance(prepared, _MPO):
             chunks = [(None, prepared.cores)]
@@ -70,7 +76,7 @@ class _Operator:
             chunks = ((run.tensor(c[i:i+batch]), [o[i:i+batch] for o in w])
                       for i in range(0, len(c), batch))
         for coeff, ops in chunks:
-            messages = _Messages(model.root, cores, [run.tensor(o) for o in ops], coeff is None)
+            messages = _Messages(model.root, cores, [run.tensor(o) for o in ops], coeff is None, graph=graph)
             self.parts.append((coeff, messages))
 
     def value(self):
@@ -83,9 +89,9 @@ class _Operator:
         for c, m in self.parts:
             args = (m.inside(node.left), m.inside(node.right), m.down(node), basis)
             if c is None:
-                v = torch.einsum("xyab,yzcd,xzef,bdfq->aceq", *args)
+                v = m.contract("xyab,yzcd,xzef,bdfq->aceq", *args)
             else:
-                v = torch.einsum("tab,tcd,tef,bdfq,t->aceq", *args, c)
+                v = m.contract("tab,tcd,tef,bdfq,t->aceq", *args, c)
             out += basis.reshape(-1, p).T @ v.reshape(-1, p)
         return out
 
@@ -97,7 +103,8 @@ class ResidentTree:
     or the local basis requires a new session. ProductPlan coefficients can
     change, but its operator snapshots and site order must remain fixed.
     """
-    def __init__(self, model, plan, run):
+    def __init__(self, model, plan, run, graph=None):
+        self.graph = graph
         if (tuple(model.order) != tuple(range(len(model.sites))) or
                 tuple(s.dim for s in model.sites) != plan.dims or
                 plan.execution is not run):
@@ -109,7 +116,7 @@ class ResidentTree:
                         for n in model.nodes}
         self.batch = min(model.batch, max(1, model.local_elements //
                          max(b.numel() for b in self.bases.values())))
-        self.norm = _Operator(model, model.identity, self.cores, run, self.batch)
+        self.norm = _Operator(model, model.identity, self.cores, run, self.batch, graph=graph)
 
     def sweep(self, coefficients, sweeps=8, tolerance=1e-11):
         return device_sweep(self.model, coefficients, sweeps, tolerance,
@@ -144,7 +151,8 @@ def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None):
     batch = min(model.batch, max(1, model.local_elements // max(b.numel() for b in bases.values())))
     norm = (_Operator(model, model.identity, cores, run, batch)
             if session is None else session.norm)
-    ham = _Operator(model, prepared, cores, run, batch)
+    ham = _Operator(model, prepared, cores, run, batch,
+                    graph=None if session is None else session.graph)
     single = run.dtype == torch.float32
     threshold = 2e-5 if single else 1e-8
     vectors = ({id(n): run.tensor(torch.cat([b.flatten() for b in n.blocks.values()]))
