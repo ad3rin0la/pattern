@@ -35,6 +35,14 @@ python benchmarks/nitrogenase/import_datasets.py --all --offline
 
 Every run replaces `external/import_report.json` with results and errors for that selection. A failed download leaves other successful imports in the cache and yields a nonzero exit status. Archive checks read members for CRC errors without installing or running the contents. Only the Li76 FCIDUMP is extracted. For manual downloads, put the original file at `external/<id>/<filename>` using [datasets.json](datasets.json) and run with `--dataset <id> --offline`.
 
+### Reference archive verification
+
+The Zhai ZIP was reconstructed from the authors' [June Git revision](https://github.com/hczhai/femoco-scripts-2026/commit/b8d30dcb88b787bdc1f5d02798a83e0750ec277a) because Zenodo was unreachable during verification. The November revision changed only the README. Repackaging the June README with the original Git archive metadata reproduced the registered Zenodo MD5 (`b90890b2a6e4aa31100d9bde1a8b4b50`). All 9,197 files matched the June Git tree. The registry also records the observed ZIP SHA-256.
+
+The offline tests compare the archive's Fe2S2, Fe4S4 and uncompressed FeMoco integrals with the standalone inputs. All three match byte for byte. Individual reference runs can still transform the orbitals or apply offsets.
+
+The 3U7Q structure, E4 geometries and Rubin archive remain unverified. The network denied the downloads from RCSB, PMC and Zenodo.
+
 ## References and intended tests
 
 | ID | Active space / content | Source |

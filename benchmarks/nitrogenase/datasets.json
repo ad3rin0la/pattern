@@ -92,7 +92,9 @@
       "doi": "10.5281/zenodo.22116121",
       "paper_doi": "10.1126/sciadv.aeg7106",
       "license": "GPL-3.0-only",
-      "optional": true
+      "optional": true,
+      "observed_sha256": "c888403cb3bbc70b774c4dd3b775124c97e2639363122db2a6b7ec602d8ae487",
+      "git_commit": "https://github.com/hczhai/femoco-scripts-2026/commit/b8d30dcb88b787bdc1f5d02798a83e0750ec277a"
     },
     {
       "id": "rubin2025",

@@ -1,6 +1,7 @@
 """Offline checks for the nitrogenase importer and optional cached inputs."""
 
 import hashlib
+import io
 import json
 import zipfile
 
@@ -125,3 +126,24 @@ def test_cached_hamiltonian_with_pyscf(row):
     assert np.array_equal(parsed["H1"], parsed["H1"].T)
     assert np.count_nonzero(np.tril(parsed["H1"])) == row["one_body_records"]
     assert np.count_nonzero(parsed["H2"]) == row["two_body_records"]
+
+
+def test_cached_zhai_integrals_match_standalone_inputs():
+    entry = ENTRIES["zhai2026"]
+    path = importer.HERE / "external" / entry["id"] / entry["filename"]
+    if not path.is_file():
+        pytest.skip("requires cached Zhai archive")
+    rows = {row["id"]: row for row in REPORT["datasets"]}
+    prefix = "femoco-scripts-2026-master/00-Integrals/"
+    with zipfile.ZipFile(path) as archive:
+        assert archive.comment.decode("ascii") == entry["git_commit"].split("/")[-1]
+        for dataset, name in (("fe2s2", "Fe2S2.FCIDUMP"), ("fe4s4", "Fe4S4.FCIDUMP")):
+            assert (
+                hashlib.sha256(archive.read(prefix + name)).hexdigest() == rows[dataset]["sha256"]
+            )
+        nested = io.BytesIO(archive.read(prefix + "FEMOCO.FCIDUMP.zip"))
+        with zipfile.ZipFile(nested) as femoco, femoco.open("FEMOCO.FCIDUMP") as src:
+            h = hashlib.sha256()
+            for block in iter(lambda: src.read(1024 * 1024), b""):
+                h.update(block)
+            assert h.hexdigest() == rows["li76"]["extracted_sha256"]
