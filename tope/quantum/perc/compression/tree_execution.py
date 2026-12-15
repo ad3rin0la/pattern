@@ -2,7 +2,7 @@
 import torch
 
 from .su2_dmrg import _MPO, _prepare
-from .transfer_kernels import transfer, product_local_matrix
+from .transfer_kernels import transfer, product_local_matrix, static_ritz
 
 
 class _Messages:
@@ -191,12 +191,23 @@ def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None, gr
                 for n in model.nodes} if session is None else session.vectors)
     from contextlib import nullcontext
     region = torch.profiler.record_function if profile else lambda _: nullcontext()
+    deferred = getattr(run, 'deferred_audit', False) and not single
     history = []
     for _ in range(sweeps):
+        valid = torch.ones((), dtype=torch.bool, device=run.device) if deferred else None
         for node in (*reversed(model.nodes), *model.nodes):
             basis = bases[id(node)]
             with region('perc::local_assembly'):
                 metric, h = norm.matrix(node, basis), ham.matrix(node, basis)
+            if deferred:
+                with region('perc::static_ritz'):
+                    vector, ok = static_ritz(metric, h, vectors[id(node)], threshold)
+                valid = valid & ok
+                vectors[id(node)] = vector
+                cores[id(node)] = (basis.flatten(0, 2) @ vector).reshape(basis.shape[:-1])
+                for _, messages in norm.parts + ham.parts:
+                    messages.changed(node)
+                continue
             if not torch.allclose(h, h.T, atol=threshold, rtol=threshold):
                 raise ValueError("non-Hermitian local Hamiltonian")
             # Whiten in FP64 on Metal's host solver, without moving tree messages.
@@ -230,9 +241,18 @@ def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None, gr
                 messages.changed(node)
         with region('perc::sweep_audit'):
             denom = norm.value()
-            if not torch.isfinite(denom) or denom <= 1e-28:
-                raise ValueError("invalid tree norm")
-            history.append(float(ham.value() / denom))
+            e = ham.value() / denom
+            if deferred:
+                audit = valid & torch.isfinite(denom) & (denom > 1e-28) & torch.isfinite(e)
+                # A single explicit host read for validity and sweep energy.
+                audit_value, energy = torch.stack((audit.to(e.dtype),e)).tolist()
+                if not audit_value:
+                    raise ValueError("deferred tree sweep audit failed")
+                history.append(energy)
+            else:
+                if not torch.isfinite(denom) or denom <= 1e-28:
+                    raise ValueError("invalid tree norm")
+                history.append(float(e))
         if len(history) > 1 and abs(history[-1] - history[-2]) <= tolerance:
             break
 
