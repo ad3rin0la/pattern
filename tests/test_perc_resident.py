@@ -84,3 +84,36 @@ def test_resident_rhf_md(run):
     assert state.forces.device.type == run.device.type
     assert float(state.electronic.residual) <= 1e-10
     assert abs(float(state.total-initial.total)) < 1e-7
+
+
+def test_resident_correlated_tree(run):
+    from tope.quantum.perc.resident_md import TreeProvider
+    from tope.quantum.perc.gradients import device_tree_forces
+    provider = TreeProvider([1,1],run)
+    r = run.tensor(torch.tensor([[0.,0.,0.],[0.,0.,1.4]], dtype=torch.double))
+    e, force, state = provider(r,None)
+    tree = provider.cache["tree"]
+    assert all(a.device.type == run.device.type for a in tree.cores.values())
+    displaced = r.clone()
+    displaced[1,2] += .01
+    next_e, next_f, _ = provider(displaced,state)
+    assert provider.cache["tree"] is tree
+    ref_e, ref_f = device_tree_forces([1,1],displaced,run)
+    torch.testing.assert_close(next_e,ref_e,atol=1e-9,rtol=1e-9)
+    torch.testing.assert_close(next_f,ref_f,atol=1e-7,rtol=1e-7)
+    model = provider.export()
+    assert all(b.device.type == "cpu" for n in model.nodes for b in n.blocks.values())
+
+
+def test_compiled_complementary_blocks(run):
+    from tope.quantum.perc.resident import ReducedPlan
+    blocks = {i: run.tensor(torch.arange(12,dtype=torch.double).reshape(3,2,2)+i)
+              for i in range(4)}
+    weights = run.tensor(torch.tensor([.5,-1.,2.],dtype=torch.double))
+    plan = ReducedPlan(blocks,run,batch=2)
+    for factor in (1.,2.):
+        current = {k: v*factor for k,v in blocks.items()}
+        result = plan.reduce(weights,current)
+        for k,v in current.items():
+            torch.testing.assert_close(result[k],torch.einsum("t,tij->ij",weights,v))
+    assert not plan.compatible({0:blocks[0]},run,batch=2)
