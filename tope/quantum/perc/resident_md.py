@@ -50,6 +50,34 @@ class RHFProvider:
         return result.energy, forces, result
 
 
+class TreeProvider:
+    """Fixed ordered correlated molecular chart with persistent device state.
+
+    The current native tree force implementation supports 2-4 spatial AOs.
+    A failed force calculation invalidates the warm-start session.
+    """
+    def __init__(self, atomic_numbers, execution, **options):
+        self.atomic_numbers = tuple(atomic_numbers)
+        self.execution, self.options = execution, dict(options)
+        self.cache = {}
+
+    def __call__(self, positions, previous):
+        from .gradients import device_tree_forces
+        if previous is None:
+            self.cache.clear()
+        try:
+            energy, forces = device_tree_forces(self.atomic_numbers, positions,
+                self.execution, _resident=self.cache, **self.options)
+        except Exception:
+            self.cache.clear()
+            raise
+        # The provider owns the mutable chart, not the returned nuclear state.
+        return energy, forces, len(self.cache["tree"].model.history)
+
+    def export(self):
+        return self.cache["tree"].export()
+
+
 class ResidentVerlet:
     """Keep nuclear and electronic state on device between force calls.
 
