@@ -156,7 +156,7 @@ def _lowdin_first_order(overlap, execution):
 
 
 def device_tree_forces(atomic_numbers, positions, execution, *, shells=None,
-                       charge=0, two_spin=0, cap=4, sweeps=8):
+                       charge=0, two_spin=0, cap=4, sweeps=8, _resident=None, _graph=None):
     """Energy and first nuclear forces for a stationary real SU(2) tree.
 
     Small isolated molecules only (2-4 spatial orbitals). Fixed balanced
@@ -179,9 +179,15 @@ def device_tree_forces(atomic_numbers, positions, execution, *, shells=None,
     h = x.T @ mol.core @ x
     g = torch.einsum("abcd,ap,bq,cr,ds->pqrs", mol.eri, x, x, x, x)
     operators, weights = [], []
+    if _resident is not None:
+        signature = (tuple(atomic_numbers), repr(shells), charge, two_spin, cap, n, execution)
+        if _resident and _resident["signature"] != signature:
+            raise ValueError("resident molecular tree chart changed")
+    build_operators = _resident is None or not _resident
 
     def add(weight, *string):
-        operators.append(fermion_string(2*n, string))
+        if build_operators:
+            operators.append(fermion_string(2*n, string))
         weights.append(weight)
 
     add(mol.constant)
@@ -193,25 +199,45 @@ def device_tree_forces(atomic_numbers, positions, execution, *, shells=None,
             add(.5*g[i, j, k, l], (2*i+a, True), (2*k+b, True),
                 (2*l+b, False), (2*j+a, False))
     coeff = torch.stack(weights)
-    terms = group_spinorbital_terms(ProductTerm(c, o) for c, o in
-                                    zip(coeff.detach().cpu().tolist(), operators))
-    tree = SU2TreeDMRG([orbital_site()]*n, balanced(range(n)),
-                       (mol.electrons, two_spin, two_spin), cap=cap)
     tol = 5e-6 if execution.dtype == torch.float32 else 1e-11
-    tree.canonicalize()
-    energy = tree.sweep(terms, sweeps, tolerance=tol, execution=execution)
+    if _resident is None:
+        terms = group_spinorbital_terms(ProductTerm(c, o) for c, o in
+                                        zip(coeff.detach().cpu().tolist(), operators))
+        tree = SU2TreeDMRG([orbital_site()]*n, balanced(range(n)),
+                           (mol.electrons, two_spin, two_spin), cap=cap)
+        tree.canonicalize()
+        energy = tree.sweep(terms, sweeps, tolerance=tol, execution=execution)
+        cores = {id(node): execution.tensor(tree._core(node)) for node in tree.nodes}
+        batches = (tuple(execution.tensor(torch.stack(site)) for site in
+                    zip(*(t.operators for t in terms[start:start+tree.batch])))
+                   for start in range(0, len(terms), tree.batch))
+        derivative_weights = coeff
+    else:
+        from .resident import ProductPlan
+        from .compression.tree_execution import ResidentTree
+        if build_operators:
+            terms = group_spinorbital_terms(ProductTerm(1., o) for o in operators)
+            plan = ProductPlan(terms, execution)
+            tree = SU2TreeDMRG([orbital_site()]*n, balanced(range(n)),
+                               (mol.electrons, two_spin, two_spin), cap=cap)
+            tree.canonicalize()
+            _resident.update(signature=signature, tree=ResidentTree(tree, plan, execution, graph=_graph))
+        session = _resident["tree"]
+        tree, plan = session.model, session.plan
+        energy = session.sweep(coeff.detach(), sweeps, tolerance=tol)
+        cores = session.cores
+        batches = (tuple(o[start:start+session.batch] for o in plan.ops)
+                   for start in range(0, plan.unique, session.batch))
+        # Keep even zero-weight channels: their nuclear derivatives may be nonzero.
+        derivative_weights = plan.weights(coeff)
     if not tree.converged:
         raise RuntimeError("tree energy did not converge")
-    # Keep even zero-weight strings here: their derivatives may be nonzero.
-    cores = {id(node): execution.tensor(tree._core(node)) for node in tree.nodes}
     values = []
-    for start in range(0, len(terms), tree.batch):
-        ops = [execution.tensor(torch.stack(site)) for site in
-               zip(*(t.operators for t in terms[start:start+tree.batch]))]
+    for ops in batches:
         messages = _Messages(tree.root, cores, ops, False)
         values.append(messages.inside(tree.root).flatten())
     means = torch.cat(values)
-    stationary = coeff @ (means / means[0])
+    stationary = derivative_weights @ (means / means[0])
     if abs(float(stationary.detach())-energy) > 10*tol:
         raise RuntimeError("tree energy inconsistent with derivative state")
     return stationary.detach(), -torch.autograd.grad(stationary, r)[0]
