@@ -17,7 +17,8 @@ def available_devices():
 class Execution:
     """Prefer CUDA then Metal for auto. Explicit unavailable devices raise."""
 
-    def __init__(self, device="cpu"):
+    def __init__(self, device="cpu", *, cuda_graphs=False, graph_entries=32,
+                 profile_sweeps=False):
         available = available_devices()
         self.device = torch.device(available[-1] if device == "auto" else device)
         kind, index = self.device.type, self.device.index
@@ -25,6 +26,10 @@ class Execution:
                 (kind != "cuda" or index >= torch.cuda.device_count())):
             raise RuntimeError(f"Unavailable PERC device: {self.device}")
         self.dtype = torch.float32 if kind == "mps" else torch.float64
+        from .resident import GraphCache
+        self.graph = GraphCache(enabled=cuda_graphs and kind == "cuda",
+                                max_entries=graph_entries)
+        self.profile_sweeps = profile_sweeps
 
     def tensor(self, x):
         if x.is_complex():
