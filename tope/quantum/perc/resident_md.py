@@ -60,7 +60,7 @@ class TreeProvider:
         self.atomic_numbers = tuple(atomic_numbers)
         self.execution, self.options = execution, dict(options)
         self.cache = {}
-        self.graph = graph
+        self.graph = graph if graph is not None else getattr(execution, 'graph', None)
 
     def __call__(self, positions, previous):
         from .gradients import device_tree_forces
