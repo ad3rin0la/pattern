@@ -10,21 +10,25 @@ import torch
 
 class GraphCache:
     """Bounded cache of pure tensor kernels; output is copied before reuse."""
-    def __init__(self, enabled=False, max_entries=8):
-        if max_entries < 1:
+    def __init__(self, enabled=False, max_entries=8, *, max_elements=2_000_000):
+        if max_entries < 1 or max_elements < 1:
             raise ValueError("positive cache size required")
         self.enabled, self.max_entries = enabled, max_entries
+        self.max_elements = max_elements
         self.entries = OrderedDict()
         self.failed = set()
         self.captures = self.replays = 0
 
     def clear(self):
+        for device in {static[0].device for _,static,_ in self.entries.values()}:
+            torch.cuda.synchronize(device)
         self.entries.clear()
         self.failed.clear()
 
     def call(self, name, fn, *args):
         if (not self.enabled or not args or
-                any(a.device.type != "cuda" or a.requires_grad for a in args)):
+                any(a.device.type != "cuda" or a.requires_grad for a in args) or
+                sum(a.numel() for a in args)>self.max_elements):
             return fn(*args)
         device = args[0].device
         if any(a.device != device for a in args):
@@ -52,7 +56,8 @@ class GraphCache:
                 self.captures += 1
                 if len(self.entries) > self.max_entries:
                     # Keep graph allocations alive until outstanding work finishes.
-                    stream.synchronize()
+                    old_graph, old_static, old_out = next(iter(self.entries.values()))
+                    torch.cuda.synchronize(old_static[0].device)
                     self.entries.popitem(last=False)
             except RuntimeError:
                 # Unsupported kernels remain on the eager path.
