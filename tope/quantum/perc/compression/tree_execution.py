@@ -2,6 +2,7 @@
 import torch
 
 from .su2_dmrg import _MPO, _prepare
+from .transfer_kernels import transfer, product_local_matrix
 
 
 class _Messages:
@@ -30,7 +31,11 @@ class _Messages:
         if key not in self.up:
             c = self.cores[key]
             rule = "xyab,yzcd,ace,bdf->xzef" if self.mpo else "tab,tcd,ace,bdf->tef"
-            self.up[key] = self.contract(rule, self.inside(node.left), self.inside(node.right), c, c)
+            a, b = self.inside(node.left), self.inside(node.right)
+            if self.mpo:
+                self.up[key] = self.contract(rule, a, b, c, c)
+            else:
+                self.up[key] = self.kernel("transfer-up", transfer, a, b, c)
             self.builds += 1
         return self.up[key]
 
@@ -45,8 +50,17 @@ class _Messages:
             else:
                 sibling = parent.left
                 rule = "xyab,xzef,ace,bdf->yzcd" if self.mpo else "tab,tef,ace,bdf->tcd"
-            self.outside[key] = self.contract(rule, self.inside(sibling), self.down(parent), c, c)
+            a, b = self.inside(sibling), self.down(parent)
+            if self.mpo:
+                self.outside[key] = self.contract(rule, a, b, c, c)
+            else:
+                # Treat the two contracted axes as children, the open one as output.
+                axes = (1,2,0) if node is parent.left else (0,2,1)
+                self.outside[key] = self.kernel("transfer-down", transfer, a, b, c.permute(axes))
         return self.outside[key]
+
+    def kernel(self, name, fn, *args):
+        return fn(*args) if self.graph is None else self.graph.call(name, fn, *args)
 
     def contract(self, rule, *args):
         if self.graph is None:
@@ -79,6 +93,15 @@ class _Operator:
             messages = _Messages(model.root, cores, [run.tensor(o) for o in ops], coeff is None, graph=graph)
             self.parts.append((coeff, messages))
 
+    def reweight(self, weights):
+        """Only coefficients change; projected leaf operators and messages survive."""
+        if sum(len(c) for c,_ in self.parts) != len(weights):
+            raise ValueError("resident operator weight count changed")
+        offset = 0
+        for i, (c,m) in enumerate(self.parts):
+            self.parts[i] = (weights[offset:offset+len(c)],m)
+            offset += len(c)
+
     def value(self):
         return sum(m.inside(m.root).reshape(()) if c is None else
                    c @ m.inside(m.root).flatten() for c, m in self.parts)
@@ -90,9 +113,9 @@ class _Operator:
             args = (m.inside(node.left), m.inside(node.right), m.down(node), basis)
             if c is None:
                 v = m.contract("xyab,yzcd,xzef,bdfq->aceq", *args)
+                out += basis.reshape(-1, p).T @ v.reshape(-1, p)
             else:
-                v = m.contract("tab,tcd,tef,bdfq,t->aceq", *args, c)
-            out += basis.reshape(-1, p).T @ v.reshape(-1, p)
+                out += m.kernel("product-local-matrix", product_local_matrix, *args, c)
         return out
 
 
@@ -117,6 +140,7 @@ class ResidentTree:
         self.batch = min(model.batch, max(1, model.local_elements //
                          max(b.numel() for b in self.bases.values())))
         self.norm = _Operator(model, model.identity, self.cores, run, self.batch, graph=graph)
+        self.ham = None
 
     def sweep(self, coefficients, sweeps=8, tolerance=1e-11):
         return device_sweep(self.model, coefficients, sweeps, tolerance,
@@ -138,7 +162,7 @@ def _export_vectors(model, vectors):
 
 
 @torch.no_grad()
-def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None):
+def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None, graph=None, profile=False):
     if session is None:
         prepared = _prepare(hamiltonian, model.sites, model.order)
         bases = {id(n): run.tensor(model._core(n, True)) for n in model.nodes}
@@ -149,19 +173,28 @@ def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None):
         prepared = (session.plan.weights(hamiltonian), session.plan.ops)
         bases, cores = session.bases, session.cores
     batch = min(model.batch, max(1, model.local_elements // max(b.numel() for b in bases.values())))
-    norm = (_Operator(model, model.identity, cores, run, batch)
+    norm = (_Operator(model, model.identity, cores, run, batch, graph=graph)
             if session is None else session.norm)
-    ham = _Operator(model, prepared, cores, run, batch,
-                    graph=None if session is None else session.graph)
+    if session is not None and session.ham is not None:
+        ham = session.ham
+        ham.reweight(prepared[0])
+    else:
+        ham = _Operator(model, prepared, cores, run, batch,
+                        graph=graph if session is None else session.graph)
+        if session is not None:
+            session.ham = ham
     single = run.dtype == torch.float32
     threshold = 2e-5 if single else 1e-8
     vectors = ({id(n): run.tensor(torch.cat([b.flatten() for b in n.blocks.values()]))
                 for n in model.nodes} if session is None else session.vectors)
+    from contextlib import nullcontext
+    region = torch.profiler.record_function if profile else lambda _: nullcontext()
     history = []
     for _ in range(sweeps):
         for node in (*reversed(model.nodes), *model.nodes):
             basis = bases[id(node)]
-            metric, h = norm.matrix(node, basis), ham.matrix(node, basis)
+            with region('perc::local_assembly'):
+                metric, h = norm.matrix(node, basis), ham.matrix(node, basis)
             if not torch.allclose(h, h.T, atol=threshold, rtol=threshold):
                 raise ValueError("non-Hermitian local Hamiltonian")
             # Whiten in FP64 on Metal's host solver, without moving tree messages.
@@ -173,12 +206,14 @@ def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None):
             scale = diag.clamp_min(1e-24).rsqrt()
             original_metric = metric
             metric = scale[:, None] * metric * scale
-            ev, u = torch.linalg.eigh((metric + metric.T) / 2)
+            with region('perc::metric_eigh'):
+                ev, u = torch.linalg.eigh((metric + metric.T) / 2)
             keep = ev > max(1e-16, float(ev[-1]) * (1e-6 if single else 1e-12))
             if not keep.any():
                 raise ValueError("singular local norm")
             q = scale[:, None] * u[:, keep] / ev[keep].sqrt()
-            _, v = torch.linalg.eigh(q.T @ ((h + h.T) / 2) @ q)
+            with region('perc::local_eigh'):
+                _, v = torch.linalg.eigh(q.T @ ((h + h.T) / 2) @ q)
             # A truncated local metric can discard a component of the
             # previous state. Keep that state if the Ritz update raises energy.
             old = vectors[id(node)].cpu().double() if single else vectors[id(node)]
@@ -191,10 +226,11 @@ def device_sweep(model, hamiltonian, sweeps, tolerance, run, *, session=None):
             cores[id(node)] = (basis.flatten(0, 2) @ vector).reshape(basis.shape[:-1])
             for _, messages in norm.parts + ham.parts:
                 messages.changed(node)
-        denom = norm.value()
-        if not torch.isfinite(denom) or denom <= 1e-28:
-            raise ValueError("invalid tree norm")
-        history.append(float(ham.value() / denom))
+        with region('perc::sweep_audit'):
+            denom = norm.value()
+            if not torch.isfinite(denom) or denom <= 1e-28:
+                raise ValueError("invalid tree norm")
+            history.append(float(ham.value() / denom))
         if len(history) > 1 and abs(history[-1] - history[-2]) <= tolerance:
             break
 
