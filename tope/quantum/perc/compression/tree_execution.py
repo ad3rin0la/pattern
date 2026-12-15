@@ -142,14 +142,23 @@ class ResidentTree:
                          max(b.numel() for b in self.bases.values())))
         self.norm = _Operator(model, model.identity, self.cores, run, self.batch, graph=graph)
         self.ham = None
+        self.invalid = False
 
     def sweep(self, coefficients, sweeps=8, tolerance=1e-11):
-        return device_sweep(self.model, coefficients, sweeps, tolerance,
-                            self.run, session=self,
-                            profile=getattr(self.run, 'profile_sweeps', False))
+        if self.invalid:
+            raise RuntimeError("resident session invalidated by a failed sweep")
+        try:
+            return device_sweep(self.model, coefficients, sweeps, tolerance,
+                                self.run, session=self,
+                                profile=getattr(self.run, 'profile_sweeps', False))
+        except Exception:
+            self.invalid = True
+            raise
 
     def export(self):
         """Explicit host synchronization for consumers of model.blocks."""
+        if self.invalid:
+            raise RuntimeError('cannot export invalid resident session')
         _export_vectors(self.model, self.vectors)
         return self.model
 
