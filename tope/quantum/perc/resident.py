@@ -145,3 +145,41 @@ class ProductPlan:
         if raw.shape != (self.count,):
             raise ValueError("coefficient count mismatch")
         return raw.new_zeros(self.unique).index_add(0, self.inverse, raw)
+
+
+def _reduce_blocks(weights, values):
+    return torch.einsum("t,btij->bij", weights, values)
+
+
+class ReducedPlan:
+    """Reusable shape schedule for symmetry-resolved complementary reductions."""
+    def __init__(self, blocks, execution, batch=32):
+        if batch < 1:
+            raise ValueError("positive batch required")
+        self.execution, self.batch = execution, batch
+        self.shapes = {k: tuple(v.shape) for k,v in blocks.items()}
+        groups = {}
+        for k, shape in self.shapes.items():
+            if len(shape) != 3:
+                raise ValueError("expected term/row/column block")
+            groups.setdefault(shape, []).append(k)
+        self.parts = tuple(tuple(keys[i:i+batch]) for keys in groups.values()
+                           for i in range(0,len(keys),batch))
+
+    def compatible(self, blocks, execution, batch=32):
+        return (execution is self.execution and batch == self.batch and
+                self.shapes == {k: tuple(v.shape) for k,v in blocks.items()})
+
+    def reduce(self, coefficients, blocks, graph=None):
+        if not self.compatible(blocks,self.execution,self.batch):
+            raise ValueError("complementary block chart changed")
+        w = self.execution.tensor(coefficients)
+        if w.ndim != 1 or any(shape[0] != len(w) for shape in self.shapes.values()):
+            raise ValueError("one coefficient per term required")
+        result = {}
+        for keys in self.parts:
+            values = torch.stack([self.execution.tensor(blocks[k]) for k in keys])
+            out = (_reduce_blocks(w, values) if graph is None else
+                   graph.call("complementary-reduce", _reduce_blocks, w, values))
+            result.update(zip(keys,out.unbind()))
+        return result
