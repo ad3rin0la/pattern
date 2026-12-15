@@ -111,6 +111,8 @@ def two_site_dmrg(terms, occupations, *, bond_dim=16, sweeps=8,
             raise ValueError("explicit coefficients require a ProductPlan")
     if execution is None and (graph is not None or mixed or initial_tensors is not None):
         raise ValueError("resident options require explicit execution")
+    if graph is None and execution is not None:
+        graph = getattr(execution, 'graph', None)
     n=len(occupations)
     if n<2 or (not terms and plan is None) or min(bond_dim,sweeps,local_limit)<1:
         raise ValueError("invalid variational problem")
