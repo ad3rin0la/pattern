@@ -215,3 +215,15 @@ __all__ += ["ATGCCANN","ATGPhysicalCCANN","MessagePlan","exact_operator_basis",
 
 from .electron_nuclear_ccann import ModalChannel, FieldChannel, CCANNFeedback, VariationalENField, CoupledCCANNEN
 __all__ += ["ModalChannel", "FieldChannel", "CCANNFeedback", "VariationalENField", "CoupledCCANNEN"]
+
+from .gyrosimplex import (
+    ChartFit, boost, coherent_density, fit_chart, gyro_sum, invariant_mass,
+    lorentz_lift, pauli, project, refine_chart, spin_density,
+)
+from .gyro_fields import face_distance, gyro_field, kraus_transport, logical_bloch
+
+__all__ += [
+    "ChartFit", "boost", "coherent_density", "fit_chart", "gyro_sum", "invariant_mass",
+    "lorentz_lift", "pauli", "project", "refine_chart", "spin_density", "face_distance", "gyro_field",
+    "kraus_transport", "logical_bloch",
+]
