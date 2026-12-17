@@ -257,6 +257,14 @@ correlated electronic Hamiltonian and jointly reoptimizes its latent
 stalks. Geometric message costs are planning surrogates, not general
 scaling guarantees; compact execution and molecular calibration remain open.
 
+#### Logical gyrosimplexes (experimental)
+
+[State charts and numerical controls](docs/perc_gyrosimplex.md) covers
+PERC-EN logical readout, positive cell messages on an ATG-CCANN plan,
+coherent reference states and finite-sample chart refinement. The four-mode
+pyrazine benchmark compares geometric and ordinary mixtures with the same
+phase transport. Existing propagation and energy models are unchanged.
+
 #### Hybrid hyperspherical–tensor-network PERC (experimental)
 
 [Mathematical conventions, API and validation gates](docs/perc_hyperspherical.md).
