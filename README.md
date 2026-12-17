@@ -11,6 +11,41 @@ Pattern is a research software repository for topological learning, molecular en
 
 Both are experimental research software. The Python distribution remains `tope` (version 0.1.0, alpha).
 
+## PERC-MLIP simulation entry point
+
+Use `PERCMLIP` for isolated neutral molecules. `PERCEN` produces closed-shell
+RHF labels and optional online corrections. `PERCCCANN` uses PhysicalCCANN's
+dynamic expert weights and conservative forces. Its initial weights are random.
+Train and validate on independent configurations before simulation.
+
+```python
+import torch
+from tope.quantum.perc import PERCMLIP, PERCEN, PERCCCANN
+
+# geometries contains (long atomic numbers, float64 positions in angstrom)
+teacher = PERCEN()
+model = PERCCCANN().double()
+optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+labels = list(teacher.labels(geometries))
+for epoch in range(epochs):
+    for sample in labels:
+        optimizer.zero_grad()
+        model.loss(sample).backward()
+        optimizer.step()
+
+engine = PERCMLIP(model.eval())
+energy, forces = engine.evaluate(z, positions)
+frames = engine.trajectory(z, positions, velocities, masses, dt=0.1, steps=100)
+```
+
+Consume frames to run velocity Verlet. Units are eV, angstrom, fs and amu.
+For adaptive correction pass `reference=teacher, score=score` to PERCMLIP.
+Supply a smooth invariant scalar tensor function of (z, positions) calibrated
+on held-out errors. A quintic switch blends aligned total energies between
+scores 0 and 1 and includes the switch derivative in forces. Each positive
+score triggers a full reference solve. The default pair enumeration is quadratic.
+This experimental interface has no pretrained weights or periodic boundary handling.
+
 ## Overview
 
 ToPE combines topological data analysis with SE(3)-equivariant neural networks to predict enzyme properties:
