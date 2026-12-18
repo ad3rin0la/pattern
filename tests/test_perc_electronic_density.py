@@ -175,3 +175,49 @@ def test_triple_coherence_collision_and_checkpoint():
         assert restored(d).argmax().item() == i
         result = restored.solve(d, lambda v: v, lambda: pytest.fail('miss'), k=1)
         assert abs(result[1][i]) == pytest.approx(1)
+
+
+@pytest.mark.parametrize('connected', [False, True])
+def test_general_pair_action_and_gradient(monkeypatch, connected):
+    x = ket('10010').add(ket('01001', 1j)).add(ket('10001', -2))
+    d = electronic_density(x, (0, 1, 3, 4))
+    weights = torch.randn(4, 4, dtype=torch.cdouble, requires_grad=True)
+    dense = d.cumulant if connected else d.Gamma
+    expected = torch.einsum('pqrs,rs->pq', dense, weights.triu(1))
+    monkeypatch.setattr(type(d), 'entries', lambda *_: pytest.fail('quartic sweep'))
+    actual = d.pair_action(weights, connected=connected)
+    torch.testing.assert_close(actual, expected)
+    def grad(y):
+        return torch.autograd.grad(y.abs().square().sum(), weights)[0]
+    torch.testing.assert_close(grad(actual), grad(expected))
+    u, v = weights[:2], weights[2:]
+    skew = u.T @ v - v.T @ u
+    torch.testing.assert_close(d.factor_action(u, v, connected=connected),
+                               torch.einsum('pqrs,rs->pq', dense, skew.triu(1)))
+
+
+def test_adaptive_ccann_grows_for_triple_coherence():
+    from _density_q.perc.electronic_density import ElectronicAtlas
+
+    class Model:
+        modal = SimpleNamespace(in_features=6)
+
+        def __call__(self, *args, modal):
+            return modal.clone()
+
+    a = ket('111000').add(ket('000111'))
+    b = ket('111000').add(ket('000111', 1j))
+    c = ket('111000', -1j).add(ket('000111', -1j))
+    h = SimpleNamespace(shape=a.shape, values=lambda *_: {})
+    feedback = CCANNFeedback(h, Model(), None, torch.zeros(1, 3), None,
+                             SimpleNamespace(nsites=1), [], [(0,)]*5,
+                             orbital_sites=range(6), orbital_atoms=(0,)*6)
+    atlas = ElectronicAtlas(range(6))
+    assert feedback.report_adaptive(a, atlas)[0] == 0
+    slot, row, reports, _ = feedback.report_adaptive(b, atlas)
+    assert slot == 1 and len(reports) == 2
+    torch.testing.assert_close(row, torch.tensor([1., 0.], dtype=torch.double))
+    assert reports[0][0, -1] == 1 and reports[1][0, -1] == 0
+    slot, row, _, _ = feedback.report_adaptive(c, atlas)
+    assert slot == 0 and len(atlas) == 2
+    torch.testing.assert_close(row, torch.tensor([0., 1.], dtype=torch.double))

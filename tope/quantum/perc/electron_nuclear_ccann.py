@@ -58,6 +58,31 @@ class CCANNFeedback:
     @torch.no_grad()
     def report_with_density(self, x):
         """Add orbital descriptors to columns 0..4 and return the same RDMs for retrieval."""
+        modal, density = self._modal(x)
+        return self._evaluate(modal), modal, density
+
+    @torch.no_grad()
+    def report_adaptive(self, x, atlas):
+        """One model pass per reference, retaining the ordered distance row.
+
+        Reserve the last modal column exclusively for the varying anchor.
+        Re-evaluate past queries after growth to compare equal-length rows.
+        """
+        used = 5 + len(self.density_anchors) + sum(map(len, self.density_probes))
+        if not self.orbital_sites or atlas.sites != self.orbital_sites:
+            raise ValueError('atlas must share the feedback orbital frame')
+        if self.width <= used or any(c.feature == self.width-1 for c, _ in self.channels):
+            raise ValueError('reserve one final modal column for adaptive distances')
+        modal, density = self._modal(x)
+        slot, distances = atlas.observe(x)
+        reports = []
+        for distance in distances:
+            current = modal.clone()
+            current[:, -1] = distance.to(current)
+            reports.append(self._evaluate(current))
+        return slot, distances, tuple(reports), density
+
+    def _modal(self, x):
         if x.shape != self.H.shape:
             raise ValueError('quantum state/chart mismatch')
         vals = self.H.values(x, [o for _, o in self.channels])
@@ -77,9 +102,12 @@ class CCANNFeedback:
             for j, anchor in enumerate(self.density_anchors):
                 modal[:, offset+j] += electronic_distance2(x, anchor, self.orbital_sites).to(modal)
             modal[:, :5].index_add_(0, atoms, density.features().to(modal))
+        return modal, density
+
+    def _evaluate(self, modal):
         out = self.model(self.z, self.positions, self.masses, self.plan, modal=modal, **self.options)
         self.calls += 1
-        return out, modal, density
+        return out
 
     def __call__(self, x, caps, scores, eligible, allocation):
         out, _ = self.report(x)

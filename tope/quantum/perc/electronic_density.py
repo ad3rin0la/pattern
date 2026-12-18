@@ -33,6 +33,44 @@ class ElectronicDensity:
             value = value - g[p, r]*g[q, s] + g[p, s]*g[q, r]
         return value
 
+    def pair_action(self, weights, *, connected=False):
+        """Apply Gamma or lambda to weights[r,s] for r<s, returning a skew matrix.
+
+        The lower triangle and diagonal of weights are ignored. No conjugation
+        of the input. Decompose by rows without numerical rank truncation.
+        """
+        m = len(self.sites)
+        if weights.shape != (m, m):
+            raise ValueError('expected square orbital weights')
+        return self.factor_action(torch.eye(m, device=weights.device,
+                                            dtype=weights.dtype)[:-1],
+                                  weights.triu(1)[:-1], connected=connected)
+
+    def factor_action(self, left, right, *, connected=False):
+        """Apply to sum_k left[k] wedge right[k] in O(K M²) train overlaps."""
+        m = len(self.sites)
+        if left.ndim != 2 or left.shape != right.shape or left.shape[1] != m:
+            raise ValueError('expected matching K by M factors')
+        dtype = torch.promote_types(self.gamma.dtype, torch.promote_types(left.dtype, right.dtype))
+        g = self.gamma.to(dtype)
+        if not torch.isfinite(left).all() or not torch.isfinite(right).all():
+            raise ValueError('nonfinite pair weights')
+        state = TensorTrain(tuple(a.to(dtype) for a in self.state.cores))
+        i, j = torch.triu_indices(m, m, 1, device=g.device)
+        out = g*0
+        if m == 1 or not len(left):
+            return out + (left.to(g).sum()+right.to(g).sum())*0
+        for u, v in zip(left.to(g), right.to(g)):
+            ket = _linear_remove(_linear_remove(state, self.sites, u), self.sites, v)
+            values = torch.stack([
+                inner(_remove(_remove(state, self.sites, p), self.sites, q), ket)
+                for p, q in combinations(range(m), 2)]) / self.weight
+            if connected:
+                a, b = g @ u, g @ v
+                values = values - a[i]*b[j] + b[i]*a[j]
+            out = out.index_put((i, j), values, accumulate=True)
+        return out - out.T
+
     def entries(self):
         """Stream independent complex entries of Gamma and lambda."""
         g = self.gamma
@@ -93,12 +131,11 @@ class ElectronicDensity:
             # Contract the ket pair against u wedge v once. Each bra
             # pair needs one overlap, including all ket pairs coherently.
             u, v = w.to(g.dtype), w.square().to(g.dtype)
-            ket = _linear_remove(_linear_remove(self.state, self.sites, u), self.sites, v)
+            projected = self.factor_action(u[None], v[None])
             gu, gv = g @ u, g @ v
-            for p, q in combinations(range(m), 2):
-                value = inner(self._pair(p, q), ket) / self.weight
-                direct = gu[p]*gv[q] - gv[p]*gu[q]
-                pair[p] = pair[p] + (2*value - direct)*w[q]
+            direct = torch.outer(gu, gv) - torch.outer(gv, gu)
+            pair = (2*projected - direct).triu(1) @ u
+            return torch.stack((pop, *_parts(one), *_parts(pair)), dim=1)
         return torch.stack((pop, *_parts(one), *_parts(torch.stack(pair))), dim=1)
 
 
@@ -182,3 +219,38 @@ def electronic_distance2(x, y, sites):
 
     return (swap(x, x)/nx.square() + swap(y, y)/ny.square()
             - 2*swap(x, y)/(nx*ny)).clamp_min(0)
+
+
+class ElectronicAtlas:
+    """Growing, ordered electronic references for a single orbital chart."""
+
+    def __init__(self, sites, tolerance2=1e-10):
+        self.sites = tuple(sites)
+        if not 0 <= tolerance2 < float('inf'):
+            raise ValueError('invalid squared distance tolerance')
+        self.tolerance2 = tolerance2
+        self._states = []
+
+    def __len__(self):
+        return len(self._states)
+
+    def distances(self, state):
+        """Evaluate against the current chart without adding a reference."""
+        values = [electronic_distance2(state, ref, self.sites) for ref in self._states]
+        if not values:
+            return state.cores[0].real.new_empty(0)
+        result = torch.stack(values)
+        if not torch.isfinite(result).all():
+            raise ValueError('nonfinite electronic distance')
+        return result
+
+    @torch.no_grad()
+    def observe(self, state):
+        """Return nearest slot and the complete, possibly extended distance row."""
+        row = self.distances(state)
+        if len(row) and row.min() <= self.tolerance2:
+            return int(row.argmin()), row
+        if not len(row):
+            electronic_distance2(state, state, self.sites)
+        self._states.append(TensorTrain(tuple(a.detach().clone() for a in state.cores)))
+        return len(self)-1, torch.cat((row, row.new_zeros(1)))
