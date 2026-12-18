@@ -5,16 +5,18 @@ from torch import nn
 
 
 class AngularCCANN(nn.Module):
-    def __init__(self, width=10):
+    def __init__(self, width=10, *, atomic_energies=None):
         super().__init__()
-        self.embed = nn.Embedding(3,width,padding_idx=0)
+        if atomic_energies is None:
+            atomic_energies = [0.,-12.69633892367049,-76.40369376390902]
+        self.embed = nn.Embedding(len(atomic_energies),width,padding_idx=0)
         self.radial = nn.Linear(6,width)
         self.compete = nn.Linear(width,1)
         self.electronic = nn.Linear(width,2)
         self.update = nn.Sequential(nn.Linear(width*3+2,width),nn.SiLU(),
                                     nn.Linear(width,width))
         self.read = nn.Sequential(nn.Linear(width,width),nn.SiLU(),nn.Linear(width,1))
-        self.register_buffer("atoms",torch.tensor([0.,-12.69633892367049,-76.40369376390902]))
+        self.register_buffer("atoms",torch.tensor(atomic_energies))
 
     def forward(self,z,x):
         # Batched, with 0 reserved for padding.
@@ -49,8 +51,8 @@ class AngularCCANN(nn.Module):
         return self.atoms[z].sum(-1)+rep+(residual*valid).sum(-1)
 
     def predict(self,z,r,training=False):
-        if not len(z) or ((z<1)|(z>2)).any():
-            raise ValueError("H/He only")
+        if not len(z) or ((z<1)|(z>=len(self.atoms))).any():
+            raise ValueError("unsupported atomic number")
         x = r if r.requires_grad else r.detach().requires_grad_(True)
         e = self(z[None],x[None])[0]
         return e,-torch.autograd.grad(e,x,create_graph=training)[0]
