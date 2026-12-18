@@ -102,6 +102,15 @@ class PERCSolver:
         """Independent fixed-representation reference, never adapt recursively."""
         return self.solve(z,R,adaptive_topology=False,**options)
 
+    def apply_electronic(self, operator, state, *, bond, shift=0., atol=None, max_bond=None):
+        """Apply a reusable ElectronicOperator to spatial-orbital tensor cores."""
+        if atol is not None:
+            return operator.apply_adaptive(state, bond=bond, shift=shift, atol=atol,
+                                           max_bond=bond if max_bond is None else max_bond)
+        if max_bond is not None:
+            raise ValueError('Specify atol for adaptive application')
+        return operator.apply(state, bond=bond, shift=shift)
+
     def solve_tensor_continuation(self, hamiltonian, dims, **options):
         """Fixed-sector active-space solve in Hartree on the input torch device.
 
