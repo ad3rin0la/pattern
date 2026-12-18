@@ -1,0 +1,37 @@
+{
+  "bend": {
+    "covered": 18,
+    "energy_mae": 0.017008370880751755,
+    "force_mae": 0.19654287655558766,
+    "mean_energy_radius": 0.058565792000564214,
+    "mean_force_radius": 1.395922545906374
+  },
+  "heh": {
+    "covered": 17,
+    "energy_mae": 0.12549307018126896,
+    "force_mae": 1.6347811288832304,
+    "mean_energy_radius": 0.13862083018794774,
+    "mean_force_radius": 4.386504279083222
+  },
+  "hehe": {
+    "covered": 17,
+    "energy_mae": 0.007690990810164777,
+    "force_mae": 0.04497172820389568,
+    "mean_energy_radius": 0.027020410263592486,
+    "mean_force_radius": 0.19889690510065253
+  },
+  "hh": {
+    "covered": 20,
+    "energy_mae": 0.018548850884231704,
+    "force_mae": 0.16419342016012567,
+    "mean_energy_radius": 0.11397990703912778,
+    "mean_force_radius": 1.2413063229298338
+  },
+  "skew": {
+    "covered": 19,
+    "energy_mae": 0.00719910268279893,
+    "force_mae": 0.43457632432702986,
+    "mean_energy_radius": 0.043428190640243364,
+    "mean_force_radius": 1.5053820972125422
+  }
+}

@@ -80,7 +80,7 @@ def _split_spin_sites(tensors):
     return out
 
 
-def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_limit=50000):
+def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_limit=50000, restart=None):
     """Real CPU exact N_alpha,N_beta sweeps over spatial orbital sites.
 
     Input product terms and returned MPS use interleaved spin orbitals.
@@ -113,6 +113,13 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
     if n==1:
         out=_split_spin_sites(tensors);e=energy(tensors)
         return e,out,[e]
+    # A private per-trajectory dictionary retains right-canonical spatial sites
+    # and their charge labels. Never infer charges from spin-site SVD gauges.
+    signature = (n, bonds[-1][0], bond_dim)
+    warm = restart is not None and restart.get("signature") == signature
+    if warm:
+        tensors = list(restart["sites"])
+        bonds = list(restart["charges"])
     history=[]
     for _ in range(sweeps):
         for forward in (True,False):
@@ -142,7 +149,13 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
                     _,ev=np.linalg.eigh(dense);vec=ev[:,0]
                 else:
                     op=LinearOperator((len(indices),len(indices)),matvec=matvec,dtype=np.float64)
-                    _,ev=eigsh(op,k=1,which="SA",tol=tolerance);vec=ev[:,0]
+                    seed = None
+                    if warm:
+                        pair = torch.tensordot(tensors[i], tensors[i+1], dims=1)
+                        seed = pair.flatten()[indices].detach().numpy()
+                        # Preserve overlap with sectors absent in the previous solution.
+                        seed = seed + np.random.default_rng(i).normal(0, 1e-6, seed.shape)
+                    _,ev=eigsh(op,k=1,which="SA",tol=tolerance,v0=seed);vec=ev[:,0]
                 x=ref.new_zeros(size);x[indices]=torch.from_numpy(vec);x=x.reshape(dl*4,4*dr)
                 blocks=[];singular=[]
                 for charge in sorted(set(rows)&set(cols)):
@@ -162,6 +175,9 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
                 tensors[i]=U.reshape(dl,4,len(keep));tensors[i+1]=V.reshape(len(keep),4,dr);bonds[i+1]=charges
         e=energy(tensors);history.append(e)
         if len(history)>1 and abs(history[-1]-history[-2])<tolerance: break
+    if restart is not None and len(history)>1 and abs(history[-1]-history[-2])<tolerance:
+        restart.update(signature=signature, sites=tuple(t.detach().clone() for t in tensors),
+                       charges=tuple(tuple(b) for b in bonds))
     return history[-1],_split_spin_sites(tensors),history
 
 
