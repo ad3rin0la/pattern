@@ -1,6 +1,6 @@
 # PERC operator memory
 
-This opt-in CPU double-precision model demonstrates a constrained DNC read.
+This opt-in floating-point model demonstrates a constrained DNC read.
 Run from the repository root with PyTorch and NumPy installed.
 
 ```python
@@ -34,7 +34,45 @@ correct model energies or forces. Save all banks with model.state_dict().
 
 This is an untrained standalone prototype. Pair pooling loses geometric
 information and does not guarantee size consistency. Pair and word counts
-grow quadratically in atom count and basis width respectively. No production
-MD, multi-element discrimination or automatic CCANN solver integration.
+grow quadratically in atom count and basis width respectively. See MemoryCCANN below for explicit integration. No production
+MD accuracy is established.
 
 Run `python -m pytest -q tests/test_perc_operator_memory.py`.
+
+## Integrated CCANN and electronic correction
+
+```python
+from tope.quantum.perc.memory_ccann import MemoryCCANN
+
+net = MemoryCCANN(model, kmax=4, width=16)
+z = torch.tensor([1, 1])
+x = torch.tensor([[0., 0., 0.], [.74, 0., 0.]], dtype=torch.double)
+e, f = net.predict(z, x, training=True)
+# Illustrative H2 switch only. Calibrate the gate and energy zero before use.
+def score(z, x):
+    return ((x[1]-x[0]).norm() - .64)/.20
+surface = net.adaptive(score, ms=0)
+corrected_energy, corrected_force = surface.evaluate(z, x)
+```
+
+MemoryCCANN inherits PERCCCANN.loss and accepts explicit physical cells in
+forward. predict batches the default pair plan. The additive memory energy
+uses species embeddings and equal-weight Jacobi hyperradius plus angular
+Laplacian channels at even K through kmax. K=2 can vanish by symmetry.
+The residual is global, quadratic in pair enumeration cost with atom count,
+and may violate dissociation limits. Keep atom identities and units consistent.
+The integrated path differentiates the entire scalar via PyTorch.
+
+Use net.float().to(device) and move z and x.float() to CUDA or MPS.
+Keep the CPU reference dictionary in complex128. The network and reference
+solver have distinct execution paths. SpinTeacher runs on CPU with finite
+difference forces and does not warm-start from the dictionary. Its default
+integral basis and spin sector limit supported systems. ms is twice spin
+projection. A custom reference(z, x) must accept CPU inputs and return
+total energy (eV) and forces (eV/angstrom) as tensors. PERCMLIP uses the
+network below score 0, the teacher above 1, and a quintic blend with
+the switching force between them. Evaluation detaches outputs.
+For training use net.loss with matched electronic labels.
+
+Run python -m pytest -q tests/test_perc_memory_ccann.py from the repo root.
+CUDA and MPS tests skip without hardware. No weights or calibrated gate supplied.
