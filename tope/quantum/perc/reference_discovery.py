@@ -4,6 +4,7 @@ import torch
 from torch import nn
 
 from ..gyro_dnc import GyroMemory
+from .electronic_density import ElectronicDensity
 from .state_continuation import continue_state
 
 
@@ -26,17 +27,24 @@ class ReferenceDiscovery(nn.Module):
         self.register_buffer('usage', torch.zeros(capacity, dtype=torch.double))
         self.register_buffer('valid', torch.zeros(capacity, dtype=torch.bool))
 
-    def _key(self, features):
-        key = torch.as_tensor(features, dtype=torch.double)
+    def _features(self, features):
+        # Use 5*M inputs for an ElectronicDensity in a fixed orbital order.
+        if isinstance(features, ElectronicDensity):
+            raw = features.features().flatten()
+            features = raw / (1 + torch.linalg.vector_norm(raw))
+        key = torch.as_tensor(features, dtype=torch.double, device=self.controller.weight.device)
         if key.shape != (self.memory.mem_dim,) or not torch.isfinite(key).all():
             raise ValueError("Invalid feature vector")
-        return self.memory.ball.expmap0(key)
+        return key
+
+    def _key(self, features):
+        return self.memory.ball.expmap0(self._features(features))
 
     def forward(self, features):
         """Differentiable address probabilities over occupied slots."""
         if not self.valid.any():
             raise ValueError("Empty memory")
-        query = self.controller(torch.as_tensor(features, dtype=torch.double))
+        query = self.controller(self._features(features))
         weights = self.memory.read_weights(self._key(query), 1.) * self.valid
         return weights / weights.sum()
 

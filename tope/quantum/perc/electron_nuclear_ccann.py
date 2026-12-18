@@ -6,6 +6,7 @@ import math
 import torch
 from .electron_nuclear import (Hamiltonian, ProductTerm, Observable, Controls,
                                TensorTrain, HBAR, norm, ranks, scale, schmidt_weights)
+from .electronic_density import electronic_density
 from .electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
 
 
@@ -21,13 +22,19 @@ class CCANNFeedback:
     """Physical ATG model uses scalar expectation features; explicit atom/bond map.
     Advisory only: never changes H or acceptance tolerances during a fixed-H run.
     """
-    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, **options):
+    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *, orbital_sites=(), orbital_atoms=(), **options):
         self.H, self.model, self.plan = H, model, plan
         self.z, self.positions, self.masses = z, positions, masses
         self.options = options
         if model.modal is None:
             raise ValueError('ATGPhysicalCCANN needs modal_width')
         self.width = model.modal.in_features
+        self.orbital_sites = tuple(orbital_sites)
+        self.orbital_atoms = tuple(orbital_atoms)
+        if (len(self.orbital_atoms) != len(self.orbital_sites)
+                or any(a < 0 or a >= plan.nsites for a in self.orbital_atoms)
+                or (self.orbital_sites and self.width < 5)):
+            raise ValueError('RDM feedback requires five modal columns and an atom per orbital')
         self.channels = []
         for i, c in enumerate(channels):
             if not (0 <= c.site < plan.nsites and 0 <= c.feature < self.width and math.isfinite(c.scale)):
@@ -40,15 +47,26 @@ class CCANNFeedback:
 
     @torch.no_grad()
     def report(self, x):
+        out, modal, _ = self.report_with_density(x)
+        return out, modal
+
+    @torch.no_grad()
+    def report_with_density(self, x):
+        """Add orbital descriptors to columns 0..4 and return the same RDMs for retrieval."""
         if x.shape != self.H.shape:
             raise ValueError('quantum state/chart mismatch')
         vals = self.H.values(x, [o for _, o in self.channels])
         modal = self.positions.new_zeros((self.plan.nsites, self.width))
         for c, o in self.channels:
             modal[c.site, c.feature] += c.scale * vals[o.name]
+        density = None
+        if self.orbital_sites:
+            density = electronic_density(x, self.orbital_sites)
+            atoms = torch.tensor(self.orbital_atoms, device=modal.device)
+            modal[:, :5].index_add_(0, atoms, density.features().to(modal))
         out = self.model(self.z, self.positions, self.masses, self.plan, modal=modal, **self.options)
         self.calls += 1
-        return out, modal
+        return out, modal, density
 
     def __call__(self, x, caps, scores, eligible, allocation):
         out, _ = self.report(x)
