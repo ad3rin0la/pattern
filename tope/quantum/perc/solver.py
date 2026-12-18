@@ -102,6 +102,14 @@ class PERCSolver:
         """Independent fixed-representation reference, never adapt recursively."""
         return self.solve(z,R,adaptive_topology=False,**options)
 
+    def solve_tensor_continuation(self, hamiltonian, dims, **options):
+        """Fixed-sector active-space solve in Hartree on the input torch device.
+
+        Inspect accepted and residual after compression before reusing the state.
+        """
+        from .tensor_continuation import solve_tensor
+        return solve_tensor(hamiltonian, dims, **options)
+
     def solve_active_space(self,source,positions,*,target,native_kernel,adaptive_topology=True,**options):
         """Native SU(2) active-space solve, in Hartree (centroids in angstrom).
 
