@@ -28,9 +28,9 @@ class ReferenceDiscovery(nn.Module):
         self.register_buffer('valid', torch.zeros(capacity, dtype=torch.bool))
 
     def _features(self, features):
-        # Use 5*M inputs for an ElectronicDensity in a fixed orbital order.
+        # Use 5*M + probe width inputs for an ElectronicDensity in a fixed orbital order.
         if isinstance(features, ElectronicDensity):
-            raw = features.features().flatten()
+            raw = torch.cat((features.features().flatten(), features.probe_values()))
             features = raw / (1 + torch.linalg.vector_norm(raw))
         key = torch.as_tensor(features, dtype=torch.double, device=self.controller.weight.device)
         if key.shape != (self.memory.mem_dim,) or not torch.isfinite(key).all():
@@ -56,6 +56,7 @@ class ReferenceDiscovery(nn.Module):
         discover() supplies a trusted independent reference for this geometry.
         A failed correction leaves the dictionary unchanged.
         """
+        features = self._features(features)
         key = self._key(features)
         if expansions < 0 or k < 1 or not np.isfinite(tol) or tol < 0 or np.isnan(ceiling):
             raise ValueError("Invalid retrieval or acceptance parameters")

@@ -1,31 +1,43 @@
-# Sharing electronic density in PERC
+# Matrix-free electronic density feedback
 
-For a joint TensorTrain with four spin orbitals followed by a nuclear mode,
-configure the existing CCANNFeedback constructor with orbital_sites=(0,1,2,3)
-and orbital_atoms=(0,0,1,1). Use modal_width >= 5. Reserve columns 0 through
-4 unless additive mixing with legacy channels is intended.
+Use one fixed, orthonormal spin-orbital frame and occupation ordering per
+dictionary. Supply all electronic sites in train order. Nuclear modes are
+spectators. Keep the train immutable while using the density object.
+
+For four orbitals on two atoms, pass these keyword arguments to CCANNFeedback
+with modal_width=11. Reserve all eleven columns for density input.
 
 ```python
+options = dict(orbital_sites=(0,1,2,3), orbital_atoms=(0,0,1,1),
+               density_probes=((0,1), (0,1,2,3)))
+# Supply **options to CCANNFeedback at construction.
+memory = ReferenceDiscovery(26, dimension)
 report, modal, density = feedback.report_with_density(psi)
-memory = ReferenceDiscovery(5 * len(density.gamma), dimension)
 energy, state, residual, discovered = memory.solve(density, apply_h, discover)
 ```
 
-Keep memory across steps within one basis, orbital ordering and symmetry
-sector. Use the incoming predictor state for addressing. The retrieved
-reference still needs the solver's residual and state-selection checks.
-Use a fresh dictionary when switching from legacy keys.
+A two-index probe adds Re and Im of gamma. A four-index probe adds Re and Im
+of Gamma followed by Re and Im of its connected cumulant. Each probe has
+dedicated columns on the first index's atom. For total probe width P use
+5+P modal columns and 5*M+P memory inputs. Keep the probe order fixed.
+The DNC rescales the entire key by 1/(1+norm) before addressing.
+Rebuild dictionaries and retrain models using old five-channel descriptors.
 
-For differentiable extraction outside the no-grad feedback loop, call
-electronic_density(psi, orbital_sites) from the electronic_density module.
-Use normalized orthonormal occupation bases and include every fermionic
-site, even unoccupied ones. The function normalizes the state internally.
-It does not project onto a particle-number sector.
+The first five channels are population and complex one- and two-body
+projections, summed by atom. With probes, the pair projection uses selected
+connected entries. Without probes, it sweeps independent pair entries,
+weighting Gamma plus its cumulant. Projections can collide. Explicit probes
+retain selected relative phases before learned processing, subject to floating
+point precision. They do not make retrieval unique. Align orbital gauges
+between geometries and retain independent solver acceptance checks.
 
-CCANN sums the five orbital features per atom. ReferenceDiscovery flattens
-them in orbital order and scales by 1/(1+norm) before addressing GyroMemory.
-Different states can share these descriptors. For example, opposite phases
-between disjoint determinant pairs can change Gamma without changing the
-key. Use the returned complex tensors directly for phase-sensitive observables.
-The dense two-particle tensor costs O(M^4) storage. Only the first two
-cumulant orders are included.
+Use electronic_density(psi, sites, probes=...) outside no-grad feedback for
+autograd. Call density.element(p,q,r,s, connected=True) for a single cumulant,
+or iterate density.entries() for independent complex entries of both tensors.
+Only explicit .Gamma and .cumulant exports allocate dense fourth-order tensors.
+Inference stores gamma, the state, temporary train contractions and probe
+outputs. Without probes, the sweep still takes O(M^4) overlaps. With probes
+it takes O(M^2 + P) overlaps including gamma. Each overlap also depends on
+train length and bond dimensions. Autograd can retain intermediates for the
+whole sweep, so prefer selected probes for training. Keep P bounded to avoid
+large memory controllers and wide modal layers.

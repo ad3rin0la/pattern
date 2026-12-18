@@ -22,19 +22,23 @@ class CCANNFeedback:
     """Physical ATG model uses scalar expectation features; explicit atom/bond map.
     Advisory only: never changes H or acceptance tolerances during a fixed-H run.
     """
-    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *, orbital_sites=(), orbital_atoms=(), **options):
+    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *, orbital_sites=(), orbital_atoms=(), density_probes=(), **options):
         self.H, self.model, self.plan = H, model, plan
         self.z, self.positions, self.masses = z, positions, masses
         self.options = options
         if model.modal is None:
             raise ValueError('ATGPhysicalCCANN needs modal_width')
         self.width = model.modal.in_features
+        self.density_probes = tuple(tuple(i) for i in density_probes)
+        required = 5 + sum(len(i) for i in self.density_probes)
+        if self.density_probes and not orbital_sites:
+            raise ValueError('probes require orbital sites')
         self.orbital_sites = tuple(orbital_sites)
         self.orbital_atoms = tuple(orbital_atoms)
         if (len(self.orbital_atoms) != len(self.orbital_sites)
                 or any(a < 0 or a >= plan.nsites for a in self.orbital_atoms)
-                or (self.orbital_sites and self.width < 5)):
-            raise ValueError('RDM feedback requires five modal columns and an atom per orbital')
+                or (self.orbital_sites and self.width < required)):
+            raise ValueError('RDM feedback requires sufficient modal columns and an atom per orbital')
         self.channels = []
         for i, c in enumerate(channels):
             if not (0 <= c.site < plan.nsites and 0 <= c.feature < self.width and math.isfinite(c.scale)):
@@ -61,8 +65,14 @@ class CCANNFeedback:
             modal[c.site, c.feature] += c.scale * vals[o.name]
         density = None
         if self.orbital_sites:
-            density = electronic_density(x, self.orbital_sites)
+            density = electronic_density(x, self.orbital_sites, probes=self.density_probes)
             atoms = torch.tensor(self.orbital_atoms, device=modal.device)
+            values = density.probe_values().to(modal)
+            offset = 5
+            for idx in self.density_probes:
+                end = offset + len(idx)
+                modal[self.orbital_atoms[idx[0]], offset:end] += values[offset-5:end-5]
+                offset = end
             modal[:, :5].index_add_(0, atoms, density.features().to(modal))
         out = self.model(self.z, self.positions, self.masses, self.plan, modal=modal, **self.options)
         self.calls += 1

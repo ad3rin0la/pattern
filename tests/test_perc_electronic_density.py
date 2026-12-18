@@ -75,3 +75,54 @@ def test_invalid_chart_and_zero_state():
             electronic_density(ket('10'), sites)
     with pytest.raises(ValueError):
         electronic_density(ket('10', 0), [0])
+
+
+@pytest.mark.parametrize('phase', [1., 1j])
+@pytest.mark.parametrize('probes', [(), ((0, 1), (0, 1, 2, 3))])
+def test_phase_routing_without_dense_exports(monkeypatch, phase, probes):
+    from _density_q.perc.electronic_density import ElectronicDensity
+
+    def forbidden(*args):
+        raise AssertionError('unexpected dense export or pair sweep')
+
+    for name in ('Gamma', 'cumulant'):
+        monkeypatch.setattr(ElectronicDensity, name, property(forbidden))
+    if probes:
+        monkeypatch.setattr(ElectronicDensity, 'entries', forbidden)
+    extra = sum(map(len, probes))
+
+    class Model:
+        modal = SimpleNamespace(in_features=5+extra)
+
+        def __call__(self, *args, modal):
+            return modal.clone()
+
+    h = SimpleNamespace(shape=(2,)*4, values=lambda *_: {})
+    feedback = CCANNFeedback(h, Model(), None, torch.zeros(1, 3), None,
+                             SimpleNamespace(nsites=1), [], [(0,)]*3,
+                             orbital_sites=range(4), orbital_atoms=(0,)*4,
+                             density_probes=probes)
+    bank = ReferenceDiscovery(20+extra, 2, capacity=2)
+    results = []
+    for i, sign in enumerate((1, -1)):
+        state = ket('1100').add(ket('0011', sign*phase))
+        out, _, d = feedback.report_with_density(state)
+        results.append((out, d))
+        if probes:
+            expected = torch.tensor([complex(sign*phase/2)]*2)
+            torch.testing.assert_close(torch.view_as_complex(out[0, 7:].clone().reshape(2, 2)), expected)
+        bank.solve(d, lambda v: v, lambda: np.eye(2)[i], refresh=True)
+    assert not torch.allclose(results[0][0], results[1][0])
+    for i, (_, d) in enumerate(results):
+        assert bank(d).argmax().item() == i
+
+
+def test_stream_and_dense_export_agree():
+    x = ket('1100').add(ket('0011', 1j)).add(ket('0101', -2))
+    d = electronic_density(x, range(4))
+    dense = d.Gamma
+    import itertools
+    for idx in itertools.product(range(4), repeat=4):
+        torch.testing.assert_close(dense[idx], d.element(*idx))
+    with pytest.raises(ValueError):
+        electronic_density(x, range(4), probes=[(1, 4)])
