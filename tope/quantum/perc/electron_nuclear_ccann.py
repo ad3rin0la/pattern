@@ -6,6 +6,7 @@ import math
 import torch
 from .electron_nuclear import (Hamiltonian, ProductTerm, Observable, Controls,
                                TensorTrain, HBAR, norm, ranks, scale, schmidt_weights)
+from .electronic_density import electronic_density, electronic_distance2
 from .electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
 
 
@@ -21,13 +22,24 @@ class CCANNFeedback:
     """Physical ATG model uses scalar expectation features; explicit atom/bond map.
     Advisory only: never changes H or acceptance tolerances during a fixed-H run.
     """
-    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, **options):
+    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *, orbital_sites=(), orbital_atoms=(), density_probes=(), density_anchors=(), **options):
         self.H, self.model, self.plan = H, model, plan
         self.z, self.positions, self.masses = z, positions, masses
         self.options = options
         if model.modal is None:
             raise ValueError('ATGPhysicalCCANN needs modal_width')
         self.width = model.modal.in_features
+        self.density_probes = tuple(tuple(i) for i in density_probes)
+        self.density_anchors = tuple(density_anchors)
+        required = 5 + len(self.density_anchors) + sum(len(i) for i in self.density_probes)
+        if (self.density_probes or self.density_anchors) and not orbital_sites:
+            raise ValueError('probes require orbital sites')
+        self.orbital_sites = tuple(orbital_sites)
+        self.orbital_atoms = tuple(orbital_atoms)
+        if (len(self.orbital_atoms) != len(self.orbital_sites)
+                or any(a < 0 or a >= plan.nsites for a in self.orbital_atoms)
+                or (self.orbital_sites and self.width < required)):
+            raise ValueError('RDM feedback requires sufficient modal columns and an atom per orbital')
         self.channels = []
         for i, c in enumerate(channels):
             if not (0 <= c.site < plan.nsites and 0 <= c.feature < self.width and math.isfinite(c.scale)):
@@ -40,15 +52,62 @@ class CCANNFeedback:
 
     @torch.no_grad()
     def report(self, x):
+        out, modal, _ = self.report_with_density(x)
+        return out, modal
+
+    @torch.no_grad()
+    def report_with_density(self, x):
+        """Add orbital descriptors to columns 0..4 and return the same RDMs for retrieval."""
+        modal, density = self._modal(x)
+        return self._evaluate(modal), modal, density
+
+    @torch.no_grad()
+    def report_adaptive(self, x, atlas):
+        """One model pass per reference, retaining the ordered distance row.
+
+        Reserve the last modal column exclusively for the varying anchor.
+        Re-evaluate past queries after growth to compare equal-length rows.
+        """
+        used = 5 + len(self.density_anchors) + sum(map(len, self.density_probes))
+        if not self.orbital_sites or atlas.sites != self.orbital_sites:
+            raise ValueError('atlas must share the feedback orbital frame')
+        if self.width <= used or any(c.feature == self.width-1 for c, _ in self.channels):
+            raise ValueError('reserve one final modal column for adaptive distances')
+        modal, density = self._modal(x)
+        slot, distances = atlas.observe(x)
+        reports = []
+        for distance in distances:
+            current = modal.clone()
+            current[:, -1] = distance.to(current)
+            reports.append(self._evaluate(current))
+        return slot, distances, tuple(reports), density
+
+    def _modal(self, x):
         if x.shape != self.H.shape:
             raise ValueError('quantum state/chart mismatch')
         vals = self.H.values(x, [o for _, o in self.channels])
         modal = self.positions.new_zeros((self.plan.nsites, self.width))
         for c, o in self.channels:
             modal[c.site, c.feature] += c.scale * vals[o.name]
+        density = None
+        if self.orbital_sites:
+            density = electronic_density(x, self.orbital_sites, probes=self.density_probes)
+            atoms = torch.tensor(self.orbital_atoms, device=modal.device)
+            values = density.probe_values().to(modal)
+            offset = 5
+            for idx in self.density_probes:
+                end = offset + len(idx)
+                modal[self.orbital_atoms[idx[0]], offset:end] += values[offset-5:end-5]
+                offset = end
+            for j, anchor in enumerate(self.density_anchors):
+                modal[:, offset+j] += electronic_distance2(x, anchor, self.orbital_sites).to(modal)
+            modal[:, :5].index_add_(0, atoms, density.features().to(modal))
+        return modal, density
+
+    def _evaluate(self, modal):
         out = self.model(self.z, self.positions, self.masses, self.plan, modal=modal, **self.options)
         self.calls += 1
-        return out, modal
+        return out
 
     def __call__(self, x, caps, scores, eligible, allocation):
         out, _ = self.report(x)
