@@ -118,8 +118,58 @@ enter the cache. No speedup or ground-state guarantee follows from cache hits.
 
 Analytic forces differentiate nuclear, one- and two-electron terms and
 the symmetric overlap orthogonalization at fixed stationary MPS densities.
-The dense RDM implementation is limited to two through four spatial orbitals,
+The streamed force implementation is limited to two through four spatial orbitals,
 neutral STO-3G and a sufficient bond cap for untruncated states. Energy
 convergence alone cannot certify stationarity near degeneracies.
 Run `python -m pytest -q tests/test_perc_memory_dmrg.py` for restart,
 checkpoint and independent force comparisons.
+
+## H and He benchmark and learned reference retrieval
+
+```python
+import torch
+from tope.quantum.perc.train_hhe import load_hhe, geometry
+from tope.quantum.perc.memory_dmrg import MemoryDMRG
+
+model = load_hhe(learned_retrieval=True)
+z = torch.tensor([1, 2])
+energy, forces = model.predict(z, geometry(.925))
+teacher = MemoryDMRG(model.memory, ms=1)
+for d in (.75, .95, .825):
+    ref_energy, ref_forces = teacher(z, geometry(d))
+print(teacher.last_slot)
+```
+
+Use ms=0 for H2 and He2 and ms=1 for neutral H–He. The diatomic checkpoint
+covers only these sectors and 0.55 to 1.55 angstrom. Training fits one shared
+linear readout and bias on frozen species-conditioned features, using both
+energies and forces. Run `python -m tope.quantum.perc.train_hhe` on CPU to
+regenerate hhe_memory.json in the working directory. Pass its path to load_hhe.
+The committed file includes the controller, readout, all other relevant model
+parameters and aggregate metrics. Use float64 to reproduce these values.
+
+Each species pair has 21 cold STO-3G labels spaced 0.05 angstrom apart.
+The 20 test points per pair are the intervening midpoints. Each errors entry
+lists absolute energy error in eV and axial force error on atom 2 in eV/angstrom.
+This tests interpolation on a single coordinate. No element or molecular
+transfer, dissociation accuracy or agreement with experiment is established.
+
+The query controller learns from squared overlaps of converged spatial MPS
+coefficients in orbital index order. This is a restart similarity proxy, not
+a physical overlap integral between different nuclear geometries. For H2
+and H–He, six training anchors spaced 0.20 angstrom apart are candidates.
+The other 15 training geometries per system supply classification labels.
+He2 has a filled orbital space and no informative ranking. On held-out
+midpoints the learned controller selected 38/40 top matches and identity
+selected 40/40. Mean regret is the difference in squared overlap to the best
+candidate. Keep identity by default. The opt-in flag changes reference lookup
+only. These results measure selection quality, not solver wall time.
+
+MemoryDMRG now contracts blocks of Jordan-Wigner strings against the MPS,
+then applies a vector-Jacobian product to the corresponding integral entries.
+Channels with zero current coefficient retain their derivatives. Neither
+spin nor spatial two-body density matrices are assembled. The solver still
+uses dense integrals, dense derivative workspaces and explicit product terms.
+Blocks bound temporary observable storage but can require repeated derivative
+passes. Run `python -m pytest -q tests/test_perc_streaming_force.py` to compare
+against a small dense oracle, verify interpolation and exercise learned restarts.
