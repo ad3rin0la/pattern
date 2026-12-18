@@ -99,6 +99,11 @@ class MemoryCCANN(PERCCCANN):
             base = super().forward(z, positions, cells, **kwargs)
         return base + self.residual(z, positions)
 
+    def correlated(self, score, *, ms=0, **options):
+        """Use analytical full-capacity forces and trajectory-local DNC restarts."""
+        from .memory_dmrg import MemoryDMRG
+        return self.adaptive(score, reference=MemoryDMRG(self.memory, ms, **options))
+
     def adaptive(self, score, *, reference=None, ms=0, **solver):
         """Smooth total-energy replacement including the score derivative."""
         if reference is None:
