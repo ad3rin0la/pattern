@@ -77,7 +77,7 @@ class ElectronicDensity:
 
     def features(self):
         """Population plus two complex projections. With explicit probes,
-        only selected pair channels contribute, avoiding a full pair sweep.
+        only selected pair channels contribute. Otherwise project all pairs.
         """
         g = self.gamma
         m = len(self.sites)
@@ -90,10 +90,15 @@ class ElectronicDensity:
                 if len(idx) == 4:
                     pair[idx[0]] = pair[idx[0]] + self.element(*idx, connected=True)
         else:
-            for (p, q, r, s), value, connected in self.entries():
-                # Canonical pair orientation avoids cancelling imaginary parts
-                # when multiple orbitals belong to the same atom.
-                pair[p] = pair[p] + (value + connected)*w[q]*w[r]*w[s]
+            # Contract the ket pair against u wedge v once. Each bra
+            # pair needs one overlap, including all ket pairs coherently.
+            u, v = w.to(g.dtype), w.square().to(g.dtype)
+            ket = _linear_remove(_linear_remove(self.state, self.sites, u), self.sites, v)
+            gu, gv = g @ u, g @ v
+            for p, q in combinations(range(m), 2):
+                value = inner(self._pair(p, q), ket) / self.weight
+                direct = gu[p]*gv[q] - gv[p]*gu[q]
+                pair[p] = pair[p] + (2*value - direct)*w[q]
         return torch.stack((pop, *_parts(one), *_parts(torch.stack(pair))), dim=1)
 
 
@@ -126,3 +131,54 @@ def electronic_density(state: TensorTrain, orbital_sites, *, probes=()):
     gamma = torch.stack([torch.stack([inner(x, y) for y in singles])
                          for x in singles]) / weight
     return ElectronicDensity(gamma, state, sites, weight, probes)
+
+
+def _linear_remove(state, sites, weights):
+    """Apply sum_i weights[i] a_i with a two-state Jordan-Wigner MPO."""
+    positions = {site: p for p, site in enumerate(sites)}
+    cores = []
+    for i, a in enumerate(state.cores):
+        zero = torch.zeros_like(a)
+        parity, action = a, zero
+        if i in positions:
+            parity = torch.stack((a[:, 0], -a[:, 1]), 1)
+            action = weights[positions[i]] * torch.stack((a[:, 1], zero[:, 1]), 1)
+        # Paths propagate parity until exactly one annihilation, then identity.
+        top = torch.cat((parity, action), 2)
+        bottom = torch.cat((zero, a), 2)
+        core = top if i == 0 else torch.cat((top, bottom), 0)
+        if i == len(state.cores)-1:
+            core = core[:, :, a.shape[2]:]
+        cores.append(core)
+    return TensorTrain(tuple(cores))
+
+
+def electronic_distance2(x, y, sites):
+    """Squared Hilbert-Schmidt distance between normalized electronic states.
+
+    Trace out spectators via a two-copy swap. No determinant expansion.
+    """
+    sites = set(sites)
+    if x.shape != y.shape or not sites or not sites <= set(range(len(x.cores))):
+        raise ValueError('incompatible electronic charts')
+    dtype = torch.promote_types(x.cores[0].dtype, y.cores[0].dtype)
+    device = x.cores[0].device
+    def convert(t):
+        return TensorTrain(tuple(a.to(device=device, dtype=dtype) for a in t.cores))
+    x, y = convert(x), convert(y)
+    nx, ny = inner(x, x).real, inner(y, y).real
+    if not torch.isfinite(nx*ny) or nx <= 0 or ny <= 0:
+        raise ValueError('invalid train norm')
+    if len(sites) == len(x.cores):
+        return (2 - 2*inner(x, y).abs().square()/(nx*ny)).clamp_min(0)
+
+    def swap(a, b):
+        env = nx.new_ones((1,)*4, dtype=dtype)
+        for i, (u, v) in enumerate(zip(a.cores, b.cores)):
+            pattern = ('abcd,api,bqj,cqk,dpl->ijkl' if i in sites else
+                       'abcd,api,bpj,cqk,dql->ijkl')
+            env = torch.einsum(pattern, env, u, u.conj(), v, v.conj())
+        return env.squeeze().real
+
+    return (swap(x, x)/nx.square() + swap(y, y)/ny.square()
+            - 2*swap(x, y)/(nx*ny)).clamp_min(0)

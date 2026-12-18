@@ -126,3 +126,52 @@ def test_stream_and_dense_export_agree():
         torch.testing.assert_close(dense[idx], d.element(*idx))
     with pytest.raises(ValueError):
         electronic_density(x, range(4), probes=[(1, 4)])
+
+
+def test_coherent_projection_matches_dense(monkeypatch):
+    x = ket('10010').add(ket('01001', 1j)).add(ket('10001', -2))
+    d = electronic_density(x, (0, 1, 3, 4))
+    w = torch.arange(1, 5, dtype=torch.double).to(torch.cdouble)/4
+    ref = torch.einsum('pqrs,r,s->pq', d.Gamma+d.cumulant, w, w.square()).triu(1) @ w
+    monkeypatch.setattr(type(d), 'entries', lambda *_: pytest.fail('quartic sweep'))
+    f = d.features()
+    torch.testing.assert_close(torch.complex(f[:, 3], f[:, 4]), ref)
+
+
+def test_electronic_swap_traces_nuclear_modes():
+    from _density_q.perc.electronic_density import electronic_distance2
+    x = ket('100').add(ket('011', 1j))
+    y = ket('110').add(ket('001', -1))
+    assert electronic_distance2(x, y, (0, 2)).item() == pytest.approx(0)
+    assert electronic_distance2(x, ket('100'), (0, 2)).item() == pytest.approx(.5)
+
+
+def test_triple_coherence_collision_and_checkpoint():
+    a = ket('111000').add(ket('000111'))
+    b = ket('111000').add(ket('000111', -1))
+    class Model:
+        modal = SimpleNamespace(in_features=6)
+
+        def __call__(self, *args, modal):
+            return modal.clone()
+
+    h = SimpleNamespace(shape=a.shape, values=lambda *_: {})
+    feedback = CCANNFeedback(h, Model(), None, torch.zeros(1, 3), None,
+                             SimpleNamespace(nsites=1), [], [(0,)]*5,
+                             orbital_sites=range(6), orbital_atoms=(0,)*6,
+                             density_anchors=(a,))
+    ma, _, da = feedback.report_with_density(a)
+    mb, _, db = feedback.report_with_density(b)
+    torch.testing.assert_close(da.gamma, db.gamma)
+    torch.testing.assert_close(da.Gamma, db.Gamma)
+    torch.testing.assert_close(ma[:, :5], mb[:, :5])
+    assert ma[0, 5] == 0 and mb[0, 5] == 2
+    bank = ReferenceDiscovery(30, 2, capacity=2)
+    for i, d in enumerate((da, db)):
+        bank.solve(d, lambda v: v, lambda: np.eye(2)[i], refresh=True)
+    restored = ReferenceDiscovery(30, 2, capacity=2)
+    restored.load_state_dict(bank.state_dict())
+    for i, d in enumerate((da, db)):
+        assert restored(d).argmax().item() == i
+        result = restored.solve(d, lambda v: v, lambda: pytest.fail('miss'), k=1)
+        assert abs(result[1][i]) == pytest.approx(1)

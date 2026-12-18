@@ -6,7 +6,7 @@ import math
 import torch
 from .electron_nuclear import (Hamiltonian, ProductTerm, Observable, Controls,
                                TensorTrain, HBAR, norm, ranks, scale, schmidt_weights)
-from .electronic_density import electronic_density
+from .electronic_density import electronic_density, electronic_distance2
 from .electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
 
 
@@ -22,7 +22,7 @@ class CCANNFeedback:
     """Physical ATG model uses scalar expectation features; explicit atom/bond map.
     Advisory only: never changes H or acceptance tolerances during a fixed-H run.
     """
-    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *, orbital_sites=(), orbital_atoms=(), density_probes=(), **options):
+    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *, orbital_sites=(), orbital_atoms=(), density_probes=(), density_anchors=(), **options):
         self.H, self.model, self.plan = H, model, plan
         self.z, self.positions, self.masses = z, positions, masses
         self.options = options
@@ -30,8 +30,9 @@ class CCANNFeedback:
             raise ValueError('ATGPhysicalCCANN needs modal_width')
         self.width = model.modal.in_features
         self.density_probes = tuple(tuple(i) for i in density_probes)
-        required = 5 + sum(len(i) for i in self.density_probes)
-        if self.density_probes and not orbital_sites:
+        self.density_anchors = tuple(density_anchors)
+        required = 5 + len(self.density_anchors) + sum(len(i) for i in self.density_probes)
+        if (self.density_probes or self.density_anchors) and not orbital_sites:
             raise ValueError('probes require orbital sites')
         self.orbital_sites = tuple(orbital_sites)
         self.orbital_atoms = tuple(orbital_atoms)
@@ -73,6 +74,8 @@ class CCANNFeedback:
                 end = offset + len(idx)
                 modal[self.orbital_atoms[idx[0]], offset:end] += values[offset-5:end-5]
                 offset = end
+            for j, anchor in enumerate(self.density_anchors):
+                modal[:, offset+j] += electronic_distance2(x, anchor, self.orbital_sites).to(modal)
             modal[:, :5].index_add_(0, atoms, density.features().to(modal))
         out = self.model(self.z, self.positions, self.masses, self.plan, modal=modal, **self.options)
         self.calls += 1

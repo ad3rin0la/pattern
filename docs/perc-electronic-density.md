@@ -25,19 +25,42 @@ Rebuild dictionaries and retrain models using old five-channel descriptors.
 
 The first five channels are population and complex one- and two-body
 projections, summed by atom. With probes, the pair projection uses selected
-connected entries. Without probes, it sweeps independent pair entries,
-weighting Gamma plus its cumulant. Projections can collide. Explicit probes
-retain selected relative phases before learned processing, subject to floating
-point precision. They do not make retrieval unique. Align orbital gauges
-between geometries and retain independent solver acceptance checks.
+connected entries. Without probes, the pair channel projects Gamma plus its cumulant
+against a decomposable pair u wedge v, with u_i=(i+1)/M and v_i=u_i^2.
+Two bond-two annihilation operators form the shared ket. One overlap per
+independent bra pair gives the projection before pooling. This covers
+all ket pairs but does not reconstruct the two-particle matrix.
 
-Use electronic_density(psi, sites, probes=...) outside no-grad feedback for
-autograd. Call density.element(p,q,r,s, connected=True) for a single cumulant,
-or iterate density.entries() for independent complex entries of both tensors.
-Only explicit .Gamma and .cumulant exports allocate dense fourth-order tensors.
-Inference stores gamma, the state, temporary train contractions and probe
-outputs. Without probes, the sweep still takes O(M^4) overlaps. With probes
-it takes O(M^2 + P) overlaps including gamma. Each overlap also depends on
-train length and bond dimensions. Autograd can retain intermediates for the
-whole sweep, so prefer selected probes for training. Keep P bounded to avoid
-large memory controllers and wide modal layers.
+## Distinguishing states beyond two-body information
+
+Use electronic_distance2(x, y, orbital_sites) to compare arbitrary joint
+TensorTrains on the same chart. It computes the squared Hilbert-Schmidt
+distance between normalized electronic density operators. Zero means equal
+electronic density operators in exact arithmetic. Pure electronic states
+use normalized overlaps. Spectator modes require two-copy swap contractions
+with up to fourth-power bond dimension storage for the environment.
+Roundoff near zero limits discrimination. Align orbital frames first.
+
+ReferenceDiscovery stores a detached CPU snapshot of each accepted input
+train alongside the associated solver reference, including in state_dict.
+For density inputs it compares every occupied anchor and orders retrieval
+by electronic distance. Learned weights set softmax sharpness. Use a fresh
+density-only bank. Cost grows with occupied slots and train sizes. Different
+queries can have equal distances to stored anchors. Solver acceptance and
+independent ground-state checks remain necessary.
+
+For CCANN pass density_anchors=(reference_train,) to append one global
+distance column to each atom after the probe columns. Increase modal_width
+by the number of anchors. DNC input width is unchanged. Keep anchors fixed
+and immutable. Including every member of a finite reference set separates
+its distinct electronic densities. A fixed finite feature map has no such
+guarantee for arbitrary unseen states. Compare two trains directly when
+testing equality.
+
+Call electronic_density(psi, sites, probes=...) outside no-grad feedback
+for autograd. Use density.element(p,q,r,s, connected=True) for a single
+cumulant. Feedback uses O(M^2 + P) overlaps for P probe columns, plus
+anchor comparisons. Each overlap depends on train length and bond sizes.
+Only explicit entries() enumeration and dense Gamma or cumulant exports
+require quartic output work. Training may retain contraction intermediates.
+Rebuild old dictionaries and recalibrate models for the changed projection.

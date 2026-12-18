@@ -4,7 +4,7 @@ import torch
 from torch import nn
 
 from ..gyro_dnc import GyroMemory
-from .electronic_density import ElectronicDensity
+from .electronic_density import ElectronicDensity, TensorTrain, electronic_distance2
 from .state_continuation import continue_state
 
 
@@ -27,6 +27,18 @@ class ReferenceDiscovery(nn.Module):
         self.register_buffer('usage', torch.zeros(capacity, dtype=torch.double))
         self.register_buffer('valid', torch.zeros(capacity, dtype=torch.bool))
 
+        self._anchors = [None] * capacity
+
+    def get_extra_state(self):
+        return self._anchors
+
+    def set_extra_state(self, state):
+        self._anchors = state
+
+    def _load_from_state_dict(self, state_dict, prefix, *args, **kwargs):
+        state_dict.setdefault(prefix + '_extra_state', [None] * len(self._anchors))
+        super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)
+
     def _features(self, features):
         # Use 5*M + probe width inputs for an ElectronicDensity in a fixed orbital order.
         if isinstance(features, ElectronicDensity):
@@ -44,9 +56,28 @@ class ReferenceDiscovery(nn.Module):
         """Differentiable address probabilities over occupied slots."""
         if not self.valid.any():
             raise ValueError("Empty memory")
-        query = self.controller(self._features(features))
+        return self._address(self._features(features), features)
+
+    def _address(self, raw, features):
+        query = self.controller(raw)
         weights = self.memory.read_weights(self._key(query), 1.) * self.valid
-        return weights / weights.sum()
+        weights = weights / weights.sum()
+        if isinstance(features, ElectronicDensity):
+            slots = self.valid.nonzero().flatten().tolist()
+            if any(self._anchors[i] is None for i in slots):
+                raise ValueError("Use a fresh density-only dictionary for full-state retrieval")
+            distances = []
+            for i in slots:
+                sites, cores = self._anchors[i]
+                if sites != features.sites:
+                    raise ValueError("Orbital frame mismatch")
+                distances.append(electronic_distance2(features.state, TensorTrain(cores), sites))
+            d = torch.stack(distances).to(weights)
+            # Learned concentration controls sharpness, preserving distance order.
+            temperature = 1 + weights.square().sum()
+            return torch.zeros_like(weights).index_copy(
+                0, self.valid.nonzero().flatten(), (-temperature*d).softmax(0))
+        return weights
 
     @torch.no_grad()
     def solve(self, features, apply_h, discover, k=4, tol=1e-7,
@@ -56,8 +87,8 @@ class ReferenceDiscovery(nn.Module):
         discover() supplies a trusted independent reference for this geometry.
         A failed correction leaves the dictionary unchanged.
         """
-        features = self._features(features)
-        key = self._key(features)
+        raw = self._features(features)
+        key = self._key(raw)
         if expansions < 0 or k < 1 or not np.isfinite(tol) or tol < 0 or np.isnan(ceiling):
             raise ValueError("Invalid retrieval or acceptance parameters")
         def accepted(result):
@@ -65,7 +96,7 @@ class ReferenceDiscovery(nn.Module):
 
         candidate = None
         if self.valid.any() and not refresh:
-            weights = self(features)
+            weights = self._address(raw, features)
             slots = weights.masked_fill(~self.valid, -1).topk(min(k, int(self.valid.sum()))).indices
             span = self.states[slots].numpy().T
             result = continue_state(span, apply_h)
@@ -98,6 +129,9 @@ class ReferenceDiscovery(nn.Module):
         write[slot] = 1
         self.memory.write(key, write, erase_gate=1.)
         self.states[slot].copy_(torch.as_tensor(result[1]))
+        self._anchors[slot] = (
+            (features.sites, tuple(a.detach().cpu().clone() for a in features.state.cores))
+            if isinstance(features, ElectronicDensity) else None)
         self.valid[slot] = True
         self.usage.mul_(.95)
         self.usage[slot] = 1
