@@ -2,7 +2,8 @@
 import torch
 
 from ..gyro_dnc import GyroMemory
-from .correlated import ao_to_mo, molecular_terms, reduced_density_matrices, sector_dmrg
+from .correlated import ao_to_mo, molecular_terms, sector_dmrg
+from .streaming_force import stationary_force
 from .device_gaussian import device_integrals
 from .gradients import _lowdin_first_order
 from .mlip import BOHR_PER_ANGSTROM, EV_PER_HARTREE, PERCEN
@@ -55,15 +56,10 @@ class MemoryDMRG(PERCEN):
                                         restart=restart, **self.options)
         if not abs(history[-1]-history[-2]) < self.options['tolerance']:
             raise RuntimeError("DMRG did not converge")
-        # Gamma[P,R,Q,S] = <P+ R+ S Q>. Retain zero-integral channels.
-        one, two = reduced_density_matrices(state)
-        d = torch.einsum('paqa->pq', one.reshape(m,2,m,2))
-        g = torch.einsum('parbqasb->pqrs', two.reshape(*([m,2]*4)))
-        stationary = (h*d).sum() + .5*(v*g).sum()
-        if not abs(float(stationary.detach())-float(e)) < 1e-8:
-            raise RuntimeError("Inconsistent MPS and density matrix energies")
-        total = (stationary + mol.constant)*EV_PER_HARTREE
-        force = -torch.autograd.grad(total, x)[0]
+        total, force = stationary_force(state, h, v, mol.constant, x)
+        if not abs(float(total-mol.constant.detach())-float(e)) < 1e-8:
+            raise RuntimeError("Inconsistent streamed and variational energies")
+        total, force = total*EV_PER_HARTREE, force*EV_PER_HARTREE
         if not torch.isfinite(total) or not torch.isfinite(force).all():
             raise RuntimeError("Nonfinite correlated label")
         self.clock += 1
