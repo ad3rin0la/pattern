@@ -1,4 +1,4 @@
-"""Six-bank PERC operator memory. CPU float64, single species, fixed sector.
+"""Six-bank PERC operator memory. Device-aware float32 or float64, single species, fixed sector.
 
 Learned reads mix only registered channels. Electronic discovery is explicit
 and never mutates the energy surface. No pretrained physical weights.
@@ -15,10 +15,10 @@ class PhysicalBank(nn.Module):
 
     def forward(self, xyz):
         if (xyz.ndim != 2 or xyz.shape[1] != 3 or len(xyz) < 2
-                or xyz.dtype != torch.double or xyz.device.type != 'cpu'
+                or xyz.dtype not in (torch.float32, torch.float64)
                 or not torch.isfinite(xyz).all()):
-            raise ValueError("Expected finite CPU double coordinates (N>=2, 3)")
-        i, j = torch.triu_indices(len(xyz), len(xyz), offset=1)
+            raise ValueError("Expected finite floating coordinates (N>=2, 3)")
+        i, j = torch.triu_indices(len(xyz), len(xyz), offset=1, device=xyz.device)
         return (xyz[i] - xyz[j]).square().sum(-1)
 
 
@@ -78,6 +78,14 @@ class TensorBank(nn.Module):
         return self.right(self.left(reads))
 
 
+class _HostReference(ReferenceDiscovery):
+    """Keep NumPy continuation and complex128 states on CPU even on MPS."""
+
+    def _apply(self, fn, recurse=True):
+        # Parent device/dtype conversions must preserve the host dictionary.
+        return self
+
+
 class OperatorMemory(nn.Module):
     """Use one instance per electronic frame and sector. Keep geometry units fixed."""
 
@@ -91,7 +99,7 @@ class OperatorMemory(nn.Module):
             raise ValueError("Rank must lie between 1 and the basis size")
         self.algebra = AlgebraBank(n)
         self.tensor = TensorBank(n, rank, n + self.algebra.indices.shape[1])
-        self.reference = ReferenceDiscovery(n, dimension, capacity)
+        self.reference = _HostReference(n, dimension, capacity)
         self.controller = nn.Linear(n, n)
         self.keys = GyroMemory(n, n, init_radius=0.)
         self.double()
@@ -129,5 +137,7 @@ class OperatorMemory(nn.Module):
     @torch.no_grad()
     def discover(self, xyz, apply_h, oracle, **options):
         """Pass invariant features to the existing residual-gated electronic solver."""
-        return self.reference.solve(self.features(self.physical(xyz)),
+        features = self.features(self.physical(xyz))
+        # The existing continuation solver uses NumPy and complex128 states.
+        return self.reference.solve(features.cpu().double(),
                                     apply_h, oracle, **options)
