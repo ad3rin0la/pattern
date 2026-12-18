@@ -43,6 +43,16 @@ class PERCMLIP:
     EN and values >=1 select EN. Reference energies must share the ML zero.
     """
 
+    @classmethod
+    def from_many_body(cls, checkpoint, *, ms, adaptive=True):
+        """Load the neutral H/He benchmark. ms denotes twice the spin projection."""
+        import json
+        from .many_body import ManyBody
+        from .spin_teacher import SpinTeacher
+        with open(checkpoint) as src:
+            model = ManyBody(json.load(src), ms=ms)
+        return model.adaptive(SpinTeacher(ms)) if adaptive else cls(model)
+
     def __init__(self, potential, *, reference=None, score=None):
         if (reference is None) != (score is None):
             raise ValueError("supply both reference and score")
