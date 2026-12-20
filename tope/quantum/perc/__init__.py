@@ -237,3 +237,14 @@ from .stokes import (SpaceTimeComplex, CochainTransfer, SharedChannels,
 __all__ += ["SpaceTimeComplex", "CochainTransfer", "SharedChannels", "ScreenedHodge",
             "ConservativeTensorComputer", "adaptive_transfer", "conservative_flux",
             "compressed_response", "strip_green"]
+
+from .correlation_field import (
+    ChargeMPO, ChargeMPS, ElectronicCertificate, CorrelationFieldResult,
+    CorrelationMemory, solve_correlation_field, solve_adaptive_tensor_field,
+    molecular_operator, round_charge_mpo, current_field, hubbard_trajectory,
+    hubbard_step, one_rdm,
+)
+__all__ += ["ChargeMPO", "ChargeMPS", "ElectronicCertificate",
+            "CorrelationFieldResult", "CorrelationMemory", "solve_correlation_field",
+            "solve_adaptive_tensor_field", "molecular_operator", "round_charge_mpo",
+            "current_field", "hubbard_trajectory", "hubbard_step", "one_rdm"]
