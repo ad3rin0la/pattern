@@ -1,0 +1,272 @@
+{
+  "dimers": [
+    {
+      "sites": 2,
+      "sector_dimension": "4",
+      "elapsed_s": 0.01673702600010074,
+      "exact_energy": -0.8284271247461903,
+      "energy": -0.8284271247461905,
+      "residual": 4.3177542613803813e-16,
+      "represented_residual": 4.3177542613803813e-16,
+      "operator_error_bound": 0.0,
+      "norm_defect": 4.440892098500626e-16,
+      "sector": [
+        1,
+        1
+      ],
+      "state_rank": 4,
+      "operator_rank": 6,
+      "state_elements": 32,
+      "operator_elements": 192,
+      "ground_error_bound": 0.0,
+      "eigenpair_converged": true,
+      "ground_certified": true
+    },
+    {
+      "sites": 4,
+      "sector_dimension": "36",
+      "elapsed_s": 0.04865427400000044,
+      "exact_energy": -1.6568542494923806,
+      "energy": -1.6568542494923801,
+      "residual": 5.132807960248483e-16,
+      "represented_residual": 5.132807960248483e-16,
+      "operator_error_bound": 0.0,
+      "norm_defect": 2.220446049250313e-16,
+      "sector": [
+        2,
+        2
+      ],
+      "state_rank": 4,
+      "operator_rank": 6,
+      "state_elements": 64,
+      "operator_elements": 1344,
+      "ground_error_bound": 4.440892098500626e-16,
+      "eigenpair_converged": true,
+      "ground_certified": true
+    },
+    {
+      "sites": 8,
+      "sector_dimension": "4900",
+      "elapsed_s": 0.11767891100021188,
+      "exact_energy": -3.313708498984761,
+      "energy": -3.313708498984762,
+      "residual": 2.0759961433634664e-15,
+      "represented_residual": 2.0759961433634664e-15,
+      "operator_error_bound": 0.0,
+      "norm_defect": 6.661338147750939e-16,
+      "sector": [
+        4,
+        4
+      ],
+      "state_rank": 4,
+      "operator_rank": 6,
+      "state_elements": 128,
+      "operator_elements": 3648,
+      "ground_error_bound": 0.0,
+      "eigenpair_converged": true,
+      "ground_certified": true
+    },
+    {
+      "sites": 16,
+      "sector_dimension": "165636900",
+      "elapsed_s": 0.34615595800005394,
+      "exact_energy": -6.627416997969522,
+      "energy": -6.627416997969534,
+      "residual": 1.1627401561971162e-14,
+      "represented_residual": 1.1627401561971162e-14,
+      "operator_error_bound": 0.0,
+      "norm_defect": 1.7763568394002505e-15,
+      "sector": [
+        8,
+        8
+      ],
+      "state_rank": 4,
+      "operator_rank": 6,
+      "state_elements": 352,
+      "operator_elements": 8256,
+      "ground_error_bound": 0.0,
+      "eigenpair_converged": true,
+      "ground_certified": true
+    },
+    {
+      "sites": 32,
+      "sector_dimension": "361297635242552100",
+      "elapsed_s": 0.802239894999957,
+      "exact_energy": -13.254833995939045,
+      "energy": -13.25483399593907,
+      "residual": 4.009039863553564e-14,
+      "represented_residual": 4.009039863553564e-14,
+      "operator_error_bound": 0.0,
+      "norm_defect": 1.5543122344752192e-15,
+      "sector": [
+        16,
+        16
+      ],
+      "state_rank": 4,
+      "operator_rank": 6,
+      "state_elements": 832,
+      "operator_elements": 17472,
+      "ground_error_bound": 0.0,
+      "eigenpair_converged": true,
+      "ground_certified": true
+    },
+    {
+      "sites": 64,
+      "sector_dimension": "3358511241965567934376258434786405156",
+      "elapsed_s": 1.576396276999958,
+      "exact_energy": -26.50966799187809,
+      "energy": -26.509667991878082,
+      "residual": 4.027436278520998e-14,
+      "represented_residual": 4.027436278520998e-14,
+      "operator_error_bound": 0.0,
+      "norm_defect": 2.220446049250313e-16,
+      "sector": [
+        32,
+        32
+      ],
+      "state_rank": 4,
+      "operator_rank": 6,
+      "state_elements": 2080,
+      "operator_elements": 35904,
+      "ground_error_bound": 7.105427357601002e-15,
+      "eigenpair_converged": true,
+      "ground_certified": true
+    }
+  ],
+  "coupled": [
+    {
+      "sites": 4,
+      "sector_dimension": "36",
+      "exact_energy": -1.953145308684558,
+      "energy": -1.9531453086845514,
+      "residual": 5.498710564753909e-15,
+      "represented_residual": 5.498710564753909e-15,
+      "operator_error_bound": 0.0,
+      "norm_defect": 4.440892098500626e-16,
+      "sector": [
+        2,
+        2
+      ],
+      "state_rank": 16,
+      "operator_rank": 6,
+      "state_elements": 544,
+      "operator_elements": 1344,
+      "ground_error_bound": 6.661338147750939e-15,
+      "eigenpair_converged": true,
+      "ground_certified": true
+    },
+    {
+      "sites": 6,
+      "sector_dimension": "400",
+      "exact_energy": -3.0925653195054057,
+      "energy": -3.092565319505393,
+      "residual": 1.0844816073014307e-12,
+      "represented_residual": 1.0844816073014307e-12,
+      "operator_error_bound": 0.0,
+      "norm_defect": 0.0,
+      "sector": [
+        3,
+        3
+      ],
+      "state_rank": 64,
+      "operator_rank": 6,
+      "state_elements": 8736,
+      "operator_elements": 2496,
+      "ground_error_bound": 1.2878587085651816e-14,
+      "eigenpair_converged": true,
+      "ground_certified": true
+    }
+  ],
+  "hydrogen": {
+    "distance_bohr": 1.4,
+    "basis": "STO-3G",
+    "exact_energy": -1.137275943617065,
+    "initial_operator_rank": 35,
+    "operator_candidates": [
+      {
+        "requested_rank": 1,
+        "actual_rank": 2,
+        "operator_error_bound": 1.9837344674257777,
+        "accepted": false
+      },
+      {
+        "requested_rank": 2,
+        "actual_rank": 4,
+        "operator_error_bound": 1.7087297150876533,
+        "accepted": false
+      },
+      {
+        "requested_rank": 4,
+        "actual_rank": 8,
+        "operator_error_bound": 1.2944894792561956,
+        "accepted": false
+      },
+      {
+        "requested_rank": 8,
+        "actual_rank": 16,
+        "operator_error_bound": 0.022480877957426995,
+        "accepted": false
+      },
+      {
+        "requested_rank": 16,
+        "actual_rank": 32,
+        "operator_error_bound": 0.0,
+        "accepted": true
+      }
+    ],
+    "energy": -1.1372759436170647,
+    "residual": 2.7194799110210365e-16,
+    "represented_residual": 2.7194799110210365e-16,
+    "operator_error_bound": 0.0,
+    "norm_defect": 0.0,
+    "sector": [
+      1,
+      1
+    ],
+    "state_rank": 4,
+    "operator_rank": 32,
+    "state_elements": 32,
+    "operator_elements": 1024,
+    "ground_error_bound": 2.220446049250313e-16,
+    "eigenpair_converged": true,
+    "ground_certified": true
+  },
+  "trajectory": {
+    "steps": 5,
+    "dt": 0.05,
+    "stokes_residual": 4.261157399154669e-12,
+    "rejected_trials": 4,
+    "history": [
+      {
+        "rank_budget": 8,
+        "actual_rank": 8,
+        "continuity_residual": 4.261157399154669e-12,
+        "discarded_weight_sum": 4.876876680270924e-12
+      },
+      {
+        "rank_budget": 16,
+        "actual_rank": 16,
+        "continuity_residual": 1.2975731600306517e-15,
+        "discarded_weight_sum": 0.0
+      },
+      {
+        "rank_budget": 16,
+        "actual_rank": 16,
+        "continuity_residual": 1.4883927423881005e-15,
+        "discarded_weight_sum": 0.0
+      },
+      {
+        "rank_budget": 16,
+        "actual_rank": 16,
+        "continuity_residual": 1.1102230246251565e-15,
+        "discarded_weight_sum": 0.0
+      },
+      {
+        "rank_budget": 16,
+        "actual_rank": 16,
+        "continuity_residual": 7.771561172376096e-16,
+        "discarded_weight_sum": 0.0
+      }
+    ]
+  }
+}
