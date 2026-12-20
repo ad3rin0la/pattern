@@ -37,6 +37,70 @@ class PERCSolver:
     def register(self,name,callback):
         if not name or not callable(callback) or name in self.backends:raise ValueError("invalid backend")
         self.backends[name]=callback
+    def solve_electronic_field(self, operator, occupations, **options):
+        """Joint charge-preserving MPO/MPS rank adaptation with certificates.
+
+        Energy uses the units of the input operator. Returns (state result,
+        operator trial records), not the geometry/force SolverResult. A
+        learned state may be supplied as initial_state; its physical
+        correctness is audited on this operator.
+        """
+        from .correlation_field import solve_adaptive_tensor_field
+        return solve_adaptive_tensor_field(operator, occupations, **options)
+
+    def evolve_electronic_field(self, state, dt, steps, **options):
+        """Hubbard bond-gate dynamics and time-integrated Stokes flux audit."""
+        from .correlation_field import hubbard_trajectory
+        return hubbard_trajectory(state, dt, steps, **options)
+
+    def solve_molecular_field(self, atomic_numbers, positions_bohr, *, charge=0,
+                              spin=0, occupations=None, max_ao=8,
+                              operator_build=None, **options):
+        """Small-molecule correlated tensor-field reference, atomic units.
+
+        Uses native STO-3G integral generation and symmetric orthogonalized
+        AOs, then matrix-free charge-resolved MPS. No forces; full ERI input
+        is limited by max_ao, and a large MPO is separately allocation-capped.
+        spin is N_alpha-N_beta, not total spin. Explicit occupations or a
+        proposed warm state can improve the initial variational chart.
+        """
+        import numpy as np
+        from .integrals import molecular_integrals
+        from .correlation_field import molecular_operator, Q
+
+        if int(charge) != charge or int(spin) != spin:
+            raise ValueError("integer charge and spin projection required")
+        ints = molecular_integrals(atomic_numbers, positions_bohr,
+                                   charge=int(charge), max_ao=max_ao,
+                                   eri_format="dense")
+        to_array = lambda x: x.detach().cpu().numpy()
+        S = to_array(ints.overlap)
+        values, vectors = np.linalg.eigh(S)
+        if np.min(values) <= 1e-10:
+            raise ValueError("linearly dependent AO basis")
+        X = (vectors / np.sqrt(values)) @ vectors.T
+        h = X.T @ to_array(ints.core) @ X
+        eri = np.einsum("pa,qb,rc,sd,pqrs->abcd", X, X, X, X,
+                        to_array(ints.eri), optimize=True)
+        n = len(h)
+        electrons = int(ints.electrons)
+        if (electrons + int(spin)) % 2:
+            raise ValueError("electrons and spin projection are incompatible")
+        nu = (electrons + int(spin)) // 2
+        nd = electrons - nu
+        if not (0 <= nu <= n and 0 <= nd <= n and n >= 2):
+            raise ValueError("invalid electronic sector or fewer than two orbitals")
+        if occupations is None:
+            occupations = [int(i < nu) + 2 * int(i < nd) for i in range(n)]
+        if (len(occupations) != n or any(x not in (0, 1, 2, 3) for x in occupations)
+                or tuple(Q[list(occupations)].sum(axis=0)) != (nu, nd)):
+            raise ValueError("initial occupation sector mismatch")
+        build = dict(operator_build or {})
+        if n > 2:
+            build.setdefault("streaming_rank", 32)
+        operator = molecular_operator(h, eri, constant=float(ints.constant), **build)
+        return self.solve_electronic_field(operator, occupations, **options)
+
     def solve(self,z,R,*,method="auto",forces=True,charge=0,spin=0,
               adaptive_topology=True,tolerances=None,topology_options=None,**options):
         """Unified topology-aware execution; fixed kernels remain audit controls.
