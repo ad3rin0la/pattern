@@ -134,3 +134,16 @@ def test_conservative_force_with_state_response_and_normalization():
     delta=1e-5
     torch.testing.assert_close(f,(energy(r-delta)-energy(r+delta)).reshape(1)/(2*delta),rtol=1e-8,atol=1e-9)
     assert torch.isfinite(torch.autograd.grad(f.sum(),r)[0]).all()
+
+
+def test_temporal_forecast_reuses_certified_cell_channels():
+    a=ket('10').add(ket('01',1j))
+    field=DensityField(range(2),1,memory=OperatorDNC(max_channels=3,max_bond=16))
+    first=field.sample(a,refine=True,time=0.)
+    second=field.sample(a,refine=True,time=1.)
+    assert first.accepted and second.accepted
+    assert second.reused_cells==len(second.cells)
+    torch.testing.assert_close(first.coordinates,second.coordinates)
+    changed=field.sample(ket('10'),refine=True,time=2.)
+    assert changed.reused_cells<len(changed.cells)
+    assert changed.accepted

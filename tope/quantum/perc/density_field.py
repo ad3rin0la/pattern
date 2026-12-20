@@ -227,6 +227,21 @@ class OperatorDNC:
         error=norm(residual)
         return ChannelFit(c,error,len(basis),error<=self.tolerance)
 
+    def reuse(self,key,value,prediction):
+        """Accept a temporal coefficient forecast only with a fresh HS residual.
+
+        Avoid forming the Gram system for an accurate prediction.
+        Forecasts are detached; use read() for differentiable evaluation.
+        """
+        basis=self.bases.get(key,[])
+        if not basis or len(prediction)!=len(basis):
+            return None
+        prediction=prediction.to(value.cores[0].real)
+        error=norm(difference(value,self.reconstruct(key,prediction)))
+        if error<=self.tolerance:
+            return ChannelFit(prediction,error,len(basis),True)
+        return None
+
     def reconstruct(self,key,coefficients):
         basis=self.bases[key]
         if len(coefficients)!=len(basis) or not basis:
@@ -293,6 +308,7 @@ class FieldSample:
     temporal_error: float | None
     prediction_error: float | None
     root_error_bound: float
+    reused_cells: int
 
     @property
     def accepted(self):
@@ -337,10 +353,22 @@ class DensityField:
                 raise ValueError("purification outside required charge sector")
         density=electronic_density(state,self.sites,probes=self.probes)
         cells,fits,rows=[],[],[]
+        reused_cells=0
+        forecast=None
+        if (refine and time is not None and self.temporal.times and
+                self.temporal.version==self.memory.version):
+            forecast=self.temporal.predict(time)
         for cell,_,connected in self.hierarchy.fields(rho):
             charges=[q[cell.start:cell.stop] for q in self.charges]
-            fit=(self.memory.discover(cell.key,connected,charges) if refine
-                 else self.memory.read(cell.key,connected))
+            fit=None
+            if forecast is not None and self.temporal.version==self.memory.version:
+                start=len(cells)*self.memory.max_channels
+                rank=len(self.memory.bases.get(cell.key,[]))
+                fit=self.memory.reuse(cell.key,connected,forecast[start:start+rank])
+                reused_cells+=int(fit is not None)
+            if fit is None:
+                fit=(self.memory.discover(cell.key,connected,charges) if refine
+                     else self.memory.read(cell.key,connected))
             cells.append(cell)
             fits.append(fit)
             rows.append(torch.nn.functional.pad(fit.coefficients,(0,self.memory.max_channels-fit.rank)))
@@ -361,7 +389,7 @@ class DensityField:
                 error+=a+b+a*b
             bounds[cell.key]=error
         return FieldSample(density,tuple(cells),tuple(fits),coordinates,self.memory.version,
-                           temporal_error,prediction_error,bounds[(0,len(self.sites))])
+                           temporal_error,prediction_error,bounds[(0,len(self.sites))],reused_cells)
 
 
 def variational_energy(state,terms,nuclear_energy=0.):

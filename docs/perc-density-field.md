@@ -48,9 +48,7 @@ must be adapted to the new inputs.
 
 JointTemporalModes fits one SVD to a bounded rolling window of padded
 operator/probe coordinates. Its tail is the window Frobenius error, not
-a future-time bound. It resets on dictionary version changes. Predictions
-are compared to the next exact contraction and never substituted into the
-physical state. The window retains coefficient rows, not full states.
+a future-time bound. It resets on dictionary version changes. In refine=True mode a forecast can bypass a new Gram projection only when a fresh contracted residual meets the local tolerance. Failed forecasts fall back to ordinary discovery. The packet reports reused_cells and the difference between the forecast and emitted coefficients. It never substitutes predictions into the physical state. Frozen read mode retains gradients. The window retains coefficient rows, not full states.
 This is joint space/channel/time compression, not a general five-axis TT
 coefficient solver or orbital gauge transport.
 
