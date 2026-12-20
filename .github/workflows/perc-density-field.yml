@@ -1,0 +1,25 @@
+name: PERC shared density field
+on:
+  pull_request:
+    paths:
+      - 'tope/quantum/perc/**'
+      - 'tests/test_perc_density_field.py'
+      - 'tests/test_perc_electronic_density.py'
+      - '.github/workflows/perc-density-field.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  density-field:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install pytest numpy
+      - run: python -m pytest -q tests/test_perc_density_field.py tests/test_perc_electronic_density.py tests/test_gyro_dnc.py

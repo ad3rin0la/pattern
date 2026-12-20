@@ -230,3 +230,8 @@ __all__ += [
 
 from .mlip import PERCMLIP, PERCEN, PERCCCANN
 __all__ += ["PERCMLIP", "PERCEN", "PERCCCANN"]
+
+from .density_field import (DensityField, SpatialHierarchy, OperatorDNC, JointTemporalModes,
+                            purified_density, variational_energy, conservative_force)
+__all__ += ["DensityField", "SpatialHierarchy", "OperatorDNC", "JointTemporalModes",
+            "purified_density", "variational_energy", "conservative_force"]

@@ -82,16 +82,46 @@ class CCANNFeedback:
             reports.append(self._evaluate(current))
         return slot, distances, tuple(reports), density
 
-    def _modal(self, x):
+    def report_field(self, x, field, *, refine=False, time=None):
+        """One CCANN pass over shared operator coordinates and cumulant probes.
+
+        Reserve max_channels columns per tree depth plus explicit probe columns.
+        Return unpooled field coordinates and residuals alongside modal output.
+        """
+        if field.sites != self.orbital_sites:
+            raise ValueError("density field orbital chart mismatch")
+        offset = 5 + len(self.density_anchors) + sum(map(len, self.density_probes))
+        ranks = field.memory.max_channels
+        depth = 1 + max(c.depth for c in field.hierarchy.cells)
+        width = depth*ranks + sum(map(len, field.probes))
+        if self.width < offset+width or any(offset <= c.feature < offset+width for c, _ in self.channels):
+            raise ValueError("reserve modal columns for shared field")
+        if x.shape != self.H.shape:
+            raise ValueError("quantum state/chart mismatch")
+        sample = field.sample(x, refine=refine, time=time)
+        modal, _ = self._modal(x, sample.density if field.probes == self.density_probes else None)
+        for cell, fit in zip(sample.cells, sample.fits):
+            atoms = sorted(set(self.orbital_atoms[cell.start:cell.stop]))
+            start = offset + cell.depth*ranks
+            modal[atoms, start:start+fit.rank] += fit.coefficients.to(modal)/len(atoms)
+        start = offset + depth*ranks
+        values = sample.density.probe_values().to(modal)
+        index = 0
+        for p in field.probes:
+            modal[self.orbital_atoms[p[0]], start+index:start+index+len(p)] += values[index:index+len(p)]
+            index += len(p)
+        return self._evaluate(modal), modal, sample
+
+    def _modal(self, x, density=None):
         if x.shape != self.H.shape:
             raise ValueError('quantum state/chart mismatch')
         vals = self.H.values(x, [o for _, o in self.channels])
         modal = self.positions.new_zeros((self.plan.nsites, self.width))
         for c, o in self.channels:
             modal[c.site, c.feature] += c.scale * vals[o.name]
-        density = None
         if self.orbital_sites:
-            density = electronic_density(x, self.orbital_sites, probes=self.density_probes)
+            if density is None:
+                density = electronic_density(x, self.orbital_sites, probes=self.density_probes)
             atoms = torch.tensor(self.orbital_atoms, device=modal.device)
             values = density.probe_values().to(modal)
             offset = 5
