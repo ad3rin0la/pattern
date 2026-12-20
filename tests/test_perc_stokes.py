@@ -1,6 +1,6 @@
 """Local standalone tests (in Pattern, imports use the native module)."""
 import numpy as np
-import pytest
+import unittest
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
 
@@ -35,8 +35,7 @@ def test_stokes_and_hierarchy():
                       (second.P[1] @ transfer.P[1] @ alpha)))
 
 
-@pytest.mark.parametrize("complex_values", [False, True])
-def test_protected_and_source_conservation(complex_values):
+def check_protected_and_source_conservation(complex_values):
     mesh = SpaceTimeComplex(7, 9)
     d0, d1 = mesh.differentials()
     rng = np.random.default_rng(19)
@@ -56,8 +55,7 @@ def test_protected_and_source_conservation(complex_values):
     assert np.max(np.abs(d1 @ j-d1 @ particular)) < 1e-12
 
 
-@pytest.mark.parametrize("degree", [0, 1, 2])
-def test_screened_green_accuracy(degree):
+def check_screened_green_accuracy(degree):
     mesh = SpaceTimeComplex(8, 11)
     h = mesh.hodge(degree, shift=1)
     rng = np.random.default_rng(29)
@@ -86,8 +84,7 @@ def test_compressed_response_certificate():
     assert np.linalg.norm(approx-exact) <= audit["total_error_bound"]+1e-12
 
 
-@pytest.mark.parametrize("nt", [2, 3, 7, 16, 31])
-def test_strip_hierarchical_schur(nt):
+def check_strip_hierarchical_schur(nt):
     nx = 5
     mesh = SpaceTimeComplex(nx, nt)
     h = mesh.hodge(0, shift=0.7)
@@ -101,7 +98,7 @@ def test_strip_hierarchical_schur(nt):
 
 
 def test_limits():
-    with pytest.raises(ValueError):
+    with np.testing.assert_raises(ValueError):
         SpaceTimeComplex(5, 5).hodge(1, shift=0)
     # No truncation theorem for arbitrary equal-energy independent channels.
     b = SharedChannels.fit([np.eye(32)], np.zeros((32, 0)), 0.1)
@@ -128,3 +125,63 @@ def test_adaptive_topology():
     assert transfer.coarse.nt == 2
     assert max(transfer.defects().values()) < 1e-13
     assert np.max(np.abs(mesh.differentials()[1] @ engine.flux(field))) < 1e-13
+
+
+def test_protected_and_source_conservation_false():
+    check_protected_and_source_conservation(False)
+
+
+def test_protected_and_source_conservation_true():
+    check_protected_and_source_conservation(True)
+
+
+def test_screened_green_accuracy_0():
+    check_screened_green_accuracy(0)
+
+
+def test_screened_green_accuracy_1():
+    check_screened_green_accuracy(1)
+
+
+def test_screened_green_accuracy_2():
+    check_screened_green_accuracy(2)
+
+
+def test_strip_hierarchical_schur_2():
+    check_strip_hierarchical_schur(2)
+
+
+def test_strip_hierarchical_schur_3():
+    check_strip_hierarchical_schur(3)
+
+
+def test_strip_hierarchical_schur_7():
+    check_strip_hierarchical_schur(7)
+
+
+def test_strip_hierarchical_schur_16():
+    check_strip_hierarchical_schur(16)
+
+
+def test_strip_hierarchical_schur_31():
+    check_strip_hierarchical_schur(31)
+
+def test_separator_rank_obstruction():
+    # Off-diagonal temporal Green block rank is exactly spatial width.
+    for width in (4, 8, 16):
+        nt = 6
+        mesh = SpaceTimeComplex(width, nt)
+        a = mesh.hodge(0)
+        right = np.arange(width*nt).reshape(width, nt)[:, nt//2:].ravel()
+        left = np.arange(width*nt).reshape(width, nt)[:, :nt//2].ravel()
+        rhs = np.eye(mesh.sizes[0])[:, right]
+        response, _ = strip_green(width, nt, 1., rhs)
+        assert np.linalg.matrix_rank(response[left], tol=1e-10) == width
+
+
+if __name__ == "__main__":
+    # The same tests are collected by pytest in an installed Pattern checkout.
+    suite = unittest.TestSuite(unittest.FunctionTestCase(fn) for name, fn in
+                               list(globals().items()) if name.startswith("test_"))
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    raise SystemExit(not result.wasSuccessful())
