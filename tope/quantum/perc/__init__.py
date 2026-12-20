@@ -230,3 +230,10 @@ __all__ += [
 
 from .mlip import PERCMLIP, PERCEN, PERCCCANN
 __all__ += ["PERCMLIP", "PERCEN", "PERCCCANN"]
+
+from .stokes import (SpaceTimeComplex, CochainTransfer, SharedChannels,
+                     ScreenedHodge, ConservativeTensorComputer, adaptive_transfer,
+                     conservative_flux, compressed_response, strip_green)
+__all__ += ["SpaceTimeComplex", "CochainTransfer", "SharedChannels", "ScreenedHodge",
+            "ConservativeTensorComputer", "adaptive_transfer", "conservative_flux",
+            "compressed_response", "strip_green"]
