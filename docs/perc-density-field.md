@@ -83,3 +83,113 @@ and the exact one-particle RDM can cost superlinear work/storage. The
 rank cap is enforced by rejection; achieving the required error uniformly
 over molecular size remains a research objective. No GPU or molecular
 performance is asserted.
+
+## Adaptive orbital, topology, learned and spin-resolved extensions
+
+The following options extend the original fixed-chart path. Refinement is
+performed between energy/force evaluations.
+
+### Orbital gauge transport
+
+```python
+from tope.quantum.perc import OrbitalLink, transport_orbitals
+# overlap = C_reference† S_reference,current C_current
+link = OrbitalLink.from_overlap(overlap, tolerance=1e-6)
+sample, receipt = field.sample_in_frame(psi_current, link, refine=True, time=t)
+out, modal, sample = feedback.report_field(psi_current, field, refine=True,
+                                          time=t, frame_link=link)
+```
+
+The polar factor of the cross-overlap is second-quantized by adjacent
+fermionic Givens rotations. The vacuum, single-occupation and double-
+occupation sectors transform respectively by 1, U and det(U).
+Binary electronic modes must be contiguous; non-electronic modes remain
+spectators. Use spin_scalar for interleaved spin partners. Subspace
+singular values must be within tolerance of unity. Changes in active
+subspace require rebuilding the chart. No projection onto a different
+active-space dimension is performed. TT truncation is audited using
+the sum of discarded Frobenius norms scaled by the input state norm.
+Both transport and subspace errors are reported separately from the
+density-field reconstruction bound. The transport is discrete and is
+not differentiated through the force graph.
+
+### Correlation-dependent hierarchy
+
+Choose adaptive_topology=True and optionally max_depth and
+topology_hysteresis when constructing DensityField. The interval tree
+is selected by a greedy search of all admissible contiguous cuts with
+a depth limit. It uses the connected density HS norm weighted by
+interval length as a computational cost proxy, with a small imbalance
+penalty. The candidate must reduce the measured whole-tree objective.
+Unchanged interval/split dictionaries survive topology changes;
+obsolete channels are discarded. The temporal coordinate version
+changes when topology changes. The maximum CCANN layout is fixed by
+field.modal_depth, so the probe offset remains fixed across changes.
+The algorithm does not yet reorder orbitals, optimize unrestricted
+hypergraphs or guarantee the minimum feasible interface rank.
+
+### Learned DNC scheduling
+
+```python
+from tope.quantum.perc import DensityField, OperatorDNC, LearnedRefinement
+policy = LearnedRefinement(hidden=16, replay_capacity=256)
+field = DensityField(orbital_sites, electrons,
+                     memory=OperatorDNC(max_channels=8, max_bond=32),
+                     adaptive_topology=True, controller=policy,
+                     refinement_budget=4)
+optimizer = torch.optim.Adam(policy.parameters(), lr=1e-3)
+packet = field.sample(psi, refine=True)
+if policy.replay:
+    loss = policy.train_step(optimizer)
+```
+
+Each attempted refinement produces a supervised utility target equal
+to observed residual decrease divided by newly retained operator
+parameter count plus one. This is a work proxy, not measured wall time.
+Replay is bounded and contains only feature/utility pairs. The neural
+controller learns priorities under a per-sample cap on new channels;
+untrained priorities use measured residual magnitude. Actual symmetry,
+conditioning, residual and rank audits are independent of the learned
+scores. An exhausted budget may yield an unaccepted sample. Training
+generalization on molecular trajectories has not been established.
+
+### SU(2)-resolved native tree contractions
+
+```python
+result = field.sample_su2(native_su2_model, refine=True, time=t)
+out, modal, result = feedback.report_su2_field(native_su2_model, field,
+                                               refine=True)
+```
+
+The native SU2TreeDMRG reduced intertwiners are expanded locally with
+Clebsch–Gordan coefficients. An ordered spatial-orbital tree is converted
+to a capped spin-orbital TT using open-boundary subtree trains; no full
+configuration vector is formed. The exporter caps local workspace and
+rejects excessive rounding. Discovered operators are independently
+contracted against native SU(2) tree environments, using an exact
+realification for complex MPOs. The result reports the target (N,2S,2M),
+TT export error and native-channel discrepancy. The tree remains the
+spin-protected authoritative state. This uses existing native real CPU
+magnetic environments and reduced parameter blocks; it is not yet a
+fully Wigner–Eckart-reduced or GPU-resident MPO kernel. The export
+requires ordered contiguous spatial orbitals and has no nuclear branch.
+
+### Moving-frame conservative forces
+
+```python
+from tope.quantum.perc import moving_frame_force
+energy, forces, C = moving_frame_force(
+    R, overlap_builder, state_builder, hamiltonian_builder, nuclear_energy,
+    generator_builder=generator_builder)
+```
+
+For positive-definite AO overlap S=L L†, the frame is
+C=L^{-†} exp(K) for optional anti-Hermitian K. The state and live
+Hamiltonian builders receive (R,C). Differentiating the total energy
+through the Cholesky orthogonalization and matrix exponential includes
+AO metric and frame response as well as differentiable state response.
+The builders must supply all geometry-dependent integrals in the graph.
+A stationary variational state may instead be treated with the matching
+stationarity conditions. The routine does not solve the coupled
+orbital-response equations for an arbitrary externally detached state,
+and does not perform production QM/MM integration.

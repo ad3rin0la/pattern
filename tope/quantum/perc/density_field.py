@@ -4,7 +4,7 @@ Vectorized MPO cores have ket/bra occupation pairs as their physical index.
 Only the shared purification is a physical state. Compressed operator fields
 are measured approximations and may not themselves be positive.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import torch
 
@@ -63,7 +63,20 @@ def product(a,b):
     return TensorTrain(a.cores+b.cores)
 
 
+def _match(a,b):
+    dtype=torch.promote_types(a.cores[0].dtype,b.cores[0].dtype)
+    device=a.cores[0].device
+    return (TensorTrain(tuple(c.to(device=device,dtype=dtype) for c in a.cores)),
+            TensorTrain(tuple(c.to(device=device,dtype=dtype) for c in b.cores)))
+
+
+def operator_inner(a,b):
+    a,b=_match(a,b)
+    return inner(a,b)
+
+
 def difference(a,b):
+    a,b=_match(a,b)
     return a.add(scale(b,-1))
 
 
@@ -111,6 +124,7 @@ class Cell:
     start: int
     stop: int
     depth: int
+    split: int | None = None
 
     @property
     def key(self):
@@ -119,14 +133,19 @@ class Cell:
 
 class SpatialHierarchy:
     """Balanced interval tree. Cell ranks are independent and adaptive."""
-    def __init__(self,size):
+    def __init__(self,size,splits=None):
         if size < 1:
             raise ValueError("empty orbital chart")
+        splits = {} if splits is None else splits
         cells = []
+        self.splits = {}
         def visit(a,b,d):
-            cells.append(Cell(a,b,d))
-            if b-a>1:
-                m=(a+b)//2
+            m=splits.get((a,b),(a+b)//2) if b-a>1 else None
+            cells.append(Cell(a,b,d,m))
+            if m is not None:
+                if not a<m<b:
+                    raise ValueError("invalid interval split")
+                self.splits[a,b]=m
                 visit(a,m,d+1)
                 visit(m,b,d+1)
         visit(0,size,0)
@@ -137,17 +156,53 @@ class SpatialHierarchy:
         if op.shape != (4,)*self.size:
             raise ValueError("operator chart mismatch")
         def visit(a,b,rho,d):
-            cell=Cell(a,b,d)
-            if b-a==1:
+            m=self.splits.get((a,b))
+            cell=Cell(a,b,d,m)
+            if m is None:
                 yield cell,rho,rho
                 return
-            m=(a+b)//2
             left=restrict(rho,0,m-a)
             right=restrict(rho,m-a,b-a)
             yield cell,rho,difference(rho,product(left,right))
             yield from visit(a,m,left,d+1)
             yield from visit(m,b,right,d+1)
         yield from visit(0,self.size,op,0)
+
+    def objective(self,op,balance=.02):
+        return sum((cell.stop-cell.start)*norm(c)+balance*abs(2*cell.split-cell.start-cell.stop)/
+                   (cell.stop-cell.start) for cell,_,c in self.fields(op)
+                   if cell.split is not None)
+
+    @classmethod
+    @torch.no_grad()
+    def correlation_tree(cls,op,max_depth,balance=.02):
+        """Search contiguous splits by connected operator HS norm.
+
+        The depth limit bounds imbalance. A final whole-tree objective check
+        is performed by DensityField before changing the active chart.
+        """
+        n=len(op.cores)
+        splits={}
+        def visit(a,b,rho,d):
+            if b-a==1:
+                return
+            remaining=max_depth-d-1
+            if remaining<0:
+                raise ValueError("tree depth cannot represent all orbitals")
+            capacity=2**remaining
+            choices=[]
+            for m in range(max(a+1,b-capacity),min(b-1,a+capacity)+1):
+                l=restrict(rho,0,m-a)
+                r=restrict(rho,m-a,b-a)
+                c=norm(difference(rho,product(l,r)))
+                choices.append(((b-a)*c+balance*abs(2*m-a-b)/(b-a),m,l,r))
+            _,m,l,r=min(choices,key=lambda t:(t[0],t[1]))
+            splits[a,b]=m
+            visit(a,m,l,d+1)
+            visit(m,b,r,d+1)
+        visit(0,n,op,0)
+        return cls(n,splits)
+
 
 
 @dataclass(frozen=True)
@@ -182,20 +237,22 @@ class OperatorDNC:
     def _fit(self,value,basis):
         if not basis:
             return value.cores[0].real.new_empty(0),value
-        gram=torch.stack([torch.stack([inner(a,b).real for b in basis]) for a in basis])
-        rhs=torch.stack([inner(a,value).real for a in basis])
+        gram=torch.stack([torch.stack([operator_inner(a,b).real.to(value.cores[0].real) for b in basis]) for a in basis])
+        rhs=torch.stack([operator_inner(a,value).real.to(value.cores[0].real) for a in basis])
         coefficients=torch.linalg.solve(gram,rhs)
         residual=value
         for c,op in zip(coefficients,basis):
-            residual=residual.add(scale(op,-c))
+            residual=difference(residual,scale(op,c.to(op.cores[0].device)))
         return coefficients,residual
 
     @torch.no_grad()
-    def discover(self,key,value,charges):
+    def discover(self,key,value,charges,max_additions=None):
         basis=self.bases.setdefault(key,[])
         coefficients,residual=self._fit(value,basis)
         error=norm(residual)
-        while error>self.tolerance and len(basis)<self.max_channels:
+        additions=0
+        while (error>self.tolerance and len(basis)<self.max_channels and
+               (max_additions is None or additions<max_additions)):
             candidate,_=scale(residual,1/error).round(self.max_bond,self.tolerance/(4*error))
             candidate=scale(candidate.add(adjoint(candidate)),.5)
             candidate,_=candidate.round(self.max_bond,0.)
@@ -207,7 +264,7 @@ class OperatorDNC:
                 or any(charge_commutator(candidate,q)>self.symmetry_tolerance for q in charges)):
                 break
             trial=basis+[candidate]
-            gram=torch.stack([torch.stack([inner(a,b).real for b in trial]) for a in trial])
+            gram=torch.stack([torch.stack([operator_inner(a,b).real.to(value.cores[0].real) for b in trial]) for a in trial])
             eig=torch.linalg.eigvalsh(gram)
             if eig[0]<=self.conditioning*eig[-1]:
                 break
@@ -217,6 +274,7 @@ class OperatorDNC:
                 break
             basis.append(candidate)
             self.version+=1
+            additions+=1
             coefficients,residual,error=new_coeff,new_residual,new_error
         return ChannelFit(coefficients,error,len(basis),error<=self.tolerance)
 
@@ -246,9 +304,9 @@ class OperatorDNC:
         basis=self.bases[key]
         if len(coefficients)!=len(basis) or not basis:
             raise ValueError("coefficient/basis mismatch")
-        result=scale(basis[0],coefficients[0])
+        result=scale(basis[0],coefficients[0].to(basis[0].cores[0].device))
         for c,op in zip(coefficients[1:],basis[1:]):
-            result=result.add(scale(op,c))
+            result=difference(result,scale(op,-c.to(op.cores[0].device)))
         return result
 
 
@@ -309,6 +367,10 @@ class FieldSample:
     prediction_error: float | None
     root_error_bound: float
     reused_cells: int
+    topology_changed: bool = False
+    refinement_count: int = 0
+    transport_error: float = 0.
+    orbital_subspace_error: float = 0.
 
     @property
     def accepted(self):
@@ -318,14 +380,30 @@ class FieldSample:
 class DensityField:
     """One shared purification, four coupled field hierarchies.
 
-    Charge labels are total N and optional twice-Sz. Current basis must be
-    held fixed across a force evaluation. Higher spatial connected operators
+    Charge labels are total N and optional twice-Sz. Between evaluations,
+    orbital links and audited adaptive intervals may update the chart.
+    The current basis must be held fixed across a force evaluation. Higher spatial connected operators
     carry arbitrary many-body coherence; explicit fermion probes are k=1,2.
     """
     def __init__(self,orbital_sites,electrons,*,spin=None,spin_target=None,
-                 probes=(),memory=None,temporal=None,sector_tolerance=1e-7):
+                 probes=(),memory=None,temporal=None,sector_tolerance=1e-7,
+                 adaptive_topology=False, max_depth=None, controller=None,
+                 refinement_budget=None, topology_hysteresis=1e-6):
         self.sites=tuple(orbital_sites)
         self.hierarchy=SpatialHierarchy(len(self.sites))
+        self.adaptive_topology=adaptive_topology
+        initial_depth=max(c.depth for c in self.hierarchy.cells)
+        self.max_depth=(initial_depth+int(bool(adaptive_topology))) if max_depth is None else max_depth
+        if not isinstance(self.max_depth,int) or self.max_depth<initial_depth:
+            raise ValueError("invalid maximum tree depth")
+        self.modal_depth=self.max_depth+1
+        self.controller=controller
+        if refinement_budget is not None and (not isinstance(refinement_budget,int) or refinement_budget<0):
+            raise ValueError("invalid refinement budget")
+        self.refinement_budget=refinement_budget
+        if not math.isfinite(topology_hysteresis) or topology_hysteresis<0:
+            raise ValueError("invalid topology hysteresis")
+        self.topology_hysteresis=topology_hysteresis
         if not isinstance(electrons,int) or not 0<=electrons<=len(self.sites):
             raise ValueError("invalid electron sector")
         if (self.sites!=tuple(sorted(set(self.sites))) or
@@ -343,6 +421,34 @@ class DensityField:
         self.temporal=temporal if temporal is not None else JointTemporalModes()
         self.sector_tolerance=sector_tolerance
 
+    def sample_su2(self,model,**options):
+        from .density_su2 import sample_su2
+        return sample_su2(self,model,**options)
+
+    def sample_in_frame(self,state,link,*,refine=False,time=None,**transport_options):
+        """Pull a current-frame purification back to the dictionary frame."""
+        from .density_transport import transport_orbitals
+        result=transport_orbitals(state,self.sites,link,**transport_options)
+        sample=self.sample(result.state,refine=refine,time=time)
+        return replace(sample,transport_error=result.error_bound,
+                       orbital_subspace_error=result.subspace_error),result
+
+    @torch.no_grad()
+    def _adapt(self,rho):
+        candidate=SpatialHierarchy.correlation_tree(rho,self.max_depth)
+        if candidate.splits==self.hierarchy.splits:
+            return False
+        if candidate.objective(rho)+self.topology_hysteresis>=self.hierarchy.objective(rho):
+            return False
+        # Reuse unchanged interval/split channels, evict obsolete ones.
+        old={c.key:c.split for c in self.hierarchy.cells}
+        new={c.key:c.split for c in candidate.cells}
+        self.memory.bases={k:v for k,v in self.memory.bases.items()
+                           if k in new and old.get(k)==new[k]}
+        self.memory.version+=1
+        self.hierarchy=candidate
+        return True
+
     def sample(self,state,*,refine=False,time=None):
         if time is not None and (not math.isfinite(time) or
                 (self.temporal.times and time<=self.temporal.times[-1])):
@@ -351,6 +457,7 @@ class DensityField:
         for q,target in zip(self.charges,self.targets):
             if charge_error(state,self.sites,q,target)>self.sector_tolerance:
                 raise ValueError("purification outside required charge sector")
+        topology_changed=self._adapt(rho) if refine and self.adaptive_topology else False
         density=electronic_density(state,self.sites,probes=self.probes)
         cells,fits,rows=[],[],[]
         reused_cells=0
@@ -358,8 +465,9 @@ class DensityField:
         if (refine and time is not None and self.temporal.times and
                 self.temporal.version==self.memory.version):
             forecast=self.temporal.predict(time)
-        for cell,_,connected in self.hierarchy.fields(rho):
-            charges=[q[cell.start:cell.stop] for q in self.charges]
+        values=list(self.hierarchy.fields(rho))
+        pending=[]
+        for cell,_,connected in values:
             fit=None
             if forecast is not None and self.temporal.version==self.memory.version:
                 start=len(cells)*self.memory.max_channels
@@ -367,11 +475,35 @@ class DensityField:
                 fit=self.memory.reuse(cell.key,connected,forecast[start:start+rank])
                 reused_cells+=int(fit is not None)
             if fit is None:
-                fit=(self.memory.discover(cell.key,connected,charges) if refine
-                     else self.memory.read(cell.key,connected))
+                fit=self.memory.read(cell.key,connected)
             cells.append(cell)
             fits.append(fit)
-            rows.append(torch.nn.functional.pad(fit.coefficients,(0,self.memory.max_channels-fit.rank)))
+            if refine and not fit.accepted and fit.rank<self.memory.max_channels:
+                score=(fit.residual if self.controller is None else
+                       self.controller.score(cell,fit,self.memory.max_channels))
+                pending.append((score,len(cells)-1))
+        # Only the learned priority changes; observed errors gate all additions.
+        pending.sort(key=lambda x:(-x[0],x[1]))
+        remaining=self.refinement_budget
+        refinement_count=0
+        for _,i in pending:
+            if remaining==0:
+                break
+            cell,_,connected=values[i]
+            before=fits[i]
+            charges=[q[cell.start:cell.stop] for q in self.charges]
+            after=self.memory.discover(cell.key,connected,charges,max_additions=remaining)
+            added=after.rank-before.rank
+            if remaining is not None:
+                remaining-=added
+            refinement_count+=added
+            fits[i]=after
+            if self.controller is not None:
+                new_ops=self.memory.bases[cell.key][before.rank:]
+                cost=1+sum(op.parameters for op in new_ops)
+                self.controller.observe(cell,before,after,self.memory.max_channels,cost)
+        rows=[torch.nn.functional.pad(f.coefficients,(0,self.memory.max_channels-f.rank))
+              for f in fits]
         coordinates=torch.cat((*rows,density.probe_values()))
         prediction_error=temporal_error=None
         if time is not None:
@@ -384,12 +516,12 @@ class DensityField:
         for cell,fit in reversed(list(zip(cells,fits))):
             error=fit.residual
             if cell.stop-cell.start>1:
-                m=(cell.start+cell.stop)//2
+                m=cell.split
                 a,b=bounds[(cell.start,m)],bounds[(m,cell.stop)]
                 error+=a+b+a*b
             bounds[cell.key]=error
         return FieldSample(density,tuple(cells),tuple(fits),coordinates,self.memory.version,
-                           temporal_error,prediction_error,bounds[(0,len(self.sites))],reused_cells)
+                           temporal_error,prediction_error,bounds[(0,len(self.sites))],reused_cells,topology_changed,refinement_count)
 
 
 def variational_energy(state,terms,nuclear_energy=0.):

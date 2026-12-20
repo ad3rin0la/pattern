@@ -235,3 +235,9 @@ from .density_field import (DensityField, SpatialHierarchy, OperatorDNC, JointTe
                             purified_density, variational_energy, conservative_force)
 __all__ += ["DensityField", "SpatialHierarchy", "OperatorDNC", "JointTemporalModes",
             "purified_density", "variational_energy", "conservative_force"]
+
+from .density_control import LearnedRefinement
+from .density_transport import OrbitalLink, transport_orbitals, orthonormal_frame, moving_frame_force
+from .density_su2 import spin_tree_train, native_operator_expectation, sample_su2
+__all__ += ["LearnedRefinement","OrbitalLink","transport_orbitals","orthonormal_frame",
+            "moving_frame_force","spin_tree_train","native_operator_expectation","sample_su2"]

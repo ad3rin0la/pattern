@@ -147,3 +147,177 @@ def test_temporal_forecast_reuses_certified_cell_channels():
     changed=field.sample(ket('10'),refine=True,time=2.)
     assert changed.reused_cells<len(changed.cells)
     assert changed.accepted
+
+
+def test_orbital_link_exact_fermionic_rotation_and_retrieval():
+    from _field_q.perc.density_transport import OrbitalLink,transport_orbitals
+    gen=torch.Generator().manual_seed(12)
+    U,_=torch.linalg.qr(torch.randn(4,4,dtype=torch.cdouble,generator=gen))
+    link=OrbitalLink.from_overlap(U)
+    state=ket('1100').add(ket('0011',.3j))
+    rotated=transport_orbitals(state,range(4),link)
+    assert rotated.error_bound<1e-8
+    # Exterior-power oracle on the two-electron sector.
+    for ids in itertools.combinations(range(4),2):
+        bits=tuple(int(i in ids) for i in range(4))
+        expected=torch.linalg.det(U[list(ids)][:,[0,1]])+.3j*torch.linalg.det(U[list(ids)][:,[2,3]])
+        torch.testing.assert_close(rotated.state.entry(bits),expected,atol=1e-9,rtol=1e-9)
+    field=DensityField(range(4),2,memory=OperatorDNC(max_channels=4,max_bond=32))
+    a=field.sample(state,refine=True,time=0.)
+    b,receipt=field.sample_in_frame(rotated.state,OrbitalLink.from_overlap(U.mH),
+                                    refine=True,time=1.)
+    assert a.accepted and b.accepted
+    torch.testing.assert_close(a.coordinates,b.coordinates,atol=1e-8,rtol=1e-8)
+    assert b.version==a.version
+    assert b.reused_cells>0
+    with pytest.raises(ValueError,match='subspace'):
+        OrbitalLink.from_overlap(.8*U)
+    with pytest.raises(ValueError,match='compression'):
+        transport_orbitals(state,range(4),link,max_bond=1)
+
+
+def test_adaptive_hierarchy_reroutes_dimer_correlations():
+    dimer=ket('10').add(ket('01'))
+    state=TensorTrain(dimer.cores+dimer.cores+dimer.cores)
+    field=DensityField(range(6),3,adaptive_topology=True,
+                       memory=OperatorDNC(max_channels=4,max_bond=32))
+    rho=purified_density(state,range(6))
+    old=field.hierarchy.objective(rho)
+    sample=field.sample(state,refine=True,time=0.)
+    assert sample.accepted and sample.topology_changed
+    assert sample.cells[0].split in (2,4)
+    assert field.hierarchy.objective(rho)<old
+    assert max(c.depth for c in sample.cells)<field.modal_depth
+    version=sample.version
+    assert not field.sample(state,refine=True,time=1.).topology_changed
+    assert field.memory.version==version
+
+
+def test_learned_controller_uses_bounded_observed_refinement():
+    from _field_q.perc.density_control import LearnedRefinement
+    torch.manual_seed(4)
+    controller=LearnedRefinement(hidden=8,replay_capacity=4)
+    field=DensityField(range(2),1,controller=controller,refinement_budget=1,
+                       memory=OperatorDNC(max_channels=3,max_bond=16))
+    state=ket('10').add(ket('01',1j))
+    first=field.sample(state,refine=True)
+    assert first.refinement_count==1 and not first.accepted
+    opt=torch.optim.Adam(controller.parameters(),lr=.01)
+    losses=[controller.train_step(opt) for _ in range(30)]
+    assert losses[-1]<losses[0]
+    second=field.sample(state,refine=True)
+    third=field.sample(state,refine=True)
+    assert second.refinement_count<=1 and third.refinement_count<=1
+    assert third.accepted and third.root_error_bound<1e-7
+    assert len(controller.replay)<=4 and int(controller.updates)==30
+
+
+def test_moving_frame_force_includes_ao_metric_and_gauge():
+    from _field_q.perc.density_transport import moving_frame_force,orthonormal_frame
+    z=torch.diag(torch.tensor([0.,1.],dtype=torch.double))
+    eye=torch.eye(2,dtype=torch.double)
+    create=torch.tensor([[0.,0.],[1.,0.]],dtype=torch.double)
+    destroy=create.T
+    v=torch.tensor([1.,.5],dtype=torch.double)
+    def overlap(r):
+        return eye+r[0]*torch.tensor([[.2,.1],[.1,.3]],dtype=r.dtype)
+    def ao(r):
+        return torch.diag(torch.stack((r[0],2+r[0]**2)))
+    def generator(r):
+        return r[0]*torch.tensor([[0.,1.],[-1.,0.]],dtype=r.dtype)
+    def state(r,c):
+        x=torch.linalg.solve(c,v)
+        return ket('10',x[0]).add(ket('01',x[1]))
+    def terms(r,c):
+        h=c.T@ao(r)@c
+        return (ProductTerm(h[0,0],(z,eye)),ProductTerm(h[1,1],(eye,z)),
+                ProductTerm(h[0,1],(create,destroy)),ProductTerm(h[1,0],(destroy,create)))
+    def nuclear(r):return r.square().sum()/2
+    def analytic(r):return (v@ao(r)@v)/(v@overlap(r)@v)+nuclear(r)
+    r=torch.tensor([.4],dtype=torch.double,requires_grad=True)
+    e,f,c=moving_frame_force(r,overlap,state,terms,nuclear,generator_builder=generator)
+    torch.testing.assert_close(c.T@overlap(r)@c,eye)
+    torch.testing.assert_close(e,analytic(r))
+    delta=1e-5
+    torch.testing.assert_close(f,((analytic(r-delta)-analytic(r+delta))/(2*delta)).reshape(1),
+                               atol=1e-9,rtol=1e-8)
+    e2,f2,_=moving_frame_force(r,overlap,state,terms,nuclear)
+    torch.testing.assert_close(e,e2)
+    torch.testing.assert_close(f,f2)
+    assert torch.isfinite(torch.autograd.grad(f.sum(),r)[0]).all()
+
+
+@pytest.mark.parametrize('twoS',[0,2])
+def test_native_su2_density_field_contraction(twoS):
+    from _field_q.perc.compression.spin_tree import orbital_site
+    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
+    from _field_q.perc.density_su2 import spin_tree_train,native_operator_expectation
+    model=SU2TreeDMRG([orbital_site()]*2,(0,1),(2,twoS,0),cap=2,seed=3)
+    state,err=spin_tree_train(model)
+    assert err<1e-10
+    field=DensityField(range(4),2,spin=(1,-1,1,-1),spin_target=0,
+                       memory=OperatorDNC(max_channels=3,max_bond=32))
+    result=field.sample_su2(model,refine=True)
+    assert result.sample.accepted and result.target==(2,twoS,0)
+    assert result.channel_error<1e-8
+    # Independent spin-square oracle: (S+S- + S-S+)/2 at M=0.
+    psi=torch.stack([state.entry(b) for b in itertools.product(range(2),repeat=4)])
+    up=torch.zeros(4,4,dtype=psi.dtype)
+    up[2,1]=1
+    ident=torch.eye(4,dtype=psi.dtype)
+    plus=torch.kron(up,ident)+torch.kron(ident,up)
+    s2=(plus@plus.mH+plus.mH@plus)/2
+    torch.testing.assert_close((psi.conj()@(s2@psi)).real,psi.real.new_tensor(twoS*(twoS+2)/4))
+    # Complex global phase in the operator's factors survives grouped MPO contraction.
+    matrix=torch.tensor([[1.,.2j],[-.3j,2.]],dtype=torch.cdouble)
+    op=TensorTrain.product([matrix.flatten(),matrix.flatten()],.7j)
+    target=dense(op)
+    rho=dense(restrict(purified_density(state,range(4)),0,2)).to(target)
+    expected=complex(torch.trace(target@rho))
+    assert native_operator_expectation(model,op)==pytest.approx(expected,abs=1e-9)
+
+
+def test_spin_scalar_frame_and_adaptive_ccann():
+    from _field_q.perc.density_transport import OrbitalLink,transport_orbitals
+    state=ket('1001').add(ket('0110',-1))
+    # Start with real operator memory, then return through a complex gauge.
+    state=TensorTrain(tuple(a.real for a in state.cores))
+    spatial=torch.tensor([[1.,1j],[1j,1.]],dtype=torch.cdouble)/2**.5
+    link=OrbitalLink.spin_scalar(spatial)
+    transported=transport_orbitals(state,range(4),link)
+    field=DensityField(range(4),2,spin=(1,-1,1,-1),spin_target=0,
+        memory=OperatorDNC(max_channels=3,max_bond=32),adaptive_topology=True)
+    class Model:
+        modal=SimpleNamespace(in_features=5+field.modal_depth*3)
+        def __call__(self,*args,modal):return modal.clone()
+    h=SimpleNamespace(shape=state.shape,values=lambda *_:{})
+    bridge=CCANNFeedback(h,Model(),None,torch.zeros(2,3,dtype=torch.double),None,
+        SimpleNamespace(nsites=2),[],[(0,1)]*3,orbital_sites=range(4),orbital_atoms=(0,0,1,1))
+    _,modal,a=bridge.report_field(state,field,refine=True,time=0.)
+    _,modal2,b=bridge.report_field(transported.state,field,refine=True,time=1.,
+                                   frame_link=OrbitalLink.spin_scalar(spatial.mH))
+    assert a.accepted and b.accepted
+    assert a.version==b.version
+    torch.testing.assert_close(modal,modal2,atol=1e-8,rtol=1e-8)
+    assert b.transport_error<1e-8 and b.orbital_subspace_error<1e-8
+
+
+def test_native_su2_right_subtree_and_ccann():
+    from _field_q.perc.compression.spin_tree import orbital_site
+    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
+    from _field_q.perc.density_su2 import spin_tree_train
+    model=SU2TreeDMRG([orbital_site()]*3,(0,(1,2)),(3,1,1),cap=2,seed=11)
+    state,_=spin_tree_train(model)
+    field=DensityField(range(6),3,spin=(1,-1)*3,spin_target=1,
+                       memory=OperatorDNC(max_channels=3,max_bond=32))
+    class Model:
+        modal=SimpleNamespace(in_features=5+field.modal_depth*3)
+        def __call__(self,*args,modal):return modal.clone()
+    h=SimpleNamespace(shape=state.shape,values=lambda *_:{})
+    bridge=CCANNFeedback(h,Model(),None,torch.zeros(3,3,dtype=torch.double),None,
+        SimpleNamespace(nsites=3),[],[(0,1)]*5,orbital_sites=range(6),
+        orbital_atoms=(0,0,1,1,2,2))
+    _,modal,result=bridge.report_su2_field(model,field,refine=True)
+    assert result.sample.accepted and result.channel_error<1e-8
+    assert result.target==(3,1,1) and bridge.calls==1
+    assert torch.isfinite(modal).all()
