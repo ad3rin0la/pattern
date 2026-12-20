@@ -151,8 +151,9 @@ Hodge coarse solver are additional constraints, not consequences of Stokes.
 ## Validation
 
 Run `pytest tests/test_perc_stokes.py` in the installed Pattern environment.
-The local lightweight CPU environment lacked pytest and Torch; all 14 test
-cases were executed directly with the parameterization/exception checks.
+The lightweight CPU environment lacked pytest and Torch; all 15 tests
+passed under the standard-library unittest runner of the same test file,
+including the growing-width separator-rank obstruction.
 Run `python benchmarks/benchmark_perc_stokes.py` in an installed environment.
 The manufactured benchmark (32 exponentially weighted channels) retained 12
 channels at each of 289, 1089, 4225, and 16641 vertices. The screened operator
