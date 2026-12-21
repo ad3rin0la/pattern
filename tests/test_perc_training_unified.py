@@ -13,7 +13,7 @@ def row(**kw):
 def test_units_and_masks():
     r = normalize_record(row(units=dict(energy="hartree", forces="hartree/bohr"),
                              forces=[[1,2,3],[float("nan"),0,0],[0,0,0]]))
-    torch.testing.assert_close(r.targets["energy"], torch.tensor(-1.5 * EV_PER_HARTREE))
+    torch.testing.assert_close(r.targets["energy"], torch.tensor(-1.5 * EV_PER_HARTREE, dtype=torch.float64))
     assert r.masks["forces"].sum() == 8
     pred = {"energy": r.targets["energy"] + 1, "forces": torch.zeros((3,3),dtype=torch.double)}
     loss, parts = supervised_loss(pred, r)
@@ -31,4 +31,4 @@ def test_reject_unknown_units_and_missing_metadata():
     with pytest.raises(ValueError,match="reference context"):
         normalize_record(dict(row(),context=""))
     with pytest.raises(ValueError,match="infinite"):
-        normalize_record(row(energy=float("inf")))
+        normalize_record(dict(row(), energy=float("inf")))
