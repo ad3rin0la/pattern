@@ -248,3 +248,10 @@ __all__ += ["ChargeMPO", "ChargeMPS", "ElectronicCertificate",
             "CorrelationFieldResult", "CorrelationMemory", "solve_correlation_field",
             "solve_adaptive_tensor_field", "molecular_operator", "round_charge_mpo",
             "current_field", "hubbard_trajectory", "hubbard_step", "one_rdm"]
+
+
+from .block_response import ResponseResult, ResponseMemory, solve_block_response, density_sources, transfer_sources
+__all__ += ["ResponseResult", "ResponseMemory", "solve_block_response", "density_sources", "transfer_sources"]
+
+from .density_fitted_blocks import density_fitted_charge_mpo
+__all__ += ["density_fitted_charge_mpo"]

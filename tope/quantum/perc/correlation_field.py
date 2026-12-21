@@ -11,6 +11,11 @@ import math
 import numpy as np
 from scipy.sparse.linalg import LinearOperator, eigsh, ArpackError
 
+try:
+    from .symmetry_blocks import SweepCache, TwoSiteAction, sector_svd, matrix_element, CompiledMPO
+except ImportError:  # standalone reference tests
+    from symmetry_blocks import SweepCache, TwoSiteAction, sector_svd, matrix_element, CompiledMPO
+
 Q = np.array([[0, 0], [1, 0], [0, 1], [1, 1]], dtype=int)
 ID = np.eye(4)
 PARITY = np.diag([1., -1., -1., 1.])
@@ -235,11 +240,7 @@ def _right(env,a,w):
 
 
 def mpo_expectation(state, mpo):
-    env=np.ones((1,1,1),dtype=np.result_type(*state.tensors,*mpo.cores))
-    for a,w in zip(state.tensors,mpo.cores):
-        env=_left(env,a,w)
-    return env.item()
-
+    return matrix_element(state,mpo,state)
 
 def _overlap(a,b,ops=None):
     env=np.ones((1,1),dtype=np.result_type(*a,*b))
@@ -252,12 +253,7 @@ def _overlap(a,b,ops=None):
 
 
 def _apply(mpo,state,max_elements):
-    # Preflight intermediate stored MPS, not full electronic Hilbert space.
-    shapes=[(w.shape[0]*a.shape[0],4,w.shape[1]*a.shape[2]) for w,a in zip(mpo.cores,state.tensors)]
-    if sum(math.prod(s) for s in shapes)>max_elements:
-        raise ValueError("residual tensor storage cap exceeded")
-    return [np.einsum("wxpq,bqj->wbpxj",w,a,optimize=True).reshape(shape)
-            for w,a,shape in zip(mpo.cores,state.tensors,shapes)]
+    return CompiledMPO(mpo).apply(state,max_elements)[0]
 
 
 def _sum_mps(a,b,scale):
@@ -288,15 +284,7 @@ def _split(theta, ql, qr, rank, forward):
     rows=(ql[:,None,:]+Q[None,:,:]).reshape(-1,2)
     cols=(qr[None,:,:]-Q[:,None,:]).reshape(-1,2)
     mat=theta.reshape(dl*4,4*dr)
-    blocks=[]
-    for q in np.unique(rows,axis=0):
-        ii=np.flatnonzero(np.all(rows==q,axis=1))
-        jj=np.flatnonzero(np.all(cols==q,axis=1))
-        if len(jj):
-            u,s,vh=np.linalg.svd(mat[np.ix_(ii,jj)],full_matrices=False)
-            for k,val in enumerate(s):
-                blocks.append((float(val),q,ii,jj,u[:,k],vh[k]))
-    blocks.sort(key=lambda x:x[0],reverse=True)
+    blocks=sector_svd(mat,rows,cols)
     if not blocks or blocks[0][0]==0:
         raise ValueError("zero local state")
     keep=[b for b in blocks[:rank] if b[0]>np.finfo(float).eps*blocks[0][0]]
@@ -359,28 +347,36 @@ def _local(a,b,ql,qr,l,r,w,z,rank,forward,tolerance,max_local):
 
 
 def _sweep(mpo,state,rank,tolerance,max_local):
-    n=mpo.n
+    cache=SweepCache(mpo,state)
     dtype=np.result_type(*state.tensors,*mpo.cores)
-    unit=np.ones((1,1,1),dtype=dtype)
     tail=0.;maximum=0
     for forward in (True,False):
-        left=[None]*(n+1);right=[None]*(n+1)
-        left[0]=right[n]=unit
-        if forward:
-            for i in reversed(range(n)):
-                right[i]=_right(right[i+1],state.tensors[i],mpo.cores[i])
-            schedule=range(n-1)
-        else:
-            for i in range(n):
-                left[i+1]=_left(left[i],state.tensors[i],mpo.cores[i])
-            schedule=range(n-2,-1,-1)
+        schedule=range(mpo.n-1) if forward else range(mpo.n-2,-1,-1)
         for i in schedule:
-            a,b,q,err,dim=_local(*state.tensors[i:i+2],state.charges[i],state.charges[i+2],
-                left[i],right[i+2],*mpo.cores[i:i+2],rank,forward,tolerance,max_local)
+            action=TwoSiteAction(state.charges[i],state.charges[i+2],
+                cache.prefix(i),cache.suffix(i+2),*cache.w[i:i+2],dtype)
+            if not 0<action.size<=max_local:
+                raise ValueError("local symmetry-sector dimension exceeds cap or is empty")
+            theta=np.einsum("apb,bqc->apqc",*state.tensors[i:i+2],optimize=True)
+            rng=np.random.default_rng(71)
+            v0=action.pack(theta)+1e-4*rng.normal(size=action.size)
+            if np.issubdtype(dtype,np.complexfloating):v0=v0+1e-4j*rng.normal(size=action.size)
+            op=LinearOperator((action.size,)*2,matvec=action,dtype=dtype)
+            def tiny():
+                h=np.column_stack([action(v) for v in np.eye(action.size,dtype=dtype)])
+                if not np.allclose(h,h.conj().T,atol=1e-10,rtol=1e-10):
+                    raise ValueError("local Hamiltonian is not Hermitian")
+                return np.linalg.eigh(h)[1][:,0]
+            if action.size<=2:v=tiny()
+            else:
+                try:v=eigsh(op,k=1,which="SA",v0=v0,tol=tolerance)[1][:,0]
+                except ArpackError:
+                    if action.size>64:raise
+                    v=tiny()
+            a,b,q,err=_split(action.unpack(v),state.charges[i],state.charges[i+2],rank,forward)
             state.tensors[i:i+2]=[a,b];state.charges[i+1]=q
-            tail=max(tail,err);maximum=max(maximum,dim)
-            if forward:left[i+1]=_left(left[i],a,mpo.cores[i])
-            else:right[i+1]=_right(right[i+2],b,mpo.cores[i+1])
+            cache.update_pair(i,state)
+            tail=max(tail,err);maximum=max(maximum,action.size)
     return tail,maximum
 
 
@@ -769,14 +765,7 @@ def round_charge_mpo(mpo, max_rank, tolerance=1e-10):
         l,r,_,_=w[i].shape
         mat=w[i].reshape(l,r*16)
         cols=(q[i+1][:,None,:]-dq[None,:,:]).reshape(-1,2)
-        pieces=[]
-        for charge in np.unique(q[i],axis=0):
-            ii=np.flatnonzero(np.all(q[i]==charge,axis=1))
-            jj=np.flatnonzero(np.all(cols==charge,axis=1))
-            if len(jj):
-                a,s,b=np.linalg.svd(mat[np.ix_(ii,jj)],full_matrices=False)
-                pieces.extend((float(val),charge,ii,jj,a[:,j],b[j]) for j,val in enumerate(s))
-        pieces.sort(key=lambda x:x[0],reverse=True)
+        pieces=sector_svd(mat,q[i],cols)
         if not pieces:raise ValueError("empty operator")
         vals=np.array([v[0] for v in pieces]);tails=np.r_[np.cumsum(vals[::-1]**2)[::-1],0.]
         count=max(1,min(max_rank,int(np.flatnonzero(tails<=budget)[0])))
@@ -847,3 +836,4 @@ def add_charge_mpo(a,b,*,max_elements=5_000_000):
             z[x.shape[0]:,x.shape[1]:]=y
         w.append(z)
     return ChargeMPO(tuple(w),tuple(q),a.operator_error_bound+b.operator_error_bound)
+

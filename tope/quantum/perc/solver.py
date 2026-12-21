@@ -48,6 +48,22 @@ class PERCSolver:
         from .correlation_field import solve_adaptive_tensor_field
         return solve_adaptive_tensor_field(operator, occupations, **options)
 
+    def solve_density_fitted_field(self, h, factors, occupations, *,
+                                   operator_build=None, **options):
+        """Correlated charge-block DMRG from real orthonormal orbital factors.
+
+        The operator certificate is relative to supplied factors; caller must
+        separately budget upstream integral fitting error.
+        """
+        from .density_fitted_blocks import density_fitted_charge_mpo
+        op = density_fitted_charge_mpo(h, factors, **dict(operator_build or {}))
+        return self.solve_electronic_field(op, occupations, **options)
+
+    def solve_electronic_block_response(self, operator, state, sources, **options):
+        """Shared charge-MPS static correction vectors; represented-MPO units."""
+        from .block_response import solve_block_response
+        return solve_block_response(operator, state, sources, **options)
+
     def evolve_electronic_field(self, state, dt, steps, **options):
         """Hubbard bond-gate dynamics and time-integrated Stokes flux audit."""
         from .correlation_field import hubbard_trajectory
@@ -678,3 +694,4 @@ def topology_policy(resolutions,scores,*,reference,energy_tol,force_tol):
     if reference is None:raise ValueError("independent energy/force reference required")
     return SmoothResolution(resolutions,[Transition(score,lo,hi) for score,lo,hi in scores],
                             reference=reference,energy_tol=energy_tol,force_tol=force_tol)
+
