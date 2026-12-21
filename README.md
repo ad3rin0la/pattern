@@ -20,6 +20,18 @@ retained as a matched training and audit reference. The field residual certifies
 stationarity, not agreement with electronic reference energies. No pretrained
 weights or molecular scaling results are provided.
 
+## Quantum Poisson fields (wavefunction backend, experimental)
+
+[Quantum field methodology and validation](docs/perc_poisson_quantum.md):
+`PERCSolver.solve_molecular_poisson_field` constructs free-space Gaussian
+Poisson source channels and solves a charge-preserving MPS without assembling
+four-index ERIs. It provides electronic wavefunctions, 1-RDMs, real-space
+density and unscreened electrostatic potentials. Independent dense finite-basis
+FCI comparisons on H2, H2+, HeH+ and H4 pass. Current geometry dispatch supports
+energy only (`method="poisson_quantum", forces=False`); the default basis
+covers H and He, not general molecular or enzyme chemistry. This exact field
+reformulation is separate from the learned nonlinear energy surrogate.
+
 ## PERC-MLIP simulation entry point
 
 Use `PERCMLIP` for isolated neutral molecules. `PERCEN` produces closed-shell
