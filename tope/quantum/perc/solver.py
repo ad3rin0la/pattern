@@ -64,6 +64,18 @@ class PERCSolver:
         from .block_response import solve_block_response
         return solve_block_response(operator, state, sources, **options)
 
+    def solve_dnc_response(self, operator, state, sources, *, engine, frame, **options):
+        """Stateful Transformer/DNC routing with native residual-certified fallback.
+
+        Caller owns the engine and explicitly versions the orbital frame.
+        Returned DNCResponse contains native response and routing diagnostics.
+        No learned memory updates occur on the energy/force path.
+        """
+        from .dnc_transformer import DNCTransformer
+        if not isinstance(engine, DNCTransformer):
+            raise TypeError("engine must be a DNCTransformer")
+        return engine.solve(operator, state, sources, frame=frame, **options)
+
     def evolve_electronic_field(self, state, dt, steps, **options):
         """Hubbard bond-gate dynamics and time-integrated Stokes flux audit."""
         from .correlation_field import hubbard_trajectory
