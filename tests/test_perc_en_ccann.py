@@ -13,15 +13,15 @@ from tope.quantum.perc.electron_nuclear_ccann import ModalChannel, FieldChannel,
 
 D=torch.float64
 
-def fixture():
-    ds=(2,3,3);eye=tuple(torch.eye(d,dtype=D) for d in ds)
+def fixture(levels=3):
+    ds=(2,levels,levels);eye=tuple(torch.eye(d,dtype=D) for d in ds)
     def term(c,**ops):
         a=list(eye)
         for i,o in ops.items():a[int(i[1:])]=o
         return ProductTerm(c,tuple(a))
     Z=torch.diag(torch.tensor([1.,-1.],dtype=D));X=torch.tensor([[0.,1.],[1.,0.]],dtype=D)
-    q=torch.diag(torch.arange(1,3,dtype=D).sqrt(),diagonal=1);q=q+q.T
-    n=torch.diag(torch.arange(3,dtype=D))
+    q=torch.diag(torch.arange(1,levels,dtype=D).sqrt(),diagonal=1);q=q+q.T
+    n=torch.diag(torch.arange(levels,dtype=D))
     terms=(term(.21,s0=Z),term(.17,s1=n),term(.23,s2=n),term(.12,s0=X,s1=q),term(.09,s0=Z,s2=q),term(.025,s1=q,s2=q))
     H=Hamiltonian(terms,1)
     x=TensorTrain.product([torch.eye(d,dtype=torch.complex128)[0] for d in ds])
@@ -88,7 +88,9 @@ def test_native_atg_modal_and_field():
     compare(H,x,obs,channels,report,plan,.5)
 
 def test_rank_adviser_cannot_accept_failed_step():
-    H,x,obs,_,_,_=fixture()
+    # Rank-one input starts with two spare ranks. With three levels both
+    # bonds already saturate their exact limits, so no adviser is eligible.
+    H,x,obs,_,_,_=fixture(levels=4)
     calls=[]
     def adviser(x,caps,scores,eligible,allocation):
         calls.append(tuple(eligible));return (999,)  # invalid suggestion -> baseline

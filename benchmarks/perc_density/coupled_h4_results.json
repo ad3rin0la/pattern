@@ -1,0 +1,34 @@
+{
+  "model": "H4 STO-3G paired CAS(2e,2o) plus two active/virtual orbital rotations",
+  "perturbation": "electronic z-dipole coupling at fixed molecular geometry (nuclear dipole omitted)",
+  "field": 0.005,
+  "frozen_orbitals_energy": -2.0652270412810196,
+  "optimized_energy": -2.0692227590433054,
+  "energy_lowering": 0.0039957177622858,
+  "stationary_residual": 3.484277606308228e-12,
+  "response_residual": 2.672185970663366e-15,
+  "parameter_response": [
+    0.09420924816877244,
+    -0.4339076798063598,
+    1.2361492935003664
+  ],
+  "finite_difference_parameter_response": [
+    0.09420968192550006,
+    -0.43390734419115284,
+    1.2361422540271838
+  ],
+  "neighbor_stationary_residuals": [
+    6.790501935021296e-09,
+    6.745233359009027e-09
+  ],
+  "response_fd_error": 7.060804851736828e-06,
+  "generalized_force": -11.04638816150903,
+  "finite_difference_force": -11.046388168796106,
+  "force_fd_error": 7.287075831641232e-09,
+  "relaxed_field_hessian": -0.942473274309654,
+  "coordinates": [
+    -0.2110691964215405,
+    -0.006797140414846767,
+    -0.19544143591114102
+  ]
+}

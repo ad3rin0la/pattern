@@ -1,0 +1,572 @@
+{
+  "seed": 81,
+  "objective": "global bound aware",
+  "reference": "STO-3G RHF + CASCI, capped TT conversion",
+  "steps": 200,
+  "replay": 75,
+  "initial_loss": 0.8561265729199734,
+  "final_loss": 0.027967673912533648,
+  "rows": [
+    {
+      "name": "H4-0.8",
+      "split": "train",
+      "atoms": 4,
+      "total_electrons": 4,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -2.1675605441340533,
+      "state_discarded_norm": 0.010357924215069862,
+      "rdm_error": 0.020456259819058062,
+      "residual_policy": {
+        "root_error": 0.1605860754289304,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.1560843461462641,
+        "stored_parameters": 2656,
+        "seconds": 0.0716264489999503
+      },
+      "learned_policy": {
+        "root_error": 0.1605860754289304,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.1560843461462641,
+        "stored_parameters": 2656,
+        "seconds": 0.07674720600005003
+      },
+      "bound_policy": {
+        "root_error": 0.1605860754289304,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.1560843461462641,
+        "stored_parameters": 2656,
+        "seconds": 0.06849223999995502
+      }
+    },
+    {
+      "name": "H4-1.5",
+      "split": "train",
+      "atoms": 4,
+      "total_electrons": 4,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -1.9961503255188098,
+      "state_discarded_norm": 0.03401955727968966,
+      "rdm_error": 0.006697652523618383,
+      "residual_policy": {
+        "root_error": 1.1780783768522487,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 1.1321596422375952,
+        "stored_parameters": 64,
+        "seconds": 0.039741248000041196
+      },
+      "learned_policy": {
+        "root_error": 1.1780783768522487,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 1.1321596422375952,
+        "stored_parameters": 64,
+        "seconds": 0.04566121300001669
+      },
+      "bound_policy": {
+        "root_error": 1.1780783768522487,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 1.1321596422375952,
+        "stored_parameters": 64,
+        "seconds": 0.049739904000034585
+      }
+    },
+    {
+      "name": "H6-1.0",
+      "split": "train",
+      "atoms": 6,
+      "total_electrons": 6,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -3.1918492715977003,
+      "state_discarded_norm": 0.04514002857678157,
+      "rdm_error": 0.06980240845677947,
+      "residual_policy": {
+        "root_error": 0.4680022216794427,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.46584609171910685,
+        "stored_parameters": 56,
+        "seconds": 0.038480490000097234
+      },
+      "learned_policy": {
+        "root_error": 0.4680022216794427,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.46584609171910685,
+        "stored_parameters": 56,
+        "seconds": 0.041000102999987575
+      },
+      "bound_policy": {
+        "root_error": 0.4680022216794427,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.46584609171910685,
+        "stored_parameters": 56,
+        "seconds": 0.041600739000045905
+      }
+    },
+    {
+      "name": "H8-1.2",
+      "split": "train",
+      "atoms": 8,
+      "total_electrons": 8,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -4.072150247545287,
+      "state_discarded_norm": 0.07373432637476011,
+      "rdm_error": 0.15549377912678616,
+      "residual_policy": {
+        "root_error": 0.6495604471209897,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.6429352516650754,
+        "stored_parameters": 56,
+        "seconds": 0.039200452000045516
+      },
+      "learned_policy": {
+        "root_error": 0.6495604471209897,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.6429352516650754,
+        "stored_parameters": 56,
+        "seconds": 0.04662405600004149
+      },
+      "bound_policy": {
+        "root_error": 0.6495604471209897,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.6429352516650754,
+        "stored_parameters": 56,
+        "seconds": 0.03981211300003906
+      }
+    },
+    {
+      "name": "water",
+      "split": "train",
+      "atoms": 3,
+      "total_electrons": 10,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -74.97060633130015,
+      "state_discarded_norm": 0.0,
+      "rdm_error": 2.3531842517217833e-15,
+      "residual_policy": {
+        "root_error": 0.11183107814079782,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.11179674497370752,
+        "stored_parameters": 56,
+        "seconds": 0.03374751500007278
+      },
+      "learned_policy": {
+        "root_error": 0.11183107814079782,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.11179674497370752,
+        "stored_parameters": 56,
+        "seconds": 0.037940965999951004
+      },
+      "bound_policy": {
+        "root_error": 0.11183107814079782,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.11179674497370752,
+        "stored_parameters": 56,
+        "seconds": 0.03425966999998309
+      }
+    },
+    {
+      "name": "H6-1.4",
+      "split": "holdout",
+      "atoms": 6,
+      "total_electrons": 6,
+      "active_orbitals": 6,
+      "active_electrons": 6,
+      "casci_energy_hartree": -3.0446002440866984,
+      "state_discarded_norm": 0.18919473245905516,
+      "rdm_error": 0.07176370982797989,
+      "residual_policy": {
+        "root_error": 5.255676139177526,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 3.2192842867113765,
+        "stored_parameters": 40,
+        "seconds": 0.0698224500000606
+      },
+      "learned_policy": {
+        "root_error": 4.917755886631534,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 3.2225504977594492,
+        "stored_parameters": 40,
+        "seconds": 0.07704951200003052
+      },
+      "bound_policy": {
+        "root_error": 4.917755886631534,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 3.2225504977594492,
+        "stored_parameters": 40,
+        "seconds": 0.07203995800000484
+      }
+    },
+    {
+      "name": "H10-1.1",
+      "split": "holdout",
+      "atoms": 10,
+      "total_electrons": 10,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -5.179730519141573,
+      "state_discarded_norm": 0.06800696457596463,
+      "rdm_error": 0.11159257993978154,
+      "residual_policy": {
+        "root_error": 0.559766922719306,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.5557326527884209,
+        "stored_parameters": 48,
+        "seconds": 0.035039199000038934
+      },
+      "learned_policy": {
+        "root_error": 0.559766922719306,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.5557326527884209,
+        "stored_parameters": 48,
+        "seconds": 0.04526066300002185
+      },
+      "bound_policy": {
+        "root_error": 0.559766922719306,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.5557326527884209,
+        "stored_parameters": 48,
+        "seconds": 0.03730543899996519
+      }
+    },
+    {
+      "name": "H12-1.3",
+      "split": "holdout",
+      "atoms": 12,
+      "total_electrons": 12,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -5.909480291428171,
+      "state_discarded_norm": 0.08962654415014172,
+      "rdm_error": 0.19172790449544325,
+      "residual_policy": {
+        "root_error": 0.7163347068894805,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.7067210524647279,
+        "stored_parameters": 48,
+        "seconds": 0.04029494500002784
+      },
+      "learned_policy": {
+        "root_error": 0.7163347068894805,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.7067210524647279,
+        "stored_parameters": 48,
+        "seconds": 0.042650987000001805
+      },
+      "bound_policy": {
+        "root_error": 0.7163347068894805,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.7067210524647279,
+        "stored_parameters": 48,
+        "seconds": 0.0388346019999517
+      }
+    },
+    {
+      "name": "ammonia",
+      "split": "holdout",
+      "atoms": 4,
+      "total_electrons": 10,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -55.460711435541164,
+      "state_discarded_norm": 0.004504984031453419,
+      "rdm_error": 0.0007867774309354498,
+      "residual_policy": {
+        "root_error": 0.031057710874549484,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.030988529364576287,
+        "stored_parameters": 1352,
+        "seconds": 0.05287663700005396
+      },
+      "learned_policy": {
+        "root_error": 0.031057710874549484,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.030988529364576287,
+        "stored_parameters": 1352,
+        "seconds": 0.059486917999947764
+      },
+      "bound_policy": {
+        "root_error": 0.031057710874549484,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.030988529364576287,
+        "stored_parameters": 1352,
+        "seconds": 0.05332234399998015
+      }
+    },
+    {
+      "name": "methane",
+      "split": "holdout",
+      "atoms": 5,
+      "total_electrons": 10,
+      "active_orbitals": 4,
+      "active_electrons": 4,
+      "casci_energy_hartree": -39.735589240599666,
+      "state_discarded_norm": 0.0018885149834163145,
+      "rdm_error": 0.003578880730367082,
+      "residual_policy": {
+        "root_error": 0.10949389074851346,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.10947421682877934,
+        "stored_parameters": 56,
+        "seconds": 0.03372044499997173
+      },
+      "learned_policy": {
+        "root_error": 0.10949389074851346,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.10947421682877934,
+        "stored_parameters": 56,
+        "seconds": 0.039017442000044866
+      },
+      "bound_policy": {
+        "root_error": 0.10949389074851346,
+        "accepted": false,
+        "refinements": 10,
+        "cell_residual_sum": 0.10947421682877934,
+        "stored_parameters": 56,
+        "seconds": 0.0339290820000997
+      }
+    }
+  ],
+  "holdout_mean_root_error": {
+    "residual_policy": 1.3344658740818751,
+    "bound_policy": 1.2668818235726769,
+    "learned_policy": 1.2668818235726769
+  },
+  "weights": {
+    "updates": 200,
+    "network.0.weight": [
+      [
+        0.8970071398021622,
+        0.27329641580581665,
+        0.2284275456579046,
+        -0.9172695330930731
+      ],
+      [
+        0.5691260303061303,
+        -0.2099640965461731,
+        0.6505490074036636,
+        0.18637599459275114
+      ],
+      [
+        0.026736343894637412,
+        -0.058906733989715576,
+        -0.17858523852491373,
+        0.005074146934031699
+      ],
+      [
+        -0.42495045374025864,
+        -0.07988113164901733,
+        -0.44992068515362016,
+        0.9785291623274416
+      ],
+      [
+        0.2188750151637207,
+        0.041193604469299316,
+        0.31365638550455077,
+        0.3969260711697277
+      ],
+      [
+        -0.5343417131019421,
+        -0.26263803243637085,
+        -0.45903233621816003,
+        0.644656704506693
+      ],
+      [
+        0.2855617800178165,
+        0.18977922201156616,
+        0.3188219392898736,
+        -0.8931819744862672
+      ],
+      [
+        0.46431020429390446,
+        0.16568684577941895,
+        0.1388271467017661,
+        -0.3339309942169142
+      ],
+      [
+        -0.6109638672818102,
+        0.007345080375671387,
+        0.2906099370615577,
+        0.118462176755491
+      ],
+      [
+        -0.7308262371420299,
+        -0.3470299243927002,
+        -0.17474488330061896,
+        0.9660084885707865
+      ],
+      [
+        -0.34950186607981576,
+        -0.3866618275642395,
+        0.4556663438461652,
+        0.18979169233055593
+      ],
+      [
+        -0.8172892044882806,
+        -0.4745941162109375,
+        -0.1824687284090459,
+        0.7174209138762891
+      ],
+      [
+        0.16878107031581713,
+        -0.47905856370925903,
+        0.23726171211741476,
+        -0.6721107010176864
+      ],
+      [
+        0.3642181265495504,
+        0.432267963886261,
+        0.10626970324617861,
+        -0.4179241023271009
+      ],
+      [
+        -0.27331712239233674,
+        -0.3086084723472595,
+        -0.25969446157097187,
+        0.6382960700534066
+      ],
+      [
+        0.344809351104285,
+        -0.3101919889450073,
+        0.18730343470584546,
+        0.21567855685941115
+      ],
+      [
+        -0.5622603391736805,
+        -0.33867859840393066,
+        -0.3448645324553688,
+        0.8120982200228248
+      ],
+      [
+        -0.5336276857115216,
+        -0.48309803009033203,
+        -0.42902706819616526,
+        0.5114263310748192
+      ],
+      [
+        0.07913983745003332,
+        0.24552756547927856,
+        -0.042451285738252194,
+        0.2259999092565423
+      ],
+      [
+        0.9184427088467106,
+        -0.2429446578025818,
+        0.14530628121760114,
+        -1.0641835231404722
+      ],
+      [
+        -0.36076474249925505,
+        0.09496420621871948,
+        -0.19602861977808145,
+        0.31602622530575963
+      ],
+      [
+        -0.16052387632567855,
+        0.23398464918136597,
+        0.4386351602574431,
+        -0.43275772120485556
+      ],
+      [
+        0.10481787437218666,
+        -0.18192428350448608,
+        -0.3580339549303503,
+        -0.16182452194699
+      ],
+      [
+        0.2449419038748431,
+        -0.16156351566314697,
+        0.29852190113217336,
+        0.40983086037246025
+      ]
+    ],
+    "network.0.bias": [
+      -0.027430250388145668,
+      0.12296448687666894,
+      -0.2637591606806092,
+      0.30213562715706305,
+      0.20177929448328774,
+      0.49140095816403817,
+      -0.0258230514803488,
+      0.024709784809968677,
+      0.15105107612192295,
+      -0.1501613186248585,
+      -0.06535840508748283,
+      -0.000952037176287214,
+      0.08090978492505096,
+      -0.13904823143288003,
+      -0.03926314984398819,
+      0.258889353020877,
+      0.2042590938748296,
+      0.5160639905381306,
+      -0.20380618777343057,
+      0.19322173875640525,
+      0.3797249698349939,
+      -0.01741862933155832,
+      -0.2853890890292243,
+      0.33733408100247964
+    ],
+    "network.2.weight": [
+      [
+        -0.3716181937601071,
+        0.23715590403667333,
+        0.021743504755293276,
+        0.4397479694630765,
+        0.0340572753040019,
+        0.38149730711932156,
+        -0.48148755583922553,
+        -0.08652934991375692,
+        0.023565977877508658,
+        0.356070484831374,
+        -0.03409194198590182,
+        0.21165969475619928,
+        -0.21305987075692034,
+        -0.20025465852289115,
+        0.7386097258706357,
+        0.3741319787515961,
+        0.3647067725158766,
+        0.4398251852347844,
+        0.04720997339789795,
+        -0.24074082736380747,
+        0.4501983276848453,
+        -0.14422326465366728,
+        -0.264882141926915,
+        0.3722476369238505
+      ]
+    ],
+    "network.2.bias": [
+      0.2892158332330409
+    ]
+  }
+}
