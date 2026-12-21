@@ -115,4 +115,6 @@ def supervised_loss(predictions, record, weights=None):
     if not isinstance(record, TrainingRecord):
         record = normalize_record(record)
     weights = {"energy": 1.0, "forces": 1.0} if weights is None else weights
-    # Delegate to the canonical masked objective after selecting only finite labels.\n    # The existing masked_loss uses finite-target masks and excludes NaNs.\n    return masked_loss(predictions, record.targets, weights)
+    # Delegate to the canonical masked objective after selecting only finite labels.
+    # The existing masked_loss uses finite-target masks and excludes NaNs.
+    return masked_loss(predictions, record.targets, weights)
