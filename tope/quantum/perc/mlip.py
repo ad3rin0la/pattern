@@ -12,9 +12,19 @@ ACCELERATION = 0.009648533215665
 class PERCEN:
     """Closed-shell native RHF teacher. Override __call__ for other references."""
 
+    def __init__(self, *, global_engine=None, fixed_pivots=None, **integral_options):
+        self.global_engine = global_engine
+        if global_engine is None:
+            if fixed_pivots is not None or integral_options:
+                raise ValueError("factor options require a global engine")
+            self.integral_options = {}
+        else:
+            self.integral_options = global_engine.reference_options(fixed_pivots, **integral_options)
+
     def __call__(self, z, r):
         result, force, _ = rhf_analytic_forces(
-            z.tolist(), r.detach().cpu().double().numpy() * BOHR_PER_ANGSTROM)
+            z.tolist(), r.detach().cpu().double().numpy() * BOHR_PER_ANGSTROM,
+            **self.integral_options)
         return (result.energy.detach().to(r) * EV_PER_HARTREE,
                 force.to(r) * (EV_PER_HARTREE * BOHR_PER_ANGSTROM))
 
@@ -27,7 +37,22 @@ class PERCEN:
 class PERCCCANN(PhysicalCCANN):
     """PhysicalCCANN with inherited geometry-dependent expert routing."""
 
+    def __init__(self, *args, global_field=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.global_field = global_field
+
+    def forward(self, z, positions, cells=None, **kwargs):
+        if self.global_field is not None:
+            if cells is not None or kwargs:
+                raise ValueError("global-only chart does not support explicit cells or fidelity options")
+            return self.global_field(z, positions)
+        if cells is None:
+            raise ValueError("local CCANN requires candidate cells")
+        return super().forward(z, positions, cells, **kwargs)
+
     def predict(self, z, r, *, training=False):
+        if self.global_field is not None:
+            return self.global_field.predict(z, r, training=training)
         return self.energy_forces(z, r, pair_candidates(len(z)), create_graph=training)
 
     def predict_frozen_weights(self, z, r, weights, *, training=False):
