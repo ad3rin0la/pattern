@@ -11,13 +11,15 @@ import math
 import torch
 
 from .electron_nuclear import TensorTrain, inner, norm, scale
-from .density_field import purified_density, restrict, adjoint
+from .density_field import purified_density, restrict, adjoint, operator_inner
+from .orbital_ordering import permute_orbitals
+from .reduced_spin import reduced_expectation
 
 
 def _audit_tree(model):
-    if tuple(model.order)!=tuple(range(len(model.sites))) or any(
+    if sorted(model.order)!=list(range(len(model.sites))) or any(
         s.irreps!=((0,0),(1,1),(2,0)) or not s.fermion for s in model.sites):
-        raise ValueError("ordered spatial-orbital SU(2) tree required")
+        raise ValueError("spatial-orbital SU(2) tree required")
 
 
 @torch.no_grad()
@@ -68,6 +70,13 @@ def spin_tree_train(model,*,max_bond=128,max_elements=2_000_000,tolerance=1e-10)
     state,error=state.round(max_bond,tolerance)
     if error>tolerance:
         raise ValueError("SU(2) export exceeds requested error")
+    order=tuple(2*i+j for i in model.order for j in range(2))
+    inverse=tuple(order.index(i) for i in range(len(order)))
+    if inverse!=tuple(range(len(order))):
+        result=permute_orbitals(state,range(len(order)),inverse,max_bond=max_bond,
+                                tolerance=max(0.,tolerance-error))
+        state=result.state
+        error+=result.error_bound
     return state,error
 
 
@@ -87,11 +96,14 @@ def _real_mpo(cores,imaginary):
     return SimpleNamespace(cores=tuple(out))
 
 
-def native_operator_expectation(model,op,start=0):
-    """Contract a vectorized spin-orbital operator with native SU(2) environments.
+def native_operator_expectation(model,op,start=0,*,orbital_order=None,
+                                reduced=True,max_bond=128,tolerance=1e-10):
+    """Native SU(2) contraction for a possibly reordered operator support.
 
-    The contiguous operator support is padded with identities and grouped into
-    spatial orbitals. Complex operators use two real MPO contractions.
+    Pad an MPO in the field chart, then conjugate by graded permutations to
+    native tree leaf order. Reduced Wigner--Eckart environments are default.
+    The original magnetic implementation remains an independent audit path
+    on an ordered tree.
     """
     _audit_tree(model)
     size=2*len(model.sites)
@@ -99,11 +111,24 @@ def native_operator_expectation(model,op,start=0):
         raise ValueError("invalid spin-orbital operator support")
     eye=torch.eye(2,dtype=op.cores[0].dtype,device=op.cores[0].device).reshape(1,4,1)
     cores=(eye,)*start+op.cores+(eye,)*(size-start-len(op.cores))
+    source=tuple(range(size)) if orbital_order is None else tuple(orbital_order)
+    if sorted(source)!=list(range(size)):
+        raise ValueError("invalid operator orbital order")
+    target=tuple(2*i+j for i in model.order for j in range(2))
+    order=tuple(source.index(i) for i in target)
+    if order!=tuple(range(size)):
+        result=permute_orbitals(TensorTrain(cores),range(size),order,operator=True,
+                                max_bond=max_bond,tolerance=tolerance)
+        cores=result.state.cores
     paired=[]
     for a,b in zip(cores[::2],cores[1::2]):
         l,r=a.shape[0],b.shape[-1]
         p=torch.einsum("aijb,bklc->aikjlc",a.reshape(l,2,2,-1),b.reshape(-1,2,2,r))
         paired.append(p.reshape(l,4,4,r).permute(0,3,1,2))
+    if reduced:
+        return complex(reduced_expectation(model,paired))
+    if target!=tuple(range(size)):
+        raise ValueError("magnetic MPO audit requires ordered tree")
     real=model.expectation(_real_mpo(paired,False))
     imag=model.expectation(_real_mpo(paired,True))
     return complex(real,imag)
@@ -118,7 +143,7 @@ class SU2FieldResult:
 
 
 @torch.no_grad()
-def sample_su2(field,model,*,refine=False,time=None,max_bond=128,
+def sample_su2(field,model,*,refine=False,time=None,orbital_order=None,max_bond=128,
                max_elements=2_000_000,tolerance=1e-10):
     """Read a symmetry-protected native spin state through shared field memory."""
     _audit_tree(model)
@@ -130,17 +155,21 @@ def sample_su2(field,model,*,refine=False,time=None,max_bond=128,
         raise ValueError("SU(2) field spin projection mismatch")
     state,error=spin_tree_train(model,max_bond=max_bond,max_elements=max_elements,
                                tolerance=tolerance)
-    sample=field.sample(state,refine=refine,time=time)
-    rho=purified_density(state,field.sites)
+    sample=field.sample(state,refine=refine,time=time,orbital_order=orbital_order)
+    order=sample.orbital_order or tuple(range(n))
+    chart=state if order==tuple(range(n)) else permute_orbitals(
+        state,field.sites,order,max_bond=field.permutation_bond,
+        tolerance=field.permutation_tolerance).state
+    rho=purified_density(chart,field.sites)
     maximum=0.
     for cell in sample.cells:
         marginal=restrict(rho,cell.start,cell.stop)
         for op in field.memory.bases.get(cell.key,()):
-            physical=native_operator_expectation(model,adjoint(op),cell.start)
-            expected=complex(inner(op,marginal))
+            physical=native_operator_expectation(model,adjoint(op),cell.start,orbital_order=order)
+            expected=complex(operator_inner(op,marginal))
             maximum=max(maximum,abs(physical-expected))
     # Normalized pure-state trace distance <= 4*unnormalized rounding error.
     # Channels have HS norm one, hence operator norm <= one.
-    if maximum>4*error+max(tolerance,1e-8):
+    if maximum>4*(error+sample.permutation_error)+max(tolerance,1e-8):
         raise ValueError("native SU(2) operator audit failed")
     return SU2FieldResult(sample,error,maximum,tuple(model.target))

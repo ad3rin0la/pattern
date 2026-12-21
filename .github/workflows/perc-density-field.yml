@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tope/quantum/perc/**'
+      - 'benchmarks/perc_density/**'
       - 'tests/test_perc_density_field.py'
       - 'tests/test_perc_electronic_density.py'
       - '.github/workflows/perc-density-field.yml'
@@ -21,5 +22,29 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: python -m pip install pytest pytest-cov numpy
+      - run: python -m pip install pytest pytest-cov numpy sympy
       - run: python -m pytest -q tests/test_perc_density_field.py tests/test_perc_electronic_density.py tests/test_gyro_dnc.py
+  molecular-benchmarks:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install pyscf sympy
+      - run: python benchmarks/perc_density/train_controller.py --output /tmp/controller_results.json
+      - run: python benchmarks/perc_density/coupled_h4.py --output /tmp/coupled_h4_results.json
+      - run: |
+          python - <<'PYBENCH'
+          import json
+          a=json.load(open('/tmp/controller_results.json'))
+          b=json.load(open('/tmp/coupled_h4_results.json'))
+          assert a['replay'] > 20 and a['final_loss'] < a['initial_loss']
+          assert b['energy_lowering'] > 0
+          assert b['stationary_residual'] < 1e-8 and b['response_residual'] < 1e-8
+          assert b['response_fd_error'] < 2e-4 and b['force_fd_error'] < 1e-6
+          PYBENCH

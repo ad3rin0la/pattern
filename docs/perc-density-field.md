@@ -193,3 +193,131 @@ A stationary variational state may instead be treated with the matching
 stationarity conditions. The routine does not solve the coupled
 orbital-response equations for an arbitrary externally detached state,
 and does not perform production QM/MM integration.
+
+## Unrestricted orbital charts and coupled reduced dynamics
+
+The following extensions supersede the ordering, contraction, training and
+orbital-response limitations noted above.
+
+### Graded orbital permutations
+
+```python
+from tope.quantum.perc import DensityField, permute_orbitals
+field = DensityField(sites, electrons, adaptive_topology=True,
+                     adaptive_order=True, permutation_bond=128)
+packet = field.sample(psi, refine=True)
+# Explicit permutation of labels: any bijection is admissible.
+packet = field.sample(psi, refine=True, orbital_order=tuple(reversed(range(len(sites)))))
+```
+
+A permutation is applied as adjacent graded swaps. Occupied/occupied swaps
+carry a minus sign. MPO conjugation applies both ket and bra signs.
+Non-electronic sites may have different dimensions and retain their positions.
+TT rounding has a relative norm error budget. A frozen differentiable chart
+uses exact linear splits under a bond cap rather than differentiating an SVD
+with potentially degenerate singular values. The returned gamma, Gamma and
+probes use the original frame. Spatial operators and CCANN routing use the
+explicit orbital labels in the active chart. A chart change invalidates old
+cell dictionaries and temporal coordinates. Automatic ordering uses spectral
+seriation plus unrestricted pair swaps on the affinity |gamma_ij|^2. This is a
+heuristic, not guaranteed optimal, and need not see correlations visible only
+at higher cumulant order. Exact permutations can require large bonds; the
+implementation rejects requests outside tolerance.
+
+### Wigner–Eckart-reduced tree environments
+
+```python
+from tope.quantum.perc import reduced_expectation, reduced_sweep
+value = reduced_expectation(model, spatial_mpo_cores)
+history = reduced_sweep(model, spatial_mpo_cores, sweeps=4,
+                        max_local_parameters=128)
+```
+
+The internal environment carries reduced multiplicity, MPO virtual and
+irreducible tensor-operator rank/component indices, not state magnetic
+indices. Leaf projection uses local Clebsch–Gordan coefficients; internal
+coupling uses cached Wigner 9j coefficients. In the convention where matrix
+elements are a single CG times a reduced element, the recoupling prefactor is
+sqrt((2j+1)(2K+1)(2a'+1)(2b'+1)). General complex operators retain their
+irreducible components; scalar operators do not require a magnetic
+environment. The root contracts the chosen magnetic projection only at the
+end. The previous magnetic contraction remains an independent audit route.
+The native tree may use any leaf permutation. Field sampling grades both the
+state and operator chart transformations.
+
+Reduced sweeps optimize one node at a time by exact local Hessians of the
+quadratic reduced energy and norm, with a capped local generalized Ritz solve.
+This is a real variational manifold even for complex Hermitian operators.
+It is a reference kernel, not yet batched GPU DMRG or a large-node
+matrix-free eigensolver. Workspace caps reject large blocks.
+
+### Learned molecular refinement controller
+
+```python
+from tope.quantum.perc import BoundAwareRefinement
+policy = BoundAwareRefinement(hidden=24, replay_capacity=512)
+# Pass policy into DensityField(controller=policy, refinement_budget=10).
+# Collect measured attempts, then policy.train_rank_step(optimizer).
+```
+
+The learned predictor estimates the fractional residual reduction per added
+channel. Scheduling multiplies that estimate (with a conservative heuristic
+floor) by the current residual and the sensitivity of the *whole* recursive
+reconstruction bound. The bound sensitivity is recomputed after each attempt.
+Operator admission remains independent of the predictor. Training never
+stores reference wavefunctions in DNC replay.
+
+Reproduce the small molecular active-space experiment with PySCF:
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python benchmarks/perc_density/train_controller.py
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python benchmarks/perc_density/train_controller.py --local-utility --output benchmarks/perc_density/controller_local_utility_results.json
+```
+
+RHF/STO-3G CASCI references cover hydrogen chains, water, ammonia and methane.
+Training and holdout geometries are separated, and active spaces contain 4–6
+spatial orbitals. The reference is truncated using a particle- and
+spin-projection-resolved TT-SVD (bond cap 8). The included JSON files record
+reference energies, RDM discrepancies, truncation, actual measured channel
+counts, errors, timings, network weights and holdout comparisons. At a budget
+of ten added channels, the original learned local-utility objective worsened
+the holdout reconstruction bound relative to residual scheduling. The revised
+global-bound policy reduces it by about 5%, with no additional gain from the
+learned model over its untrained physical heuristic in this experiment.
+All these tight-cap evaluations remain outside the acceptance tolerance.
+This is not a claim of production-scale training, trajectory transfer,
+uniform rank, or a runtime speedup.
+
+### Coupled orbital-response optimization
+
+```python
+from tope.quantum.perc import optimize_coupled, coupled_response, molecular_energy_builder
+# E(R, x, kappa) is the same differentiable physical energy for both steps.
+solution = optimize_coupled(E, R, electronic_coordinates, orbital_coordinates)
+response = coupled_response(E, R, solution)
+```
+
+Use independent real, gauge-fixed electronic and orbital coordinates q=(x,kappa).
+The optimizer solves the joint stationary equations by damped Newton HVPs,
+with a trust radius and backtracking. The physical response uses the
+undamped Hessian and mixed derivatives of the same scalar energy:
+dq/dR = -H_qq^{-1} H_qR. The relaxed Hessian is
+H_RR - H_Rq H_qq^{-1} H_qR, and the force is -E_R at stationarity.
+The small-chart curvature audit rejects singular or unstable stationary
+solutions; larger charts have directional CG curvature and residual checks,
+not a global stability certificate. The molecular builder constructs the
+orthonormal AO frame from the differentiable overlap and generator, and
+evaluates a live normalized tensor-train energy. It requires external
+differentiable integral/state builders.
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python benchmarks/perc_density/coupled_h4.py
+```
+
+The ab initio H4 test uses a frozen core, paired CAS(2e,2o) variational ansatz,
+and two nonredundant active/virtual rotations. Perturbation couples only the
+electronic z dipole at fixed geometry. Coupling lowers the energy by 0.003996
+hartree. The joint stationary and linear-response residuals are approximately
+3.5e-12 and 2.7e-15. Reoptimization on both perturbed branches gives a parameter
+response error of 7.1e-6 and generalized force error of 7.3e-9. This validates
+the coupled response prototype; it is not full CASSCF, nor a nuclear-force
+or production QM/MM molecular dynamics validation.

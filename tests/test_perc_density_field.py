@@ -321,3 +321,146 @@ def test_native_su2_right_subtree_and_ccann():
     assert result.sample.accepted and result.channel_error<1e-8
     assert result.target==(3,1,1) and bridge.calls==1
     assert torch.isfinite(modal).all()
+
+
+def test_arbitrary_fermionic_permutation_spectator_and_inverse():
+    from _field_q.perc.orbital_ordering import permute_orbitals
+    # Electron modes 0,2,3; middle spectator has three levels.
+    basis=torch.eye(2,dtype=torch.cdouble)
+    vib=torch.eye(3,dtype=torch.cdouble)
+    a=TensorTrain.product((basis[1],vib[2],basis[0],basis[1]))
+    b=TensorTrain.product((basis[0],vib[1],basis[1],basis[1]),.3j)
+    state=a.add(b);sites=(0,2,3);order=(2,0,1)
+    receipt=permute_orbitals(state,sites,order)
+    for bits in itertools.product(range(2),range(3),range(2),range(2)):
+        old=[bits[i] for i in sites]
+        sign=(-1)**sum(old[order[i]]*old[order[j]] for i in range(3) for j in range(i+1,3)
+                       if order[i]>order[j])
+        new=list(bits)
+        for i,label in zip(sites,order):new[i]=old[label]
+        torch.testing.assert_close(receipt.state.entry(new),sign*state.entry(bits),
+                                   atol=1e-9,rtol=1e-9)
+    inv=tuple(order.index(i) for i in range(3))
+    recovered=permute_orbitals(receipt.state,sites,inv).state
+    torch.testing.assert_close(purified_density(state,sites).entry((0,3,3)),
+                               purified_density(recovered,sites).entry((0,3,3)))
+
+
+def test_unrestricted_adaptive_orbital_reordering():
+    from _field_q.perc.orbital_ordering import ordering_cost
+    # Two entangled pairs cross the original interval split: (0,2),(1,3).
+    a=ket('1100').add(ket('1001')).add(ket('0110',-1)).add(ket('0011'))
+    field=DensityField(range(4),2,adaptive_order=True,adaptive_topology=True,
+                       memory=OperatorDNC(max_channels=3,max_bond=32))
+    s=field.sample(a,refine=True,time=0.)
+    affinity=s.density.gamma.abs().square()
+    assert s.accepted and s.orbital_order!=tuple(range(4))
+    assert ordering_cost(affinity,s.orbital_order)<ordering_cost(affinity,range(4))
+    b=field.sample(a,refine=True,time=1.,orbital_order=(3,2,1,0))
+    assert b.topology_changed and b.version>s.version
+    assert b.accepted and b.permutation_error<1e-8
+    torch.testing.assert_close(s.density.gamma,b.density.gamma)
+
+
+def test_reduced_wigner_matches_magnetic_for_general_complex_mpo():
+    from _field_q.perc.compression.spin_tree import orbital_site
+    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
+    from _field_q.perc.density_su2 import native_operator_expectation
+    model=SU2TreeDMRG([orbital_site()]*3,(0,(1,2)),(3,1,1),cap=2,seed=10)
+    gen=torch.Generator().manual_seed(15)
+    op=TensorTrain(tuple(torch.randn(l,4,r,dtype=torch.cdouble,generator=gen)
+                         for l,r in [(1,2),(2,2),(2,2),(2,2),(2,2),(2,1)]))
+    a=native_operator_expectation(model,op)
+    b=native_operator_expectation(model,op,reduced=False)
+    assert a==pytest.approx(b,abs=1e-9,rel=1e-9)
+
+
+def test_native_reduced_spin_with_noncontiguous_orbitals():
+    from _field_q.perc.compression.spin_tree import orbital_site
+    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
+    from _field_q.perc.density_su2 import native_operator_expectation,spin_tree_train
+    model=SU2TreeDMRG([orbital_site()]*3,((2,0),1),(3,1,1),cap=2,seed=10)
+    state,_=spin_tree_train(model,max_bond=128)
+    gen=torch.Generator().manual_seed(7)
+    matrix=torch.randn(2,2,dtype=torch.cdouble,generator=gen)
+    op=TensorTrain.product([matrix.flatten(),matrix.flatten()])
+    rho=dense(restrict(purified_density(state,range(6)),2,4)).to(matrix)
+    assert native_operator_expectation(model,op,2)==pytest.approx(complex(torch.trace(dense(op)@rho)),abs=1e-8)
+    field=DensityField(range(6),3,spin=(1,-1)*3,spin_target=1,
+                       memory=OperatorDNC(max_channels=3,max_bond=32))
+    result=field.sample_su2(model,refine=True,orbital_order=(5,0,4,1,3,2))
+    assert result.sample.accepted and result.channel_error<1e-8
+
+
+def test_coupled_stationary_response_and_relaxed_hessian():
+    from _field_q.perc.coupled_response import optimize_coupled,coupled_response
+    H=torch.tensor([[4.,1.3],[1.3,2.]],dtype=torch.double)
+    B=torch.tensor([[.5,1.],[1.1,-.3]],dtype=torch.double)
+    G=torch.tensor([[3.,.2],[.2,2.]],dtype=torch.double)
+    def energy(R,a,b):
+        q=torch.cat((a,b))
+        return q@H@q/2+q@B@R+R@G@R/2
+    R=torch.tensor([.5,-.7],dtype=torch.double)
+    z=torch.zeros(1,dtype=torch.double)
+    sol=optimize_coupled(energy,R,z,z,tolerance=1e-10)
+    assert sol.converged and sol.residual<1e-10
+    result=coupled_response(energy,R,sol,response_tolerance=1e-10)
+    expected=-torch.linalg.solve(H,B)
+    torch.testing.assert_close(result.parameter_response,expected,atol=1e-9,rtol=1e-9)
+    torch.testing.assert_close(result.relaxed_hessian,G+B.T@expected,atol=1e-9,rtol=1e-9)
+    torch.testing.assert_close(result.force,-result.relaxed_hessian@R,atol=1e-9,rtol=1e-9)
+
+
+def test_coupled_response_rejects_gauge_null_space():
+    from _field_q.perc.coupled_response import optimize_coupled,coupled_response
+    def energy(R,a,b):return (a+b-R).square().sum()+R.square().sum()
+    R=torch.tensor([.3],dtype=torch.double)
+    z=torch.zeros(1,dtype=torch.double)
+    sol=optimize_coupled(energy,R,z,z)
+    assert sol.converged
+    with pytest.raises(ValueError,match="gauge-null"):
+        coupled_response(energy,R,sol)
+
+
+def test_reduced_wigner_ritz_sweep():
+    from _field_q.perc.compression.spin_tree import orbital_site
+    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
+    from _field_q.perc.reduced_spin import reduced_sweep,reduced_expectation
+    model=SU2TreeDMRG([orbital_site()]*2,(0,1),(2,0,0),cap=2,seed=9)
+    # Onsite occupation penalty and a site energy; lowest singlet has one
+    # electron on each site. MPO sum with bond two.
+    number=torch.diag(torch.tensor([0.,1.,1.,2.],dtype=torch.double))
+    double=torch.diag(torch.tensor([0.,0.,0.,1.],dtype=torch.double))
+    eye=torch.eye(4,dtype=torch.double)
+    left=torch.stack((2*double+.2*number,eye)).reshape(1,2,4,4)
+    right=torch.stack((eye,2*double)).reshape(2,1,4,4)
+    history=reduced_sweep(model,(left,right),sweeps=3,tolerance=1e-10)
+    assert history[-1]<=history[0]+1e-10
+    assert history[-1]==pytest.approx(.2,abs=1e-9)
+    assert float(reduced_expectation(model,(left,right)))==pytest.approx(.2,abs=1e-9)
+
+
+def test_differentiable_frozen_permutation():
+    from _field_q.perc.orbital_ordering import permute_orbitals
+    t=torch.tensor(.4,dtype=torch.double,requires_grad=True)
+    state=ket('110').add(ket('011',t))
+    order=(2,1,0)
+    x=permute_orbitals(state,range(3),order,differentiable=True).state
+    y=x.entry((1,1,0)).real
+    g,=torch.autograd.grad(y,t)
+    torch.testing.assert_close(y,-t)
+    torch.testing.assert_close(g,t.new_tensor(-1.))
+
+
+def test_bound_aware_controller_training():
+    from _field_q.perc.density_control import BoundAwareRefinement
+    policy=BoundAwareRefinement(hidden=8,replay_capacity=16)
+    field=DensityField(range(2),1,controller=policy,refinement_budget=2,
+                       memory=OperatorDNC(max_channels=2,max_bond=16))
+    state=ket('10').add(ket('01'))
+    first=field.sample(state,refine=True)
+    assert first.refinement_count<=2
+    optimizer=torch.optim.Adam(policy.parameters(),lr=.01)
+    losses=[policy.train_rank_step(optimizer) for _ in range(20)]
+    assert losses[-1]<losses[0]
+    assert field.sample(state,refine=True).accepted

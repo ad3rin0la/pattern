@@ -82,7 +82,7 @@ class CCANNFeedback:
             reports.append(self._evaluate(current))
         return slot, distances, tuple(reports), density
 
-    def report_field(self, x, field, *, refine=False, time=None, frame_link=None):
+    def report_field(self, x, field, *, refine=False, time=None, frame_link=None, orbital_order=None):
         """One CCANN pass over shared operator coordinates and cumulant probes.
 
         Reserve max_channels columns per tree depth plus explicit probe columns.
@@ -93,10 +93,10 @@ class CCANNFeedback:
         offset,depth,ranks=self._field_layout(x,field)
         current=x
         if frame_link is not None:
-            sample,transport=field.sample_in_frame(x,frame_link,refine=refine,time=time)
+            sample,transport=field.sample_in_frame(x,frame_link,refine=refine,time=time,orbital_order=orbital_order)
             current=transport.state
         else:
-            sample=field.sample(x,refine=refine,time=time)
+            sample=field.sample(x,refine=refine,time=time,orbital_order=orbital_order)
         return self._field_report(x,current,field,sample,offset,depth,ranks)
 
     def report_su2_field(self, model, field, *, refine=False, time=None, **options):
@@ -125,7 +125,8 @@ class CCANNFeedback:
                  electronic_density(current,self.orbital_sites,probes=self.density_probes))
         modal, _ = self._modal(x,density)
         for cell, fit in zip(sample.cells, sample.fits):
-            atoms = sorted(set(self.orbital_atoms[cell.start:cell.stop]))
+            order=sample.orbital_order or tuple(range(len(self.orbital_atoms)))
+            atoms = sorted({self.orbital_atoms[j] for j in order[cell.start:cell.stop]})
             start = offset + cell.depth*ranks
             modal[atoms, start:start+fit.rank] += fit.coefficients.to(modal)/len(atoms)
         start = offset + depth*ranks

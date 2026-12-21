@@ -371,6 +371,8 @@ class FieldSample:
     refinement_count: int = 0
     transport_error: float = 0.
     orbital_subspace_error: float = 0.
+    orbital_order: tuple = ()
+    permutation_error: float = 0.
 
     @property
     def accepted(self):
@@ -388,10 +390,15 @@ class DensityField:
     def __init__(self,orbital_sites,electrons,*,spin=None,spin_target=None,
                  probes=(),memory=None,temporal=None,sector_tolerance=1e-7,
                  adaptive_topology=False, max_depth=None, controller=None,
-                 refinement_budget=None, topology_hysteresis=1e-6):
+                 refinement_budget=None, topology_hysteresis=1e-6,
+                 adaptive_order=False, permutation_bond=128, permutation_tolerance=1e-10):
         self.sites=tuple(orbital_sites)
         self.hierarchy=SpatialHierarchy(len(self.sites))
         self.adaptive_topology=adaptive_topology
+        self.adaptive_order=adaptive_order
+        self.orbital_order=tuple(range(len(self.sites)))
+        self.permutation_bond=permutation_bond
+        self.permutation_tolerance=permutation_tolerance
         initial_depth=max(c.depth for c in self.hierarchy.cells)
         self.max_depth=(initial_depth+int(bool(adaptive_topology))) if max_depth is None else max_depth
         if not isinstance(self.max_depth,int) or self.max_depth<initial_depth:
@@ -425,11 +432,11 @@ class DensityField:
         from .density_su2 import sample_su2
         return sample_su2(self,model,**options)
 
-    def sample_in_frame(self,state,link,*,refine=False,time=None,**transport_options):
+    def sample_in_frame(self,state,link,*,refine=False,time=None,orbital_order=None,**transport_options):
         """Pull a current-frame purification back to the dictionary frame."""
         from .density_transport import transport_orbitals
         result=transport_orbitals(state,self.sites,link,**transport_options)
-        sample=self.sample(result.state,refine=refine,time=time)
+        sample=self.sample(result.state,refine=refine,time=time,orbital_order=orbital_order)
         return replace(sample,transport_error=result.error_bound,
                        orbital_subspace_error=result.subspace_error),result
 
@@ -449,16 +456,45 @@ class DensityField:
         self.hierarchy=candidate
         return True
 
-    def sample(self,state,*,refine=False,time=None):
+    def sample(self,state,*,refine=False,time=None,orbital_order=None):
         if time is not None and (not math.isfinite(time) or
                 (self.temporal.times and time<=self.temporal.times[-1])):
             raise ValueError("time must increase")
-        rho=purified_density(state,self.sites)
+        from .orbital_ordering import permute_orbitals, correlation_order, ordering_cost
         for q,target in zip(self.charges,self.targets):
             if charge_error(state,self.sites,q,target)>self.sector_tolerance:
                 raise ValueError("purification outside required charge sector")
-        topology_changed=self._adapt(rho) if refine and self.adaptive_topology else False
         density=electronic_density(state,self.sites,probes=self.probes)
+        order=self.orbital_order
+        if orbital_order is not None:
+            if not refine:
+                raise ValueError("reordering is a discrete refinement")
+            order=tuple(orbital_order)
+        elif refine and self.adaptive_order:
+            affinity=density.gamma.detach().abs().square()
+            proposal=correlation_order(affinity,order)
+            if ordering_cost(affinity,proposal)+self.topology_hysteresis<ordering_cost(affinity,order):
+                order=proposal
+        changed=order!=self.orbital_order
+        if order!=tuple(range(len(self.sites))):
+            result=permute_orbitals(state,self.sites,order,max_bond=self.permutation_bond,
+                                    tolerance=self.permutation_tolerance,
+                                    differentiable=not refine and any(c.requires_grad for c in state.cores))
+            spatial_state=result.state
+            permutation_error=result.error_bound
+        else:
+            spatial_state=state
+            permutation_error=0.
+        if changed:
+            # Cell identities include their orbital labels. Invalidate old
+            # dictionaries rather than silently mixing distinct fermionic charts.
+            self.memory.bases.clear()
+            self.memory.version+=1
+            self.orbital_order=order
+            self.hierarchy=SpatialHierarchy(len(self.sites))
+        rho=purified_density(spatial_state,self.sites)
+        topology_changed=self._adapt(rho) if refine and self.adaptive_topology else False
+        topology_changed=topology_changed or changed
         cells,fits,rows=[],[],[]
         reused_cells=0
         forecast=None
@@ -482,16 +518,36 @@ class DensityField:
                 score=(fit.residual if self.controller is None else
                        self.controller.score(cell,fit,self.memory.max_channels))
                 pending.append((score,len(cells)-1))
-        # Only the learned priority changes; observed errors gate all additions.
-        pending.sort(key=lambda x:(-x[0],x[1]))
+        # The derivative of the global recursive bound gives each local
+        # residual's current influence. Update it after every accepted action.
+        def sensitivities():
+            bounds={}
+            for cell,fit in reversed(list(zip(cells,fits))):
+                error=fit.residual
+                if cell.split is not None:
+                    l,r=bounds[cell.start,cell.split],bounds[cell.split,cell.stop]
+                    error+=l+r+l*r
+                bounds[cell.key]=error
+            weights={(0,len(self.sites)):1.}
+            for cell in cells:
+                if cell.split is not None:
+                    l,r=(cell.start,cell.split),(cell.split,cell.stop)
+                    w=weights[cell.key]
+                    weights[l]=w*(1+bounds[r])
+                    weights[r]=w*(1+bounds[l])
+            return weights
         remaining=self.refinement_budget
         refinement_count=0
-        for _,i in pending:
-            if remaining==0:
-                break
+        while pending and remaining!=0:
+            if self.controller is not None and hasattr(self.controller,"score_bound"):
+                weights=sensitivities()
+                pending=[(self.controller.score_bound(cells[i],fits[i],self.memory.max_channels,
+                         weights[cells[i].key]),i) for _,i in pending]
+            pending.sort(key=lambda x:(-x[0],x[1]))
+            _,i=pending.pop(0)
             cell,_,connected=values[i]
             before=fits[i]
-            charges=[q[cell.start:cell.stop] for q in self.charges]
+            charges=[tuple(q[j] for j in order[cell.start:cell.stop]) for q in self.charges]
             after=self.memory.discover(cell.key,connected,charges,max_additions=remaining)
             added=after.rank-before.rank
             if remaining is not None:
@@ -521,7 +577,8 @@ class DensityField:
                 error+=a+b+a*b
             bounds[cell.key]=error
         return FieldSample(density,tuple(cells),tuple(fits),coordinates,self.memory.version,
-                           temporal_error,prediction_error,bounds[(0,len(self.sites))],reused_cells,topology_changed,refinement_count)
+                           temporal_error,prediction_error,bounds[(0,len(self.sites))],reused_cells,topology_changed,refinement_count,
+                           orbital_order=order,permutation_error=permutation_error)
 
 
 def variational_energy(state,terms,nuclear_energy=0.):
