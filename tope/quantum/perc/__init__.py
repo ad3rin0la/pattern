@@ -286,3 +286,9 @@ __all__ += ["permute_orbitals","correlation_order","reduced_expectation","reduce
 
 from .density_control import BoundAwareRefinement
 __all__ += ["BoundAwareRefinement"]
+
+
+from .poisson_quantum import (GaussianShell, PoissonSources, PoissonMolecule, QuantumPoissonResult,
+                              molecular_poisson_fields, solve_poisson_quantum)
+__all__ += ["GaussianShell","PoissonSources","PoissonMolecule","QuantumPoissonResult",
+            "molecular_poisson_fields","solve_poisson_quantum"]

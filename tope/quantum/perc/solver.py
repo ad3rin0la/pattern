@@ -94,6 +94,21 @@ class PERCSolver:
         from .correlation_field import hubbard_trajectory
         return hubbard_trajectory(state, dt, steps, **options)
 
+    def solve_molecular_poisson_field(self, atomic_numbers, positions_bohr, *, charge=0,
+                                       spin=0, occupations=None, field_options=None,
+                                       operator_options=None, **options):
+        """Finite-basis quantum Poisson fields and charge-MPS, atomic units.
+
+        Returns the electronic wavefunction, density/potential readout and
+        residual certificate. No dense ERIs are assembled. The default basis
+        supports H/He; no nuclear forces or general angular shells yet.
+        """
+        from .poisson_quantum import molecular_poisson_fields, solve_poisson_quantum
+        molecule = molecular_poisson_fields(atomic_numbers, positions_bohr,
+                                             charge=charge, **dict(field_options or {}))
+        return solve_poisson_quantum(molecule, spin=spin, occupations=occupations,
+                                      operator_options=operator_options, **options)
+
     def solve_molecular_field(self, atomic_numbers, positions_bohr, *, charge=0,
                               spin=0, occupations=None, max_ao=8,
                               operator_build=None, **options):
@@ -438,11 +453,45 @@ class PERCSolver:
             raise ValueError("invalid molecular geometry")
         if method=="auto":
             from .observable_potential import ObservablePERC
-            method="observable" if isinstance(self.model,ObservablePERC) else "multimodal" if self.model is not None else ("rhf" if spin==0 else "pyscf:uhf")
+            from .tensor_field_network import TensorFieldNetwork
+            method="tensor_field" if isinstance(self.model,TensorFieldNetwork) else "observable" if isinstance(self.model,ObservablePERC) else "multimodal" if self.model is not None else ("rhf" if spin==0 else "pyscf:uhf")
         if method in self.backends:
             out=self.backends[method](z,R,forces=forces,charge=charge,spin=spin,**options)
             if not isinstance(out,SolverResult):raise TypeError("backend must return SolverResult")
             return out
+        if method=="poisson_quantum":
+            if forces:
+                raise ValueError("poisson_quantum does not yet provide nuclear forces; pass forces=False")
+            state=self.solve_molecular_poisson_field(z.tolist(),
+                      (R.detach().cpu().double()*BOHR_PER_ANGSTROM).numpy(),
+                      charge=charge,spin=spin,**options)
+            cert=state.certificate
+            if not cert.eigenpair_converged:
+                raise RuntimeError("quantum Poisson field electronic residual did not converge")
+            diag=dict(field_rank=state.molecule.pivot_count,
+                      state_rank=cert.state_rank,operator_rank=cert.operator_rank,
+                      residual_hartree=cert.residual,operator_error_bound_hartree=cert.operator_error_bound,
+                      sector=cert.sector,ground_certified=cert.ground_certified,
+                      field_operator_error_bound_hartree=state.molecule.integral_error_bound,
+                      topology={"mode":"Poisson field channels and charge MPS","pointwise_only":True})
+            return SolverResult(R.new_tensor(cert.energy*HA),None,method,"poisson_mps",
+                                "finite-basis isolated nonrelativistic Coulomb physics, eV",diag)
+        if method=="tensor_field":
+            from .tensor_field_network import TensorFieldNetwork
+            if not isinstance(self.model,TensorFieldNetwork):
+                raise ValueError("trained tensor field model not bound")
+            if options:
+                raise ValueError("tensor field checkpoint owns resolution and state options")
+            x=R.to(next(self.model.parameters()));z=z.to(x.device)
+            self.model.eval()
+            if forces:
+                e,f,d=self.model.energy_forces(z,x,charge=charge,spin=spin)
+            else:
+                with torch.no_grad():
+                    e,d=self.model(z,x,charge=charge,spin=spin,diagnostics=True)
+                f=None
+            d["topology"]={"mode":"compact tensor field","pointwise_only":False}
+            return SolverResult(e.detach(),None if f is None else f.detach(),method,"learned_tensor_field",self.reference,d)
         if method=="observable":
             from .observable_potential import ObservablePERC
             if not isinstance(self.model,ObservablePERC):raise ValueError("trained observable potential not bound")
