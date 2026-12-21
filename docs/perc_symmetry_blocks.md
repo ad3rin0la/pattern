@@ -81,8 +81,8 @@ symmetry-block tests passed on CPU. The H2 STO-3G factorized calculation
 gave -1.1372759436170654 Ha (MPO rounding bound 5.81e-16 Ha).
 The four-site half-filled Hubbard U/t=4, ten-source response benchmark
 used a shared basis that grew 8 -> 16 -> 23 -> 24 -> 25 -> 26 MPS generators
-(maximum state rank 16). Maximum represented residual 3.49e-14;
-susceptibility spectral error vs independent sector oracle 3.10e-15;
-conditional bound 4.85e-13 with oracle gap lower bound. Warm reuse
+(maximum state rank 16). Maximum represented residual 3.80e-14;
+susceptibility spectral error vs independent sector oracle 2.91e-15;
+conditional bound 4.64e-13 with oracle gap lower bound. Warm reuse
 converged in a single projected iteration. This tiny test does not
 demonstrate response rank compression at large size.
