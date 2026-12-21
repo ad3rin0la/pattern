@@ -10,6 +10,7 @@ import math
 import torch
 from .mps_solver import ProductTerm, expectation, two_site_dmrg
 from .compression.tensor_train import TensorTrain
+from .vibration_response import VibrationResponse
 
 HBAR = 0.6582119569
 
@@ -298,3 +299,18 @@ def ground_state(H,occupations,*,rank_schedule=(2,4,8,16),sweeps=8,
                         ranks=ranks(x),parameters=x.parameters,accepted=bool(ok)))
         if ok: break
     return x,out
+
+def harmonic_vibration_basis(response: VibrationResponse, cutoffs, *, explicit_electrons):
+    """Construct native EN modal operators from a shared equilibrium response.
+
+    Use frozen modes with explicit electronic interactions (no double counting);
+    use relaxed modes only for adiabatic nuclear dynamics. The projected
+    transition matrix elements are diagnostics, not full electronic operators.
+    Coordinates are mass-normalized in proton-mass units.
+    """
+    quanta, modes = response.modes(frozen=explicit_electrons)
+    cutoffs = tuple(cutoffs)
+    if len(cutoffs) != len(quanta):
+        raise ValueError('one oscillator cutoff per positive mode required')
+    operators = tuple(oscillator(n, float(w)) for n,w in zip(cutoffs,quanta))
+    return operators, modes, response.modal_couplings(modes)

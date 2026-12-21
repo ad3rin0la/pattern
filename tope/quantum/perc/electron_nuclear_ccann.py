@@ -8,6 +8,7 @@ from .electron_nuclear import (Hamiltonian, ProductTerm, Observable, Controls,
                                TensorTrain, HBAR, norm, ranks, scale, schmidt_weights)
 from .electronic_density import electronic_density, electronic_distance2
 from .electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
+from .vibration_response import VibrationResponse
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,10 @@ class CCANNFeedback:
     """Physical ATG model uses scalar expectation features; explicit atom/bond map.
     Advisory only: never changes H or acceptance tolerances during a fixed-H run.
     """
-    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *, orbital_sites=(), orbital_atoms=(), density_probes=(), density_anchors=(), **options):
+    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *,
+                 vibration_response=None, vibration_coordinates=(), vibration_sites=(),
+                 orbital_sites=(), orbital_atoms=(), density_probes=(), density_anchors=(),
+                 **options):
         self.H, self.model, self.plan = H, model, plan
         self.z, self.positions, self.masses = z, positions, masses
         self.options = options
@@ -48,6 +52,20 @@ class CCANNFeedback:
         self.bond_sites = tuple(tuple(s) for s in bond_sites)
         if len(self.bond_sites) != len(H.shape)-1 or any(not s or any(i<0 or i>=plan.nsites for i in s) for s in self.bond_sites):
             raise ValueError('explicit bond-to-atom map required')
+        self.vibration_response = vibration_response
+        self.vibration_sites = tuple(vibration_sites)
+        self.vibration_coordinates = tuple(H.observable(Observable(
+            f'vibration_{i}', terms, 1.)) for i,terms in enumerate(vibration_coordinates))
+        if vibration_response is not None:
+            if not isinstance(vibration_response,VibrationResponse):
+                raise TypeError('expected shared VibrationResponse')
+            if len(self.vibration_coordinates)!=vibration_response.masses.numel():
+                raise ValueError('one displacement observable per response coordinate')
+            # Validate explicit feature map independently of the evolving state.
+            vibration_response.site_force_features(
+                torch.zeros_like(vibration_response.masses),self.vibration_sites,plan.nsites,self.width)
+        elif self.vibration_coordinates or self.vibration_sites:
+            raise ValueError('vibration response required')
         self.calls = 0
 
     @torch.no_grad()
@@ -144,6 +162,11 @@ class CCANNFeedback:
         modal = self.positions.new_zeros((self.plan.nsites, self.width))
         for c, o in self.channels:
             modal[c.site, c.feature] += c.scale * vals[o.name]
+        if self.vibration_response is not None:
+            v = self.H.values(x,self.vibration_coordinates)
+            q = self.vibration_response.masses.new_tensor([v[o.name] for o in self.vibration_coordinates])
+            modal += self.vibration_response.site_force_features(
+                q,self.vibration_sites,self.plan.nsites,self.width).to(modal)
         if self.orbital_sites:
             if density is None:
                 density = electronic_density(x, self.orbital_sites, probes=self.density_probes)

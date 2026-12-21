@@ -112,3 +112,19 @@ def test_zero_field_gate():
     f=VariationalENField(H,report,plan,channels)
     assert f.lipschitz==0
     assert np.allclose(mat(f.evaluate(x)['terms']),mat(H.terms))
+
+def test_shared_vibration_feedback():
+    from tope.quantum.perc.vibration_response import VibrationResponse
+    H,x,obs,_,_,plan=fixture()
+    torch.manual_seed(4)
+    z=torch.tensor([1,8]); p=torch.tensor([[0.,0.,0.],[1.,0.,0.]],dtype=D)
+    m=torch.tensor([1.,16.],dtype=D)
+    model=ATGPhysicalCCANN(4,1,0,modal_width=1,r_on=.5,r_off=3.)
+    response=VibrationResponse([[2.,.1],[.1,2.]],[1.,16.],[1.],[[.2,.1]])
+    fb=CCANNFeedback(H,model,z,p,m,plan,[],[(0,),(1,)],
+        vibration_response=response,vibration_coordinates=[obs[0].terms,obs[1].terms],
+        vibration_sites=[(0,0),(1,0)])
+    report,modal=fb.report(x)
+    expected=response.site_force_features(torch.tensor([1.,0.],dtype=D),[(0,0),(1,0)],2,1)
+    assert torch.allclose(modal,expected)
+    assert torch.isfinite(report['site_states']).all()
