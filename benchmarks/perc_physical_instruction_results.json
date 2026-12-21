@@ -1,0 +1,194 @@
+{
+  "description": "Recorded local CPU runs; H4 exploratory repeat disabled at cap 80. Lower cap H4 stopped before response. H2 rerun with final diagnostic fields.",
+  "input": "STO-3G H chains, 1.4 bohr, L\u00f6wdin spatial orbitals",
+  "runs": [
+    {
+      "case": "H2",
+      "orbitals": 2,
+      "energy": -1.137275943617065,
+      "ground_residual": 1.4596833359855183e-15,
+      "ground_certified": false,
+      "mpo_rank": 32,
+      "mps_rank": 4,
+      "operator_error_bound": 9.757483390722057e-16,
+      "ground_seconds": 0.0898295759998291,
+      "status": "accepted_response",
+      "channels": 3,
+      "cold": [
+        {
+          "mode": "compute",
+          "accepted": true,
+          "seconds": 0.03353796900000816,
+          "residual": 8.048260598636726e-16,
+          "iterations": 1,
+          "rank": 3
+        }
+      ],
+      "routes": [
+        {
+          "mode": "compute",
+          "accepted": true,
+          "seconds": 0.026077408999981344,
+          "residual": 8.048260598636726e-16,
+          "iterations": 1,
+          "rank": 3
+        },
+        {
+          "mode": "retrieve",
+          "accepted": true,
+          "seconds": 0.03559197299978223,
+          "residual": 6.566285479464429e-16,
+          "iterations": 1,
+          "rank": 3
+        },
+        {
+          "mode": "communicate",
+          "accepted": true,
+          "seconds": 0.026496338000015385,
+          "residual": 6.887171079457853e-16,
+          "iterations": 1,
+          "rank": 3,
+          "attention_attempts": [
+            {
+              "mode": "retrieve",
+              "converged": true,
+              "iterations": 1,
+              "rank": 3,
+              "residual": 6.887171079457853e-16
+            }
+          ]
+        },
+        {
+          "mode": "reconstruct",
+          "accepted": true,
+          "seconds": 0.030240037000112352,
+          "residual": 6.566285479464429e-16,
+          "iterations": 1,
+          "rank": 3
+        }
+      ],
+      "selected": "compute",
+      "response_singular_values": [
+        0.6460308776079435,
+        0.6435008633493853,
+        0.2768074053672733
+      ],
+      "policy_training": {
+        "target": "compute",
+        "loss_before": 1.3862943611198906,
+        "loss_after": 0.26349116335712,
+        "read_head_loss_before": 1.0195342167508337,
+        "read_head_loss_after": 1.002568641052629
+      },
+      "susceptibility_difference": 0.0,
+      "accepted_route_susceptibility_spread": 1.3696050792065016e-16,
+      "memory": {
+        "version": 2,
+        "slots": 3,
+        "bytes": 1024
+      },
+      "cache": {
+        "entries": 21,
+        "bytes": 19392,
+        "hits": 36,
+        "misses": 21
+      },
+      "operator_rank_cap": 40,
+      "response_rank_cap": 24
+    },
+    {
+      "case": "H4",
+      "orbitals": 4,
+      "energy": -2.139825873412641,
+      "ground_residual": 0.3876334041920348,
+      "ground_certified": false,
+      "mpo_rank": 32,
+      "mps_rank": 16,
+      "operator_error_bound": 0.38763340419203374,
+      "ground_seconds": 20.767111913999997,
+      "status": "unresolved_ground",
+      "operator_rank_cap": 16,
+      "response_rank_cap": 24
+    },
+    {
+      "case": "H4",
+      "orbitals": 4,
+      "energy": -2.1395700236101356,
+      "ground_residual": 0.007267345812605287,
+      "ground_certified": false,
+      "mpo_rank": 80,
+      "mps_rank": 16,
+      "operator_error_bound": 0.007267345812603787,
+      "ground_seconds": 19.647597447999942,
+      "status": "unresolved_ground",
+      "operator_rank_cap": 40,
+      "response_rank_cap": 24
+    },
+    {
+      "case": "H4",
+      "orbitals": 4,
+      "energy": -2.1394425490601052,
+      "ground_residual": 3.792011502103785e-13,
+      "ground_certified": false,
+      "mpo_rank": 92,
+      "mps_rank": 16,
+      "operator_error_bound": 3.7829091142914383e-13,
+      "ground_seconds": 15.066091873000005,
+      "status": "accepted_response",
+      "channels": 3,
+      "cold": [
+        {
+          "mode": "compute",
+          "accepted": true,
+          "seconds": 40.637829897000074,
+          "residual": 4.919834163794526e-08,
+          "iterations": 12,
+          "rank": 31
+        }
+      ],
+      "routes": [
+        {
+          "mode": "compute",
+          "accepted": true,
+          "seconds": 40.637829897000074,
+          "residual": 4.919834163794526e-08,
+          "iterations": 12,
+          "rank": 31
+        }
+      ],
+      "selected": "compute",
+      "policy_training": null,
+      "susceptibility_difference": 0.0,
+      "memory": {
+        "version": 1,
+        "slots": 31,
+        "bytes": 136032
+      },
+      "cache": {
+        "entries": 964,
+        "bytes": 1113344,
+        "hits": 4307,
+        "misses": 964
+      },
+      "operator_rank_cap": 80,
+      "response_rank_cap": 32
+    }
+  ],
+  "missing_inputs": [
+    {
+      "case": "carbonic anhydrase CAS(6e,6o)",
+      "status": "not_run",
+      "reason": "physical DF active-space input not supplied"
+    },
+    {
+      "case": "Fe2S2 CAS(30e,20o)",
+      "status": "not_run",
+      "reason": "physical DF active-space input not supplied"
+    },
+    {
+      "case": "nitrogenase FeMoco CAS(54e,54o)",
+      "status": "not_run",
+      "reason": "physical DF active-space input not supplied"
+    }
+  ]
+}

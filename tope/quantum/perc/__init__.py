@@ -258,3 +258,11 @@ __all__ += ["density_fitted_charge_mpo"]
 
 from .dnc_transformer import GeneratorTransformer, GeneratorMemory, DNCTransformer, DNCResponse
 __all__ += ["GeneratorTransformer", "GeneratorMemory", "DNCTransformer", "DNCResponse"]
+
+from .physical_instruction import (PhysicalInstructionEngine, OperatorMemory, OrbitalTransport,
+                                   RankAllocator, InstructionPolicy, FrozenCCANNWeights)
+__all__ += ["PhysicalInstructionEngine", "OperatorMemory", "OrbitalTransport",
+            "RankAllocator", "InstructionPolicy", "FrozenCCANNWeights"]
+
+from .device_memory import DeviceMemory, DeviceGeneratorTransformer
+__all__ += ["DeviceMemory", "DeviceGeneratorTransformer"]

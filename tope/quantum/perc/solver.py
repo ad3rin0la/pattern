@@ -76,6 +76,19 @@ class PERCSolver:
             raise TypeError("engine must be a DNCTransformer")
         return engine.solve(operator, state, sources, frame=frame, **options)
 
+    def solve_physical_instruction(self, operator, occupations, sources, *, engine, frame,
+                                   ground_options=None, response_options=None):
+        """Single EN→DNC route, reusing the same Hamiltonian/cache and rank policy."""
+        from .physical_instruction import PhysicalInstructionEngine
+        if not isinstance(engine,PhysicalInstructionEngine):
+            raise TypeError("expected PhysicalInstructionEngine")
+        g=engine.ground(operator,occupations,frame=frame,**dict(ground_options or {}))
+        if not g.certificate.eigenpair_converged:
+            return g,None
+        if ground_options and ground_options.get("ground_lower_bound") is not None and not g.certificate.ground_certified:
+            return g,None
+        return g,engine.solve(operator,g.state,sources,frame=frame,**dict(response_options or {}))
+
     def evolve_electronic_field(self, state, dt, steps, **options):
         """Hubbard bond-gate dynamics and time-integrated Stokes flux audit."""
         from .correlation_field import hubbard_trajectory

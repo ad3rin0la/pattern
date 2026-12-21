@@ -278,7 +278,7 @@ def _stable_norm(tensors):
     return float(np.linalg.norm(current))
 
 
-def _split(theta, ql, qr, rank, forward):
+def _split(theta, ql, qr, rank, forward, sector_hint=None):
     """SVD independently in each exact charge block; select global Schmidt tail."""
     dl,_,_,dr=theta.shape
     rows=(ql[:,None,:]+Q[None,:,:]).reshape(-1,2)
@@ -287,7 +287,16 @@ def _split(theta, ql, qr, rank, forward):
     blocks=sector_svd(mat,rows,cols)
     if not blocks or blocks[0][0]==0:
         raise ValueError("zero local state")
-    keep=[b for b in blocks[:rank] if b[0]>np.finfo(float).eps*blocks[0][0]]
+    eligible=[b for b in blocks if b[0]>np.finfo(float).eps*blocks[0][0]]
+    if sector_hint:
+        # First-sweep advisory quota; unused slots fall back to ordinary SVD.
+        counts={};preferred=[];rest=[]
+        for b in eligible:
+            q=tuple(b[1]);n=counts.get(q,0)
+            (preferred if n<sector_hint.get(q,0) else rest).append(b)
+            counts[q]=n+1
+        eligible=preferred+rest
+    keep=eligible[:rank]
     total=sum(b[0]**2 for b in blocks)
     omitted=max(0.,total-sum(b[0]**2 for b in keep))
     k=len(keep);norm=np.sqrt(sum(b[0]**2 for b in keep))
@@ -346,8 +355,8 @@ def _local(a,b,ql,qr,l,r,w,z,rank,forward,tolerance,max_local):
     return (*_split(full.reshape(shape),ql,qr,rank,forward),len(idx))
 
 
-def _sweep(mpo,state,rank,tolerance,max_local):
-    cache=SweepCache(mpo,state)
+def _sweep(mpo,state,rank,tolerance,max_local,compiled=None,sector_hints=None):
+    cache=SweepCache(mpo,state,compiled)
     dtype=np.result_type(*state.tensors,*mpo.cores)
     tail=0.;maximum=0
     for forward in (True,False):
@@ -373,7 +382,8 @@ def _sweep(mpo,state,rank,tolerance,max_local):
                 except ArpackError:
                     if action.size>64:raise
                     v=tiny()
-            a,b,q,err=_split(action.unpack(v),state.charges[i],state.charges[i+2],rank,forward)
+            a,b,q,err=_split(action.unpack(v),state.charges[i],state.charges[i+2],rank,forward,
+                None if sector_hints is None else sector_hints[i])
             state.tensors[i:i+2]=[a,b];state.charges[i+1]=q
             cache.update_pair(i,state)
             tail=max(tail,err);maximum=max(maximum,action.size)
@@ -462,7 +472,7 @@ class CorrelationMemory:
 def solve_correlation_field(mpo,occupations,*,tolerance=1e-8,max_rank=32,
                             sweeps=4,initial_rank=1,local_limit=8192,
                             residual_elements=10_000_000,ground_lower_bound=None,
-                            memory=None,frame=None,initial_state=None):
+                            memory=None,frame=None,initial_state=None,operator_cache=None,sector_hints=None):
     """Adaptive matrix-free variational solve with hard sector constraints.
 
     Increase the retained Schmidt rank when the full-MPO residual fails.
@@ -490,14 +500,18 @@ def solve_correlation_field(mpo,occupations,*,tolerance=1e-8,max_rank=32,
     history=[]
     rank=max(initial_rank,state.rank)
     cert=None
+    compiled=None if operator_cache is None else operator_cache.compile(mpo)
+    if sector_hints is not None and len(sector_hints)!=mpo.n-1:
+        raise ValueError("sector hint length mismatch")
     # A cached stationary state still needs auditing on this Hamiltonian.
     while True:
-        for _ in range(sweeps):
-            tail,local_dim=_sweep(mpo,state,rank,min(tolerance*.02,1e-11),local_limit)
+        for _ in range(sweeps+(1 if sector_hints is not None and not history else 0)):
+            guided=sector_hints is not None and not history
+            tail,local_dim=_sweep(mpo,state,rank,min(tolerance*.02,1e-11),local_limit,compiled,sector_hints if guided else None)
             cert=certify(mpo,state,tolerance=tolerance,ground_lower_bound=ground_lower_bound,max_elements=residual_elements)
             history.append({"rank_budget":rank,"rank":cert.state_rank,"max_local_dimension":local_dim,
-                            "discarded_schmidt_weight":tail,"energy":cert.energy,"residual":cert.residual})
-            if cert.eigenpair_converged and (ground_lower_bound is None or cert.ground_certified):
+                            "discarded_schmidt_weight":tail,"energy":cert.energy,"residual":cert.residual,"guided":guided})
+            if not guided and cert.eigenpair_converged and (ground_lower_bound is None or cert.ground_certified):
                 if memory is not None:memory.retain(frame,state,cert)
                 return CorrelationFieldResult(state,cert,history)
         if rank==max_rank:break
