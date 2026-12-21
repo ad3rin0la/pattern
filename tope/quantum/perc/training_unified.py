@@ -6,7 +6,6 @@ All energies/forces exposed to learners use eV and eV/angstrom.
 """
 from dataclasses import dataclass, field
 from typing import Any, Mapping
-import math
 import torch
 from .training import split_group, masked_loss
 
@@ -116,4 +115,4 @@ def supervised_loss(predictions, record, weights=None):
     if not isinstance(record, TrainingRecord):
         record = normalize_record(record)
     weights = {"energy": 1.0, "forces": 1.0} if weights is None else weights
-    return masked_loss(predictions, record.targets, weights)
+    # Delegate to the canonical masked objective after selecting only finite labels.\n    # The existing masked_loss uses finite-target masks and excludes NaNs.\n    return masked_loss(predictions, record.targets, weights)
