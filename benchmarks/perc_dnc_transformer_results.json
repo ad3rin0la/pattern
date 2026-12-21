@@ -1,0 +1,88 @@
+[
+  {
+    "sites": 2,
+    "sources": 5,
+    "mode": "cold",
+    "seconds": 0.042184598000005735,
+    "accepted": true,
+    "attempts": [
+      {
+        "mode": "compute",
+        "converged": true,
+        "iterations": 1,
+        "rank": 3,
+        "residual": 8.474966399561328e-16
+      }
+    ],
+    "memory": {
+      "version": 1,
+      "slots": 3,
+      "bytes": 1024
+    }
+  },
+  {
+    "sites": 2,
+    "sources": 5,
+    "mode": "warm",
+    "seconds": 0.030776188000004367,
+    "accepted": true,
+    "attempts": [
+      {
+        "mode": "retrieve",
+        "converged": true,
+        "iterations": 1,
+        "rank": 3,
+        "residual": 6.911629980880271e-16
+      }
+    ],
+    "memory": {
+      "version": 1,
+      "slots": 3,
+      "bytes": 1024
+    },
+    "susceptibility_difference": 1.7963785889362148e-16
+  },
+  {
+    "sites": 4,
+    "sources": 10,
+    "mode": "cold",
+    "seconds": 30.602081985999973,
+    "accepted": true,
+    "attempts": [
+      {
+        "mode": "compute",
+        "converged": true,
+        "iterations": 6,
+        "rank": 26,
+        "residual": 3.803684937907635e-14
+      }
+    ],
+    "memory": {
+      "version": 1,
+      "slots": 26,
+      "bytes": 103488
+    }
+  },
+  {
+    "sites": 4,
+    "sources": 10,
+    "mode": "warm",
+    "seconds": 9.051682878000008,
+    "accepted": true,
+    "attempts": [
+      {
+        "mode": "retrieve",
+        "converged": true,
+        "iterations": 1,
+        "rank": 26,
+        "residual": 4.753478801437873e-14
+      }
+    ],
+    "memory": {
+      "version": 1,
+      "slots": 26,
+      "bytes": 103488
+    },
+    "susceptibility_difference": 1.6342729792860378e-15
+  }
+]

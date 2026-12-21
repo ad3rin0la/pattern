@@ -118,11 +118,14 @@ class ResponseResult:
 def solve_block_response(mpo,ground,sources,*,energy=None,deflated=(),
                          max_rank=32,max_basis=24,tolerance=1e-7,
                          reference_tolerance=1e-7,gap_lower_bound=None,
-                         max_elements=5_000_000,warm_generators=()):
+                         max_elements=5_000_000,warm_generators=(),
+                         seed_sources=True,enrich_residual=True):
     """Residual-enriched shared MPS basis; simultaneous neutral responses.
 
     Deflated states must be orthonormal eigenstates of the represented MPO.
     Returned response excludes their contribution (projected susceptibility).
+    seed_sources=False/enrich_residual=False permits an audited warm-only
+    projected solve before allocating new generators.
     No gap is inferred from a Ritz spectrum. Gap bound applies only to this
     represented projected problem, not to the exact molecular Hamiltonian.
     """
@@ -165,7 +168,7 @@ def solve_block_response(mpo,ground,sources,*,energy=None,deflated=(),
         if basis and max(abs(overlap(w,v)) for w in basis)>1e-5:return False
         basis.append(v);return True
 
-    for v in [*warm_generators,*b]:
+    for v in [*warm_generators,*(b if seed_sources else [])]:
         if len(basis)>=max_basis:break
         if norm(v)>1e-12:enrich(v)
     if not basis:
@@ -194,7 +197,7 @@ def solve_block_response(mpo,ground,sources,*,energy=None,deflated=(),
         norms=np.array([norm(v) for v in residual])
         history.append({"basis":len(basis),"max_residual":float(max(norms)),
                         "max_mps_rank":max(v.rank for v in basis)})
-        if max(norms)<=tolerance or len(basis)>=max_basis:break
+        if max(norms)<=tolerance or len(basis)>=max_basis or not enrich_residual:break
         old=len(basis)
         for j in np.argsort(norms)[::-1]:
             if norms[j]<=tolerance or len(basis)>=max_basis:break
