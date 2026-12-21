@@ -8,6 +8,7 @@ from .electron_nuclear import (Hamiltonian, ProductTerm, Observable, Controls,
                                TensorTrain, HBAR, norm, ranks, scale, schmidt_weights)
 from .electronic_density import electronic_density, electronic_distance2
 from .electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
+from .vibration_response import VibrationResponse
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,10 @@ class CCANNFeedback:
     """Physical ATG model uses scalar expectation features; explicit atom/bond map.
     Advisory only: never changes H or acceptance tolerances during a fixed-H run.
     """
-    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *, orbital_sites=(), orbital_atoms=(), density_probes=(), density_anchors=(), **options):
+    def __init__(self, H, model, z, positions, masses, plan, channels, bond_sites, *,
+                 vibration_response=None, vibration_coordinates=(), vibration_sites=(),
+                 orbital_sites=(), orbital_atoms=(), density_probes=(), density_anchors=(),
+                 **options):
         self.H, self.model, self.plan = H, model, plan
         self.z, self.positions, self.masses = z, positions, masses
         self.options = options
@@ -48,6 +52,20 @@ class CCANNFeedback:
         self.bond_sites = tuple(tuple(s) for s in bond_sites)
         if len(self.bond_sites) != len(H.shape)-1 or any(not s or any(i<0 or i>=plan.nsites for i in s) for s in self.bond_sites):
             raise ValueError('explicit bond-to-atom map required')
+        self.vibration_response = vibration_response
+        self.vibration_sites = tuple(vibration_sites)
+        self.vibration_coordinates = tuple(H.observable(Observable(
+            f'vibration_{i}', terms, 1.)) for i,terms in enumerate(vibration_coordinates))
+        if vibration_response is not None:
+            if not isinstance(vibration_response,VibrationResponse):
+                raise TypeError('expected shared VibrationResponse')
+            if len(self.vibration_coordinates)!=vibration_response.masses.numel():
+                raise ValueError('one displacement observable per response coordinate')
+            # Validate explicit feature map independently of the evolving state.
+            vibration_response.site_force_features(
+                torch.zeros_like(vibration_response.masses),self.vibration_sites,plan.nsites,self.width)
+        elif self.vibration_coordinates or self.vibration_sites:
+            raise ValueError('vibration response required')
         self.calls = 0
 
     @torch.no_grad()
@@ -82,16 +100,76 @@ class CCANNFeedback:
             reports.append(self._evaluate(current))
         return slot, distances, tuple(reports), density
 
-    def _modal(self, x):
+    def report_field(self, x, field, *, refine=False, time=None, frame_link=None, orbital_order=None):
+        """One CCANN pass over shared operator coordinates and cumulant probes.
+
+        Reserve max_channels columns per tree depth plus explicit probe columns.
+        Return unpooled field coordinates and residuals alongside modal output.
+        """
+        if field.sites != self.orbital_sites:
+            raise ValueError("density field orbital chart mismatch")
+        offset,depth,ranks=self._field_layout(x,field)
+        current=x
+        if frame_link is not None:
+            sample,transport=field.sample_in_frame(x,frame_link,refine=refine,time=time,orbital_order=orbital_order)
+            current=transport.state
+        else:
+            sample=field.sample(x,refine=refine,time=time,orbital_order=orbital_order)
+        return self._field_report(x,current,field,sample,offset,depth,ranks)
+
+    def report_su2_field(self, model, field, *, refine=False, time=None, **options):
+        """Route a native SU(2) tree through the same audited field channels."""
+        result=field.sample_su2(model,refine=refine,time=time,**options)
+        x=result.sample.density.state
+        offset,depth,ranks=self._field_layout(x,field)
+        out,modal,_=self._field_report(x,x,field,result.sample,offset,depth,ranks)
+        return out,modal,result
+
+    def _field_layout(self,x,field):
+        if field.sites != self.orbital_sites:
+            raise ValueError("density field orbital chart mismatch")
+        offset = 5 + len(self.density_anchors) + sum(map(len, self.density_probes))
+        ranks = field.memory.max_channels
+        depth = field.modal_depth
+        width = depth*ranks + sum(map(len, field.probes))
+        if self.width < offset+width or any(offset <= c.feature < offset+width for c, _ in self.channels):
+            raise ValueError("reserve modal columns for shared field")
+        if x.shape != self.H.shape:
+            raise ValueError("quantum state/chart mismatch")
+        return offset,depth,ranks
+
+    def _field_report(self,x,current,field,sample,offset,depth,ranks):
+        density=(sample.density if field.probes==self.density_probes else
+                 electronic_density(current,self.orbital_sites,probes=self.density_probes))
+        modal, _ = self._modal(x,density)
+        for cell, fit in zip(sample.cells, sample.fits):
+            order=sample.orbital_order or tuple(range(len(self.orbital_atoms)))
+            atoms = sorted({self.orbital_atoms[j] for j in order[cell.start:cell.stop]})
+            start = offset + cell.depth*ranks
+            modal[atoms, start:start+fit.rank] += fit.coefficients.to(modal)/len(atoms)
+        start = offset + depth*ranks
+        values = sample.density.probe_values().to(modal)
+        index = 0
+        for p in field.probes:
+            modal[self.orbital_atoms[p[0]], start+index:start+index+len(p)] += values[index:index+len(p)]
+            index += len(p)
+        return self._evaluate(modal), modal, sample
+
+    def _modal(self, x, density=None):
         if x.shape != self.H.shape:
             raise ValueError('quantum state/chart mismatch')
         vals = self.H.values(x, [o for _, o in self.channels])
         modal = self.positions.new_zeros((self.plan.nsites, self.width))
         for c, o in self.channels:
             modal[c.site, c.feature] += c.scale * vals[o.name]
-        density = None
+        if self.vibration_response is not None:
+            v = self.H.values(x,self.vibration_coordinates)
+            q = self.vibration_response.masses.new_tensor([v[o.name] for o in self.vibration_coordinates])
+            modal += self.vibration_response.site_force_features(
+                q,self.vibration_sites,self.plan.nsites,self.width).to(modal)
         if self.orbital_sites:
-            density = electronic_density(x, self.orbital_sites, probes=self.density_probes)
+            if density is None:
+                density = electronic_density(x, self.orbital_sites, probes=self.density_probes)
             atoms = torch.tensor(self.orbital_atoms, device=modal.device)
             values = density.probe_values().to(modal)
             offset = 5

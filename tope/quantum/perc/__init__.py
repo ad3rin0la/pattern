@@ -266,3 +266,23 @@ __all__ += ["PhysicalInstructionEngine", "OperatorMemory", "OrbitalTransport",
 
 from .device_memory import DeviceMemory, DeviceGeneratorTransformer
 __all__ += ["DeviceMemory", "DeviceGeneratorTransformer"]
+
+from .density_field import (DensityField, SpatialHierarchy, OperatorDNC, JointTemporalModes,
+                            purified_density, variational_energy, conservative_force)
+__all__ += ["DensityField", "SpatialHierarchy", "OperatorDNC", "JointTemporalModes",
+            "purified_density", "variational_energy", "conservative_force"]
+
+from .density_control import LearnedRefinement
+from .density_transport import OrbitalLink, transport_orbitals, orthonormal_frame, moving_frame_force
+from .density_su2 import spin_tree_train, native_operator_expectation, sample_su2
+__all__ += ["LearnedRefinement","OrbitalLink","transport_orbitals","orthonormal_frame",
+            "moving_frame_force","spin_tree_train","native_operator_expectation","sample_su2"]
+
+from .orbital_ordering import permute_orbitals, correlation_order
+from .reduced_spin import reduced_expectation, reduced_contraction, reduced_sweep
+from .coupled_response import optimize_coupled, coupled_response, molecular_energy_builder
+__all__ += ["permute_orbitals","correlation_order","reduced_expectation","reduced_contraction","reduced_sweep",
+            "optimize_coupled","coupled_response","molecular_energy_builder"]
+
+from .density_control import BoundAwareRefinement
+__all__ += ["BoundAwareRefinement"]
