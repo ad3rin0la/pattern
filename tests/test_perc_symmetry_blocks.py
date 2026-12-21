@@ -15,7 +15,14 @@ except ModuleNotFoundError as exc:
     from symmetry_blocks import CompiledMPO,SweepCache,fusion_recoupling,recouple_reduced,sector_svd
     from block_response import solve_block_response,density_sources,transfer_sources,ResponseMemory
     from density_fitted_blocks import density_fitted_charge_mpo,one_body_automaton
-from test_perc_correlation_field import sector_matrix,hubbard_terms,hydrogen_integrals,integral_terms
+try:
+    from tests.test_perc_correlation_field import (
+        sector_matrix, hubbard_terms, hydrogen_integrals, integral_terms)
+except ModuleNotFoundError as exc:
+    if exc.name not in {"tests", "tests.test_perc_correlation_field"}:
+        raise
+    from test_perc_correlation_field import (
+        sector_matrix, hubbard_terms, hydrogen_integrals, integral_terms)
 
 
 def dense_local_mpo(m):
