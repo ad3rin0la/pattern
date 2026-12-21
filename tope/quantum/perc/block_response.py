@@ -119,7 +119,7 @@ def solve_block_response(mpo,ground,sources,*,energy=None,deflated=(),
                          max_rank=32,max_basis=24,tolerance=1e-7,
                          reference_tolerance=1e-7,gap_lower_bound=None,
                          max_elements=5_000_000,warm_generators=(),
-                         seed_sources=True,enrich_residual=True):
+                         seed_sources=True,enrich_residual=True,operator_cache=None):
     """Residual-enriched shared MPS basis; simultaneous neutral responses.
 
     Deflated states must be orthonormal eigenstates of the represented MPO.
@@ -141,7 +141,7 @@ def solve_block_response(mpo,ground,sources,*,energy=None,deflated=(),
     gram=np.array([[overlap(a,b) for b in refs] for a in refs])
     if not np.allclose(gram,np.eye(len(refs)),atol=1e-8):
         raise ValueError("deflation references must be orthonormal")
-    compiled=CompiledMPO(mpo)
+    compiled=CompiledMPO(mpo) if operator_cache is None else operator_cache.compile(mpo)
     e=float(compiled.element(ground,ground).real) if energy is None else float(energy)
     defects=[]
     for i,v in enumerate(refs):

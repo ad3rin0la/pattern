@@ -115,8 +115,8 @@ def unit(charge=ZERO):
 
 class SweepCache:
     """Incremental complementary environments; owned by one sweep/state."""
-    def __init__(self, mpo, state):
-        self.w=[operator_blocks(w,l,r) for w,l,r in
+    def __init__(self, mpo, state, compiled=None):
+        self.w=compiled.blocks if compiled is not None else [operator_blocks(w,l,r) for w,l,r in
                 zip(mpo.cores,mpo.charges,mpo.charges[1:])]
         self.a=[state_blocks(a,l,r) for a,l,r in
                 zip(state.tensors,state.charges,state.charges[1:])]

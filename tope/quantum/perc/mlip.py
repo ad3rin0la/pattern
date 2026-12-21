@@ -30,6 +30,26 @@ class PERCCCANN(PhysicalCCANN):
     def predict(self, z, r, *, training=False):
         return self.energy_forces(z, r, pair_candidates(len(z)), create_graph=training)
 
+    def predict_frozen_weights(self, z, r, weights, *, training=False):
+        """Evaluate a frozen, independently validated memory-generated chart.
+
+        Hold weights fixed along a differentiable geometry path. Switching
+        charts across MD steps is not generally conservative.
+        """
+        from torch.func import functional_call
+        params=dict(self.named_parameters())
+        replace={}
+        for name,value in weights.items():
+            if name not in params:raise ValueError("unknown CCANN parameter")
+            p=params[name]
+            v=torch.as_tensor(value.copy(),device=p.device,dtype=p.dtype)
+            if v.shape!=p.shape or not torch.isfinite(v).all():raise ValueError("invalid CCANN weight")
+            replace[name]=v.detach()
+        if not r.requires_grad:r=r.detach().requires_grad_(True)
+        e=functional_call(self,replace,(z,r,pair_candidates(len(z))))
+        f=-torch.autograd.grad(e,r,create_graph=training)[0]
+        return e,f
+
     def loss(self, sample, force_weight=1.):
         z, r, energy, forces = sample
         e, f = self.predict(z, r, training=True)
@@ -98,3 +118,4 @@ class PERCMLIP:
             e, f = self.evaluate(z, r)
             v = half + kick*f
             yield r, v, e, f
+
