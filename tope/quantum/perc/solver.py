@@ -438,11 +438,28 @@ class PERCSolver:
             raise ValueError("invalid molecular geometry")
         if method=="auto":
             from .observable_potential import ObservablePERC
-            method="observable" if isinstance(self.model,ObservablePERC) else "multimodal" if self.model is not None else ("rhf" if spin==0 else "pyscf:uhf")
+            from .tensor_field_network import TensorFieldNetwork
+            method="tensor_field" if isinstance(self.model,TensorFieldNetwork) else "observable" if isinstance(self.model,ObservablePERC) else "multimodal" if self.model is not None else ("rhf" if spin==0 else "pyscf:uhf")
         if method in self.backends:
             out=self.backends[method](z,R,forces=forces,charge=charge,spin=spin,**options)
             if not isinstance(out,SolverResult):raise TypeError("backend must return SolverResult")
             return out
+        if method=="tensor_field":
+            from .tensor_field_network import TensorFieldNetwork
+            if not isinstance(self.model,TensorFieldNetwork):
+                raise ValueError("trained tensor field model not bound")
+            if options:
+                raise ValueError("tensor field checkpoint owns resolution and state options")
+            x=R.to(next(self.model.parameters()));z=z.to(x.device)
+            self.model.eval()
+            if forces:
+                e,f,d=self.model.energy_forces(z,x,charge=charge,spin=spin)
+            else:
+                with torch.no_grad():
+                    e,d=self.model(z,x,charge=charge,spin=spin,diagnostics=True)
+                f=None
+            d["topology"]={"mode":"compact tensor field","pointwise_only":False}
+            return SolverResult(e.detach(),None if f is None else f.detach(),method,"learned_tensor_field",self.reference,d)
         if method=="observable":
             from .observable_potential import ObservablePERC
             if not isinstance(self.model,ObservablePERC):raise ValueError("trained observable potential not bound")

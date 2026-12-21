@@ -286,3 +286,8 @@ __all__ += ["permute_orbitals","correlation_order","reduced_expectation","reduce
 
 from .density_control import BoundAwareRefinement
 __all__ += ["BoundAwareRefinement"]
+
+
+# Reference-free nonlinear field potential, calibrated externally against EN.
+from .tensor_field_network import TensorFieldNetwork, TensorFieldConfig
+__all__ += ["TensorFieldNetwork", "TensorFieldConfig"]

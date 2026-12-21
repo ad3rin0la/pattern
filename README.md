@@ -11,6 +11,15 @@ Pattern is a research software repository for topological learning, molecular en
 
 Both are experimental research software. The Python distribution remains `tope` (version 0.1.0, alpha).
 
+## Primary tensor field execution (experimental)
+
+[Nonlinear tensor field network](docs/perc_tensor_field_network.md): bind a trained
+`TensorFieldNetwork` to `PERCSolver` or `PERCMLIP` to replace explicit electronic
+contractions in routine energy/force inference. Native electronic structure is
+retained as a matched training and audit reference. The field residual certifies
+stationarity, not agreement with electronic reference energies. No pretrained
+weights or molecular scaling results are provided.
+
 ## PERC-MLIP simulation entry point
 
 Use `PERCMLIP` for isolated neutral molecules. `PERCEN` produces closed-shell
