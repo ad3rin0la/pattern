@@ -82,16 +82,71 @@ class CCANNFeedback:
             reports.append(self._evaluate(current))
         return slot, distances, tuple(reports), density
 
-    def _modal(self, x):
+    def report_field(self, x, field, *, refine=False, time=None, frame_link=None, orbital_order=None):
+        """One CCANN pass over shared operator coordinates and cumulant probes.
+
+        Reserve max_channels columns per tree depth plus explicit probe columns.
+        Return unpooled field coordinates and residuals alongside modal output.
+        """
+        if field.sites != self.orbital_sites:
+            raise ValueError("density field orbital chart mismatch")
+        offset,depth,ranks=self._field_layout(x,field)
+        current=x
+        if frame_link is not None:
+            sample,transport=field.sample_in_frame(x,frame_link,refine=refine,time=time,orbital_order=orbital_order)
+            current=transport.state
+        else:
+            sample=field.sample(x,refine=refine,time=time,orbital_order=orbital_order)
+        return self._field_report(x,current,field,sample,offset,depth,ranks)
+
+    def report_su2_field(self, model, field, *, refine=False, time=None, **options):
+        """Route a native SU(2) tree through the same audited field channels."""
+        result=field.sample_su2(model,refine=refine,time=time,**options)
+        x=result.sample.density.state
+        offset,depth,ranks=self._field_layout(x,field)
+        out,modal,_=self._field_report(x,x,field,result.sample,offset,depth,ranks)
+        return out,modal,result
+
+    def _field_layout(self,x,field):
+        if field.sites != self.orbital_sites:
+            raise ValueError("density field orbital chart mismatch")
+        offset = 5 + len(self.density_anchors) + sum(map(len, self.density_probes))
+        ranks = field.memory.max_channels
+        depth = field.modal_depth
+        width = depth*ranks + sum(map(len, field.probes))
+        if self.width < offset+width or any(offset <= c.feature < offset+width for c, _ in self.channels):
+            raise ValueError("reserve modal columns for shared field")
+        if x.shape != self.H.shape:
+            raise ValueError("quantum state/chart mismatch")
+        return offset,depth,ranks
+
+    def _field_report(self,x,current,field,sample,offset,depth,ranks):
+        density=(sample.density if field.probes==self.density_probes else
+                 electronic_density(current,self.orbital_sites,probes=self.density_probes))
+        modal, _ = self._modal(x,density)
+        for cell, fit in zip(sample.cells, sample.fits):
+            order=sample.orbital_order or tuple(range(len(self.orbital_atoms)))
+            atoms = sorted({self.orbital_atoms[j] for j in order[cell.start:cell.stop]})
+            start = offset + cell.depth*ranks
+            modal[atoms, start:start+fit.rank] += fit.coefficients.to(modal)/len(atoms)
+        start = offset + depth*ranks
+        values = sample.density.probe_values().to(modal)
+        index = 0
+        for p in field.probes:
+            modal[self.orbital_atoms[p[0]], start+index:start+index+len(p)] += values[index:index+len(p)]
+            index += len(p)
+        return self._evaluate(modal), modal, sample
+
+    def _modal(self, x, density=None):
         if x.shape != self.H.shape:
             raise ValueError('quantum state/chart mismatch')
         vals = self.H.values(x, [o for _, o in self.channels])
         modal = self.positions.new_zeros((self.plan.nsites, self.width))
         for c, o in self.channels:
             modal[c.site, c.feature] += c.scale * vals[o.name]
-        density = None
         if self.orbital_sites:
-            density = electronic_density(x, self.orbital_sites, probes=self.density_probes)
+            if density is None:
+                density = electronic_density(x, self.orbital_sites, probes=self.density_probes)
             atoms = torch.tensor(self.orbital_atoms, device=modal.device)
             values = density.probe_values().to(modal)
             offset = 5
