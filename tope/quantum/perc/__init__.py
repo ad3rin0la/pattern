@@ -286,3 +286,11 @@ __all__ += ["permute_orbitals","correlation_order","reduced_expectation","reduce
 
 from .density_control import BoundAwareRefinement
 __all__ += ["BoundAwareRefinement"]
+
+# Experimental shared arithmetic-geometry layer; all existing engines remain available.
+from .arithmetic import (GeneratorModule, ArithmeticHamiltonian, ArithmeticGyrocell,
+                         AtomicSector, AtomicChart, AtomicAtlas, ArithmeticHodge,
+                         RationalAnchor, compile_fermion_hamiltonian, compile_connected_interactions)
+__all__ += ["GeneratorModule","ArithmeticHamiltonian","ArithmeticGyrocell","AtomicSector",
+            "AtomicChart","AtomicAtlas","ArithmeticHodge","RationalAnchor",
+            "compile_fermion_hamiltonian", "compile_connected_interactions"]

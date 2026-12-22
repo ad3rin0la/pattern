@@ -292,6 +292,16 @@ correlated electronic Hamiltonian and jointly reoptimizes its latent
 stalks. Geometric message costs are planning surrogates, not general
 scaling guarantees; compact execution and molecular calibration remain open.
 
+#### Arithmetic gyrocomplex engine (experimental)
+
+[Exact structural compiler, hyperspherical fibers, harmonic coupling, atomic
+atlases and Hodge topology](docs/perc_arithmetic_gyrocomplex.md). The opt-in
+`engine="arithmetic"` for native SU(2) tree reference DMRG compiles fixed
+rational product-word dependencies without modifying physical coefficients.
+The four-way benchmark audits numerical, geometric, arithmetic and joint
+modes against determinant FCI. General molecular scalability and trained
+element-level transferability remain unvalidated.
+
 #### Logical gyrosimplexes (experimental)
 
 [State charts and numerical controls](docs/perc_gyrosimplex.md) covers

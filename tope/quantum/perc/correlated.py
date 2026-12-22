@@ -187,6 +187,9 @@ def molecular_su2_dmrg(terms, occupations, positions, *, twoS, **kwargs):
     Occupations determine N and M; twoS fixes total spin. Returns DMRGResult.
     """
     engine = kwargs.pop("engine", "reference")
+    if engine == "arithmetic":
+        from .arithmetic.compiler import molecular_arithmetic_dmrg
+        return molecular_arithmetic_dmrg(terms, occupations, positions, twoS=twoS, **kwargs)
     if engine == "native":
         from .compression.native_wigner import molecular_native_dmrg
         return molecular_native_dmrg(terms, occupations, positions, twoS=twoS, **kwargs)

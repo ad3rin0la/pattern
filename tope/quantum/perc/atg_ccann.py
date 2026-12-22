@@ -55,7 +55,7 @@ def exact_operator_basis(columns, *, max_entries=100000):
     return tuple(pivots),C
 
 
-def compiled_linear_messages(columns,features,operators,*,max_entries=100000):
+def compiled_linear_messages(columns,features,operators,*,max_entries=100000,method="exact"):
     """Evaluate each independent structural operator once.
 
     features[j] is the source for operator j; operators[i] is the matrix
@@ -65,9 +65,16 @@ def compiled_linear_messages(columns,features,operators,*,max_entries=100000):
     """
     if not columns or features.ndim<2 or len(columns)!=len(features) or len(operators)!=len(columns):
         raise ValueError("message inventory mismatch")
-    pivots,C=exact_operator_basis(columns,max_entries=max_entries)
+    if method == "modular":
+        from .arithmetic.exact import discover_dependencies
+        cert=discover_dependencies(columns,max_entries=max_entries)
+        pivots,C=cert.pivots,cert.coordinates
+    elif method == "exact":
+        pivots,C=exact_operator_basis(columns,max_entries=max_entries)
+    else:
+        raise ValueError("unknown dependency discovery method")
     if not pivots:
-        return operators[0]@torch.zeros_like(features[0])
+        return operators[0]@(features.sum(dim=0)*0)
     # Preserve live feature and operator gradients; C is structural.
     A=features.new_tensor([[float(x) for x in row] for row in C])
     grouped=torch.einsum("ij,j...->i...",A,features)
