@@ -49,6 +49,9 @@ def rhf_analytic_forces(atomic_numbers,positions,*,scf_options=None,**options):
     Uses dE=P dh + 1/2 PP d(ERI-exchange/2) - W dS + dE_nuc.
     Evaluates full contractions directly; deliberately small-system only.
     """
+    from .manybody_hf import ManyBodyInteraction
+    if "interaction" in options or isinstance(options.get("eri_format"), ManyBodyInteraction):
+        raise NotImplementedError("use finite_difference_forces with fixed many-body coefficients")
     compressed=options.get("eri_format","dense")=="cholesky"
     if compressed and (options.get("backend","python")!="cpp" or options.get("fixed_pivots") is None or options.get("screening_threshold",0.)):
         raise ValueError("compressed analytic gradients require cpp, explicit fixed_pivots and no screening")

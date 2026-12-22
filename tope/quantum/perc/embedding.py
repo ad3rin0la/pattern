@@ -36,6 +36,8 @@ def polarizable_rhf(atomic_numbers,positions,sites,alpha,*,fixed_charges=None,
         raise ValueError("positive isotropic polarizabilities required")
     if not 0<=damping<1 or max_iter<1 or tolerance<=0: raise ValueError("invalid iteration controls")
     q=torch.zeros(len(M),dtype=torch.float64) if fixed_charges is None else torch.as_tensor(fixed_charges,dtype=torch.float64)
+    from .manybody_hf import molecular_interaction
+    molecular_interaction(options)
     ints=molecular_integrals(atomic_numbers,R,mm_positions=M,mm_charges=q,**options)
     field=field_integrals(ints.aos,R,M)
     d=M[:,None,:]-R[None,:,:]

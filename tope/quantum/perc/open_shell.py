@@ -1,7 +1,7 @@
 """Spin-resolved integral-driven UHF for native PERC (atomic units)."""
 from dataclasses import dataclass
 import torch
-from .compression.cholesky import coulomb_exchange
+from .manybody_hf import ManyBodyInteraction, require_interaction, molecular_interaction
 
 @dataclass(frozen=True)
 class UHFResult:
@@ -15,21 +15,20 @@ class UHFResult:
     occupations: tuple
 
 def uhf(h, eri, overlap, electrons, *, spin, constant=0., initial_density=None,
-        max_iter=200, tolerance=1e-9, damping=.3, diis_size=8):
+        max_iter=200, tolerance=1e-9, damping=.3, diis_size=8, update="geometric"):
     """spin = Nalpha - Nbeta (2 Ms), not a guarantee of total spin S.
 
-    Real spatial AO integrals, dense or PERC ERIFactors. Returns both spin
+    Real spatial AO integrals, explicit ManyBodyInteraction. Returns both spin
     densities. Convergence does not establish orbital stability or the lowest
     solution; use multiple initial densities and compare spin diagnostics.
     """
+    require_interaction(eri)
     n = h.shape[0]
     if (h.shape != (n,n) or overlap.shape != (n,n) or
-            (isinstance(eri,torch.Tensor) and eri.shape != (n,n,n,n))):
+            eri.n != n):
         raise ValueError("invalid integral shapes")
     if any(x.is_complex() or not torch.isfinite(x).all() for x in (h,overlap)):
         raise ValueError("finite real integrals required")
-    if isinstance(eri,torch.Tensor) and (eri.is_complex() or not torch.isfinite(eri).all()):
-        raise ValueError("finite real ERIs required")
     if not torch.allclose(h,h.T) or not torch.allclose(overlap,overlap.T):
         raise ValueError("symmetric core and overlap required")
     if (int(electrons)!=electrons or int(spin)!=spin or
@@ -49,15 +48,22 @@ def uhf(h, eri, overlap, electrons, *, spin, constant=0., initial_density=None,
         c=x@c
         p=torch.stack([c[i,:,:k]@c[i,:,:k].T for i,k in enumerate((na,nb))])
         return eps,c,p
+    root = overlap @ x
     def fock(p):
-        ja,ka=coulomb_exchange(eri,p[0])
-        jb,kb=coulomb_exchange(eri,p[1])
-        return torch.stack((h+ja+jb-ka,h+ja+jb-kb))
+        return h + eri.field(p, root)
     def error(f,p):
         return x.T@(f@p@overlap-overlap@p@f)@x
     p=diagonalize(torch.stack((h,h)))[2] if initial_density is None else torch.as_tensor(initial_density,dtype=h.dtype,device=h.device).clone()
     if p.shape!=(2,n,n) or not torch.isfinite(p).all() or not torch.allclose(p,p.mT):
         raise ValueError("invalid initial spin densities")
+    if update not in ("geometric", "density"):
+        raise ValueError("invalid UHF update")
+    if update == "geometric":
+        from .electronic import _grassmann_step
+        root = overlap @ x
+        _, vectors = torch.linalg.eigh(root.T @ p @ root)
+        frames = [x @ vectors[i,:,n-k:] for i,k in enumerate((na, nb))]
+        p = torch.stack([q @ q.T for q in frames])
     history=[]
     for step in range(1,max_iter+1):
         f=fock(p)
@@ -68,7 +74,7 @@ def uhf(h, eri, overlap, electrons, *, spin, constant=0., initial_density=None,
             fn=fock(new)
             residual=torch.linalg.norm(error(fn,new))
             if residual<=tolerance:
-                e=torch.as_tensor(constant,dtype=h.dtype,device=h.device)+.5*(new*(h+fn)).sum()
+                e=torch.as_tensor(constant,dtype=h.dtype,device=h.device)+(new*h).sum() + eri.energy(new, root)
                 ms=(na-nb)/2
                 ss=ms*ms+(na+nb)/2-(c[0,:,:na].T@overlap@c[1,:,:nb]).square().sum()
                 return UHFResult(e,new,c,eps,residual,step,ss,(na,nb))
@@ -92,13 +98,19 @@ def uhf(h, eri, overlap, electrons, *, spin, constant=0., initial_density=None,
                             mixed=sum(v[0]*wi for v,wi in zip(history,w))
                     except RuntimeError:
                         pass
-        trial=diagonalize(mixed)[2]
-        p=damping*p+(1-damping)*trial
+        _, orbitals, trial = diagonalize(mixed)
+        if update == "geometric":
+            frames = [_grassmann_step(q, orbitals[i,:,:q.shape[1]], overlap, damping)
+                      if q.shape[1] else q for i,q in enumerate(frames)]
+            p = torch.stack([q @ q.T for q in frames])
+        else:
+            p=damping*p+(1-damping)*trial
     raise RuntimeError("native UHF failed to converge")
 
 def molecular_uhf(atomic_numbers,positions,*,spin,scf_options=None,**integral_options):
     """Generate native Cartesian integrals (custom BSE shells for metals)."""
     from .integrals import molecular_integrals
+    molecular_interaction(integral_options)
     ints=molecular_integrals(atomic_numbers,positions,**integral_options)
     return uhf(ints.core,ints.eri,ints.overlap,ints.electrons,spin=spin,
                constant=ints.constant,**(scf_options or {}))

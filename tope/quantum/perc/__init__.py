@@ -125,3 +125,8 @@ from .compression.operator_schmidt import SchmidtSU2, ProjectedSU2, joint_schmid
 from .compression.pair_schmidt import pair_collective
 from .compression.selective_rank import selective_rank_plan, grow_selective
 __all__ += ["SchmidtSU2", "ProjectedSU2", "joint_schmidt_search", "prune_state_sectors", "pair_collective", "selective_rank_plan", "grow_selective"]
+
+from .geometric import SCFMemory, orbital_paired_ci
+__all__ += ["SCFMemory", "orbital_paired_ci"]
+from .manybody_hf import ManyBodyInteraction
+__all__ += ["ManyBodyInteraction"]

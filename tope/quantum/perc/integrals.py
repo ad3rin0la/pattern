@@ -281,7 +281,9 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
     centers=list(zip(R,z))+list(zip(M,q))
     if execution is not None and eri_format != "cholesky":
         raise ValueError("device factorization requires cholesky")
-    if eri_format not in ("dense","cholesky"):
+    from .manybody_hf import ManyBodyInteraction
+    many = isinstance(eri_format, ManyBodyInteraction)
+    if not many and eri_format not in ("dense","cholesky"):
         raise ValueError("unknown ERI representation")
     if screening_threshold and eri_format!="cholesky":
         raise ValueError("screening currently supported for PSD projected Cholesky only")
@@ -293,7 +295,9 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
         from .native.gaussian import GaussianContext
         with GaussianContext(aos,R,path=native_library) as ctx:
             S,T,V=ctx.one(np.concatenate((R,M)),np.asarray(z+tuple(q),dtype=float))
-            if eri_format=="cholesky":
+            if many:
+                eri = eri_format
+            elif eri_format=="cholesky":
                 from .compression.cholesky import pivoted_cholesky
                 diag=ctx.column(-1)
                 root=np.sqrt(np.maximum(diag,0.))
@@ -333,7 +337,9 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
     def element(x,y):
         ab=pairs[x][2];cd=pairs[y][2]
         return sum(c*d*_repulsion(p,q) for c,p in ab for d,q in cd)
-    if eri_format=="cholesky":
+    if many:
+        eri = eri_format
+    elif eri_format=="cholesky":
         from .compression.cholesky import pivoted_cholesky
         if execution is not None and not screening_threshold and all(
                 ao.angular == (0, 0, 0) for ao in aos):
@@ -368,6 +374,8 @@ def molecular_integrals(atomic_numbers,positions,*,shells=None,charge=0,
 def molecular_rhf(atomic_numbers,positions,*,scf_options=None,**integral_options):
     """Generate native integrals and solve the closed-shell electronic problem."""
     from .electronic import rhf
+    from .manybody_hf import molecular_interaction
+    molecular_interaction(integral_options)
     ints=molecular_integrals(atomic_numbers,positions,**integral_options)
     return rhf(ints.core,ints.eri,ints.overlap,ints.electrons,
                constant=ints.constant,**(scf_options or {}))
