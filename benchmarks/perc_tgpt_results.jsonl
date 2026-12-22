@@ -1,0 +1,18 @@
+{"channels": 10, "radial": true, "n": 2, "count": 4, "energy_mae": 1.4906681697706174, "force_mae": 0.2796543300454941}
+{"channels": 10, "radial": true, "n": 4, "count": 4, "energy_mae": 0.442466500303234, "force_mae": 1.5764497245619706}
+{"channels": 10, "radial": true, "n": 4, "ms": 0.5957914981991053}
+{"channels": 10, "radial": true, "n": 16, "ms": 0.7915004825918004}
+{"channels": 10, "radial": true, "n": 64, "ms": 2.0253124821465462}
+{"channels": 10, "radial": true, "n": 128, "ms": 5.214250006247312}
+{"channels": 20, "radial": true, "n": 2, "count": 4, "energy_mae": 1.6408139077663324, "force_mae": 0.38715250916216554}
+{"channels": 20, "radial": true, "n": 4, "count": 4, "energy_mae": 0.6151736026616823, "force_mae": 1.8283702212353015}
+{"channels": 20, "radial": true, "n": 4, "ms": 0.6533755222335458}
+{"channels": 20, "radial": true, "n": 16, "ms": 0.5762290093116462}
+{"channels": 20, "radial": true, "n": 64, "ms": 2.177937494707294}
+{"channels": 20, "radial": true, "n": 128, "ms": 10.924104499281384}
+{"channels": 10, "radial": false, "n": 2, "count": 4, "energy_mae": 0.14999895238616778, "force_mae": 0.2271942459047304}
+{"channels": 10, "radial": false, "n": 4, "count": 4, "energy_mae": 0.16257387358744335, "force_mae": 0.6098427680770843}
+{"channels": 10, "radial": false, "n": 4, "ms": 3.4400214935885742}
+{"channels": 10, "radial": false, "n": 16, "ms": 4.270854013157077}
+{"channels": 10, "radial": false, "n": 64, "ms": 8.013437487534247}
+{"channels": 10, "radial": false, "n": 128, "ms": 18.60066648805514}
