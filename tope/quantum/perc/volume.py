@@ -1,5 +1,4 @@
 """Sampled electronic fields and standalone WebGL2 trajectory playback."""
-import base64
 import json
 from pathlib import Path
 
@@ -45,7 +44,7 @@ def spectral_fields(history, shape):
         yield field.reshape(shape)
 
 
-def export_volume(path, z, trajectory, fields, *, origin, spacing, dt_fs, fps=24):
+def export_volume(path, z, trajectory, fields, *, origin, spacing, dt_fs, fps=24, tolerance=0):
     """Write synchronized scalar hypervoxels (time,x,y,z) and PERCMLIP frames."""
     from .animation import _array
 
@@ -74,8 +73,9 @@ def export_volume(path, z, trajectory, fields, *, origin, spacing, dt_fs, fps=24
     if len(atoms) != len(grids):
         raise ValueError("one grid required per frame")
     peak = float(grids.max())
-    data = [base64.b64encode(np.rint(g / (peak or 1) * 255).astype('u1')
-                             .tobytes(order='F')).decode() for g in grids]
+    from .hypervoxel import encode
+    data = [encode(np.rint(g / (peak or 1) * 255).astype('u1'), tolerance)
+            for g in grids]
     payload = dict(data=data, atoms=atoms, z=z.tolist(), size=size.tolist(),
                    extent=(extent / extent.max()).tolist(), peak=peak,
                    dt=float(dt_fs), fps=float(fps))
@@ -145,12 +145,43 @@ const ctx=overlay.getContext('2d');
 slider.max=d.data.length-1;
 document.querySelector('span').textContent='Grid maximum '+d.peak.toPrecision(4)+' · atoms overlaid';
 let yaw=.3,pitch=.2,loaded=-1,running=true;
+function unpack(bytes,size){
+ const count=size[0]*size[1]*size[2];
+ if(bytes.length===count)return bytes;
+ const out=new Uint8Array(count);
+ let cursor=0;
+ function visit(offset,dims){
+  const tag=bytes[cursor++];
+  if(tag===1){
+   const axis=dims.indexOf(Math.max(...dims));
+   const left=dims.slice(),right=dims.slice();
+   left[axis]=Math.floor(dims[axis]/2);
+   right[axis]-=left[axis];
+   visit(offset,left);
+   const stride=[1,size[0],size[0]*size[1]];
+   visit(offset+stride[axis]*left[axis],right);
+   return;
+  }
+  const value=tag===0?bytes[cursor++]:null;
+  for(let z=0;z<dims[2];z++)for(let y=0;y<dims[1];y++){
+   const start=offset+size[0]*(y+size[1]*z);
+   if(tag===0)out.fill(value,start,start+dims[0]);
+   else{
+    out.set(bytes.subarray(cursor,cursor+dims[0]),start);
+    cursor+=dims[0];
+   }
+  }
+ }
+ visit(0,size);
+ if(cursor!==bytes.length)throw Error('Invalid density frame');
+ return out;
+}
 function draw(){
  const i=+slider.value,c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
  const m=[c,0,-s,s*b,a,c*b,s*a,-b,c*a];
  if(i!==loaded){
   const bytes=Uint8Array.from(atob(d.data[i]),x=>x.charCodeAt(0));
-  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,...d.size,0,gl.RED,gl.UNSIGNED_BYTE,bytes);
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,...d.size,0,gl.RED,gl.UNSIGNED_BYTE,unpack(bytes,d.size));
   loaded=i;
  }
  gl.uniformMatrix3fv(loc('rot'),false,m);

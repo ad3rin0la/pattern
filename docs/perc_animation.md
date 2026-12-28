@@ -59,3 +59,34 @@ SVD alignment carries the preceding frame's basis forward and transforms
 amplitudes inversely, preserving the field. Restart with a new history
 after rank changes or lost overlap. This is basis transport for visualization,
 not electronic time propagation.
+
+## Native electronic solver and adaptive compression
+
+With PERC's PyTorch and SciPy dependencies installed, this example solves
+two H₂ geometries and writes a standalone density animation.
+
+```python
+from tope.quantum.perc.hypervoxel import export_rhf
+
+frames = [([[-d/2, 0, 0], [d/2, 0, 0]], None, None, None)
+          for d in (.74, .82)]
+export_rhf("h2.html", [1, 1], frames, origin=[-4]*3, spacing=[.125]*3,
+           shape=(65, 65, 65), dt_fs=.5, fps=2, tolerance=0)
+```
+
+Substitute a fresh model.trajectory iterator for frames. Only Cartesian
+positions are used. Each frame gets an independent native closed-shell
+RHF/STO-3G solve using the whole supplied molecule (default 24 AO limit).
+No MM embedding or force feedback is applied. SCF failures propagate.
+Use rhf_grid for floating-point samples in electrons per cubic angstrom.
+Check electron count by integrating over a sufficiently large fine grid.
+
+Both export_volume and export_rhf adaptively bisect the longest spatial
+axis per time slice. A block is constant if its byte range is at most
+twice the integer tolerance (0–127). Otherwise it subdivides or uses raw
+samples when cheaper. Zero preserves the existing 8-bit samples exactly.
+For peak density P the maximum sample error including quantization is
+(tolerance + 0.5) P / 255 up to floating-point roundoff. This excludes
+solver, grid and rendering errors. The codec reduces exported payload size.
+The exporter still buffers dense fields and the browser expands the current
+frame for GPU upload. No temporal compression is applied.
