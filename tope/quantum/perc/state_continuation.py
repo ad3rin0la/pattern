@@ -119,12 +119,8 @@ def continue_state(columns, apply_h, rtol=1e-10):
     return e, state, np.linalg.norm(hq @ c - e*state)
 
 
-def benchmark():
-    """Compare held-out interpolation and causal one-step predictions.
-
-    Exact previous states reset the history at each step. The mixed-state
-    coordinate is twice the first spin-orbital occupation minus one.
-    """
+def hubbard_chain():
+    """Four-site half-filled Hubbard model and end-bias operator."""
     basis = [i for i in range(256) if bin(i % 16).count("1") ==
              bin(i >> 4).count("1") == 2]
     base = np.diag([4. * bin((x >> 4) & x).count("1") for x in basis])
@@ -134,6 +130,16 @@ def benchmark():
         for i in (0, 1, 2, 4, 5, 6):
             if ((x >> i) & 3) in (1, 2):
                 base[j, basis.index(x ^ (3 << i))] = -1
+    return base, bias, basis
+
+
+def benchmark():
+    """Compare held-out interpolation and causal one-step predictions.
+
+    Exact previous states reset the history at each step. The mixed-state
+    coordinate is twice the first spin-orbital occupation minus one.
+    """
+    base, bias, basis = hubbard_chain()
     nodes = [-100, -50, 20, 100]
     states = {}
     results = {}

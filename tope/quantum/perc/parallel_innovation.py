@@ -39,7 +39,11 @@ class Generator(nn.Module):
         q = x[blocks]
         y = self.attend(q, q, q, need_weights=False)[0]
         local = segmented(y.flatten(0, 1), blocks.flatten(), len(x))
-        read = (scale*x @ memory.T).softmax(-1) @ memory
+        if memory.ndim == 3:
+            scores = (scale*x[:, None] @ memory.mT).softmax(-1)
+            read = (scores @ memory).squeeze(1)
+        else:
+            read = (scale*x @ memory.T).softmax(-1) @ memory
         z = self.context(torch.cat((x, local, read), -1))
         return self.output(torch.cat((z.sin(), (-z.square()).exp()), -1)), z
 
