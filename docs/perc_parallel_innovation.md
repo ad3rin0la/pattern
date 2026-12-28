@@ -97,3 +97,112 @@ basis width, not fallback solve count. This dense reference routine is
 separate from CPU sector DMRG and the SPD trajectory provider.
 
     python3 -m pytest -o addopts='' -q tests/test_innovation_md.py tests/test_parallel_innovation.py tests/test_perc_resident.py tests/test_perc_compression.py tests/test_perc_state_continuation.py
+
+## Joint histories
+
+Use JointHistoryProvider from tope.quantum.perc.joint_history as a Verlet
+force provider or call energy, force, history = provider(positions, history)
+with history initially None. The builder maps coordinates to a differentiable
+Hermitian tensor [additive region, bead, dimension, dimension] and a lower
+bound on the second eigenvalue per block. Supply None for exact reference
+mode. A bound from a reference eigenvalue minus a perturbation operator
+norm is valid by Weyl's inequality. An overestimated lower bound can silently
+accept excited states. Use a separate provider and history per aligned sector.
+Seeds may include transferred generator vectors in that same fixed frame.
+
+The energy sums regions and averages beads. Include all position dependence
+in the builder. Supply nuclear terms, ring springs and sampling separately.
+For accepted projected states with Rayleigh value E, residual norm r and
+second eigenvalue bound L > E, Temple's inequality gives energy error at
+most r²/(L-E). The state angle sine is at most min(1,r/(L-E)).
+For a simple ground state, multiply this sine by twice the operator norm
+of each Hamiltonian derivative for a componentwise force error bound before
+aggregation. Exact solves are treated as exact up to numerical precision.
+These pointwise diagnostics do not bound errors over unseen configurations.
+Forces hold accepted states fixed and omit changes of the adaptive basis.
+Check convergence independently near crossings and basis changes.
+
+history.full_solves counts direct and full-dimension projected eigenproblems.
+history.spectrum.projected records (batch size, dimension) per screening pass.
+Full solves measure work beyond screening only when projected dimensions
+stay small. All blocks still require Hamiltonian construction and evaluation.
+See tests/test_joint_history.py for Hubbard and continuously varied examples.
+
+### Adaptive paths and moving references
+
+See tests/test_quantum_paths.py for an executable example using quantum_paths.py.
+
+1. Run tree_reference on SU(2) product terms with a target sector and geometry.
+   Inspect the returned DMRG audit. The reference engine contracts its chosen
+   tree into physical order with fermionic signs. The default 1024-dimensional
+   limit applies before contraction. The dense history Hamiltonian must use
+   the same physical ordering and intended sector. Restrict both seed and
+   Hamiltonian to the sector if the unrestricted ground state differs.
+2. Fit ReferenceGenerator.loss on representative Hamiltonians using a single
+   seed column. Freeze weights during production. Pass rotation=net to
+   JointHistoryProvider for bead features shaped [P, features], or use a
+   differentiable feature adapter. Discard history when changing weights.
+   The generator makes a real skew rotation via exp(G-G.T). With a moving
+   frame, cached basis columns are latent and reported states are physical.
+3. RingSampler.run uses a fixed number of beads and adapts random-walk
+   amplitude during warmup only. The builder receives [P,...]. Supply
+   bead-averaged nuclear energy separately via external. The sampler uses
+   Temple intervals to decide Metropolis tests and diagonalizes both paths
+   for ambiguous moves. Correctness assumes valid spectral bounds, fixed
+   deterministic energies and negligible numerical errors. Check mixing
+   and convergence in bead count independently.
+4. For Verlet, the rotation derivative includes basis motion at fixed latent
+   span. SmoothTransition adds the derivative of a cubic switch between
+   two smooth charts, reevaluating each from its fixed seeds. Neither method
+   differentiates through discrete tree selection, rank changes or training.
+   Keep chart spans fixed within smooth regions or use exact refresh where
+   discontinuities cannot be avoided.
+
+### Tensor-native history path
+
+Use tree_history.reference to select a spin-adapted tree, then wrap the model
+in Chart(model, device="cpu") or Chart(model, device="cuda"). The chart
+compiles local Clebsch–Gordan maps. TreeProvider(chart, build, split=True)
+accepts build(x) returning real Hermitian product strings or ordered MPOs,
+one Hamiltonian per bead, all in the same format, frame and sector. Call
+history = provider.evaluate(x, previous) with previous initially None.
+Each history holds reduced node parameters and a shared tree. Do not mutate
+the chart or its reference. Start a new chart after changing the topology,
+site order or sector. No dense electronic state enters this path.
+
+For split=True the derivative columns D are one-core replacements. The
+projection uses D(DᵀD)⁺Dᵀ, retaining the radial direction because the
+Rayleigh residual is orthogonal to it. The normal Gram includes both mixed
+terms since tangent projectors can differ between beads. Pivoting on the sum
+of component Grams treats the components as a direct sum. The default cheaper
+screen pivots on the full residual Gram. The tangent metric and the optional
+stationary_transport gauge-projected Hessian are dense in reduced parameters.
+Both are for small charts. Product-string squares run in chunks. MPO virtual
+bonds multiply. Per-call environment caches expire before parameter changes.
+
+Pivot histories receive batched metric-whitened node solves. Stalled pivots
+get a deterministic symmetry-compatible restart. Dependent beads may adopt
+a lower-energy pivot state. All results face another variance check. Persistent
+failures require a larger chart. Variance loses precision close to convergence.
+Zero variance does not certify a ground state. Use independent sector checks.
+For forces supply derivative(x) yielding (coordinate index, bead index,
+derivative terms) including any moving orbital basis effects. These are
+stationary Hellmann–Feynman forces. Use Chart.energy for differentiable
+local predictions from LocalGenerator. Weights are not pretrained.
+
+RingSampler(TreeRing(provider, lower, reference_energy), beta, mass, scale)
+uses lower(x) as a certified lower bound on the second energy in the sector
+and reference_energy(x) as a trusted scalar bead mean for ambiguous decisions.
+An approximate reference can bias sampling. Supply a tensor-native oracle
+to keep this path dense-free. Keep units, bead order and sector consistent.
+CUDA runs contractions and batched reduced solves on device in float64.
+Chart setup and operator preparation use CPU and pivot control synchronizes.
+
+Run python3 -m benchmarks.perc_tree_history from the repository root.
+The isolated benchmark uses native STO-3G integrals for the H2 stretch
+(1.4, 3, 6 bohr) and linear H3+ with outer protons at ±2 bohr and the middle
+proton at −0.5, 0, +0.5 bohr. The Cu4 example is an idealized alternating
+spin-1/2 exchange ring, without fitted parameters. Dense diagonalization
+appears only in the small independent benchmark controls. Output columns
+are system, point, total energy, absolute electronic error, pivot count,
+and replay pivot count. This is an accuracy test, not a speed measurement.

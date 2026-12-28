@@ -10,11 +10,12 @@ class Spectrum:
     residuals: torch.Tensor
     basis: torch.Tensor
     batches: tuple
+    projected: tuple = ()
 
 
 @torch.no_grad()
 def discover(h, seeds, *, tol=1e-7, width=4, rounds=3, capacity=12,
-             ceiling=None, refresh=False):
+             ceiling=None, refresh=False, screen_ceiling=None):
     """Projected Ritz screening, independent residual pivots, batched enrichment.
     Seed columns are shared within one orbital frame and symmetry sector.
     Supply independent energy ceilings or refresh to detect wrong eigenstates.
@@ -35,16 +36,19 @@ def discover(h, seeds, *, tol=1e-7, width=4, rounds=3, capacity=12,
     states = h.new_empty(h.shape[:2])
     cap = torch.as_tensor(float('inf') if ceiling is None else ceiling,
                           device=h.device,dtype=h.real.dtype).expand(len(h))
+    screen = cap if screen_ceiling is None else torch.minimum(cap, screen_ceiling)
     batches = []
+    projected = []
     for step in range(rounds+1):
         if not refresh:
+            projected.append((len(pending), q.size(1)))
             a = h[pending]
             _,c = torch.linalg.eigh(q.mH @ a @ q)
             v = q @ c[:,:,:1]
             hv = a @ v
             e = (v.mH @ hv).real
             r = hv-e*v
-            ok = (r.flatten(1).norm(dim=1)<=tol) & (e.flatten()<=cap[pending])
+            ok = (r.flatten(1).norm(dim=1)<=tol) & (e.flatten()<=screen[pending])
             states[pending[ok]] = v[ok,:,0]
             pending = pending[~ok]
             residual = r[~ok,:,0].T
@@ -77,4 +81,4 @@ def discover(h, seeds, *, tol=1e-7, width=4, rounds=3, capacity=12,
     error = (hv-energy*v).flatten(1).norm(dim=1)
     if not ((error <= tol) & (energy.flatten()<=cap)).all():
         raise ArithmeticError("fragment failed independent acceptance")
-    return Spectrum(energy.flatten(),states,error,q,tuple(batches))
+    return Spectrum(energy.flatten(),states,error,q,tuple(batches),tuple(projected))
