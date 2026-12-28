@@ -21,3 +21,41 @@ frames and uses a fixed cubic viewport. For every tenth step use
 `itertools.islice(frames, 0, None, 10)` and multiply dt_fs by ten.
 Playback displays calculated Cartesian frames without interpolation or
 electronic field reconstruction.
+
+## Electronic density playback in WebGL 2
+
+Use the separate volume viewer for finite clips on a common Cartesian grid.
+This runnable synthetic example illustrates the input convention.
+
+```python
+import numpy as np
+from tope.quantum.perc.volume import density, export_volume
+
+xyz = np.moveaxis(np.indices((32, 32, 32)), 0, -1) * .2 - 3.1
+frames, fields = [], []
+for x in np.linspace(-1, 1, 12):
+    center = np.array([x, 0., 0.])
+    frames.append((center[None], None, None, None))
+    phi = np.exp(-np.sum((xyz-center)**2, axis=-1, keepdims=True)/2) / np.pi**.75
+    fields.append(density(phi, np.eye(1)))
+export_volume("density.html", [1], frames, fields, origin=[-3.1]*3,
+              spacing=[.2]*3, dt_fs=.5, fps=8)
+```
+
+Open the HTML locally. Drag to rotate, pause to scrub, and adjust opacity.
+The fragment shader ray marches through a 3D texture. Canvas draws atoms
+on top regardless of density occlusion. The viewer buffers time × x × y × z
+samples, quantizes to 8 bits against the clip maximum and embeds every frame.
+Use the original arrays for quantitative analysis. Grids must contain all
+atoms, with origin at the first sample and spacing in angstroms.
+
+For real data provide matching PERCMLIP frames and orbital samples plus
+spin-summed one-particle matrices in the same basis. MLIP alone supplies
+no density. Convert tensor inputs to host NumPy arrays before contraction.
+For precomputed orthonormal scalar modes pass
+`spectral_fields(history, (nx, ny, nz))` as fields. Each history entry holds
+a (grid points, rank) matrix in C flattening order and rank amplitudes.
+SVD alignment carries the preceding frame's basis forward and transforms
+amplitudes inversely, preserving the field. Restart with a new history
+after rank changes or lost overlap. This is basis transport for visualization,
+not electronic time propagation.
