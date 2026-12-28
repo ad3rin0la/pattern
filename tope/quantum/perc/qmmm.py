@@ -146,13 +146,13 @@ __all__ += ["native_qmmm_resolution","topology_verlet_step"]
 
 def adaptive_qmmm(solver,z,*,core,fragments,fragment_charges,atomic_mm_charges,
                   mm_residual,anchor,inner,outer,reference,energy_tol,force_tol,
-                  max_charts=32,options=None):
+                  max_charts=32,options=None,attention=None,boundaries=None):
     """Conservative whole-fragment promotion via fixed-union charts.
 
     Each fragment has a smooth distance-to-anchor gate. All 2**n charts
     are predefined (bounded), only nonzero weights evaluated. MM residual
     callback(qm_indices,R) owns boundary and MM terms and common energy zero.
-    Closed-shell charge-valid charts only; no bond cutting/link atoms.
+    Optional boundaries(qm) returns approved link bonds for each chart.
     """
     import math
     from itertools import product
@@ -168,15 +168,23 @@ def adaptive_qmmm(solver,z,*,core,fragments,fragment_charges,atomic_mm_charges,
         raise ValueError("invalid region budget")
     if reference is None:raise ValueError("independent chart audit required")
     for g,c in zip((core,*fragments),q):
-        if (int(z[list(g)].sum())-int(c))%2 or abs(float(mmq[list(g)].sum())-c)>1e-7:
+        if (boundaries is None and (int(z[list(g)].sum())-int(c))%2) or abs(float(mmq[list(g)].sum())-c)>1e-7:
             raise ValueError("closed-shell fragments with matched net charges required")
+    if attention is not None and attention.groups != (core, *fragments):
+        raise ValueError("attention partition mismatch")
     charts=[]
     for bits in product((0,1),repeat=len(fragments)):
         qm=tuple(sorted(core+tuple(i for b,g in zip(bits,fragments) if b for i in g)))
         mm=tuple(i for i in range(len(z)) if i not in qm)
         charge=q[0]+sum(c for b,c in zip(bits,q[1:]) if b)
         residual=lambda R,qm=qm:mm_residual(qm,R)
-        if mm:
+        cuts = tuple(boundaries(qm)) if boundaries is not None else ()
+        if (int(z[list(qm)].sum())+len(cuts)-charge)%2:
+            raise ValueError("invalid capped electron count")
+        if cuts:
+            chart=link_boundary_resolution(solver,z,qm_sites=qm,bonds=cuts,mm_charges=mmq,
+                qm_charge=charge,mm_residual=residual,name=str(bits),options=options)
+        elif mm:
             chart=native_qmmm_resolution(solver,z,qm_sites=qm,mm_charges=mmq[list(mm)],qm_charge=charge,
                     mm_energy_forces=residual,name=str(bits),options=options)
         else:
@@ -190,7 +198,12 @@ def adaptive_qmmm(solver,z,*,core,fragments,fragment_charges,atomic_mm_charges,
         def evaluate(self,R,*,audit=False):
             with torch.enable_grad():
                 x=R.detach().requires_grad_(True)
-                gates=[1-smooth_gate((x[list(g)].mean(0)-x[anchor]).square().sum(),inner**2,outer**2) for g in fragments]
+                if attention is not None:
+                    gates=attention.gates(x)
+                    if gates.shape != (len(fragments),) or not torch.isfinite(gates).all():
+                        raise ValueError("invalid or uncalibrated attention gates")
+                else:
+                    gates=[1-smooth_gate((x[list(g)].mean(0)-x[anchor]).square().sum(),inner**2,outer**2) for g in fragments]
                 weights=torch.stack([math.prod((v if b else 1-v) for b,v in zip(bits,gates))*x.new_ones(()) for bits,_ in charts])
                 dw=torch.stack([torch.autograd.grad(w+x.sum()*0,x,retain_graph=True)[0] for w in weights]).detach()
             weights=weights.detach();E=R.new_zeros(());F=torch.zeros_like(R);switch=torch.zeros_like(R);active=[]
@@ -201,7 +214,7 @@ def adaptive_qmmm(solver,z,*,core,fragments,fragment_charges,atomic_mm_charges,
                 if e.ndim or f.shape!=R.shape or not torch.isfinite(e) or not torch.isfinite(f).all():raise RuntimeError("invalid region chart")
                 E+=weights[i]*e;F+=weights[i]*f;switch-=e*dw[i];active.append(chart.name)
             F+=switch;report=None
-            if audit:
+            if audit or attention is not None:
                 report=audit_result(E,F,switch,reference,R,energy_tol=energy_tol,force_tol=force_tol)
                 if not report.accepted:raise RuntimeError("adaptive QM/MM audit failed")
             return AdaptiveResult(E,F,weights,switch,tuple(active),report)
