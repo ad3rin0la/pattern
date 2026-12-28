@@ -1,0 +1,21 @@
+id,system,flagship,metric,protocol,reference
+01,Water dimer,no,interaction,Scan O-O separation with one QM water,Counterpoise corrected coupled cluster curve
+02,Water hexamer,no,relative,Compare prism cage book and ring with fixed QM count,Full cluster coupled cluster relative energies
+03,Na+ hydration,no,force,Compare first-shell forces across matched snapshots,Full QM hydrated clusters
+04,Mg2+ hydration,no,metal_distance,Relax octahedral first shell with expanding solvent region,Full QM Mg-O distances
+05,Butane,no,relative,Scan central dihedral across a covalent partition,Full QM torsion curve
+06,Alanine dipeptide,no,relative,Compare capped peptide phi and psi minima across boundary placements,Full QM conformer gaps
+07,Periodic liquid water,yes,switch,Replay identical frames before and after water exchange and track NVE drift,Paired partition forces and fixed-region control
+08,Aqueous chloride SN2,yes,barrier,Umbrella sample difference of leaving and incoming C-Cl distances,Experimental aqueous activation free energy at matched standard state
+09,Malonaldehyde,no,relative,Scan donor minus acceptor O-H distances,Full QM electronic energy profile
+10,Hydrated excess proton,no,switch,Follow proton defect across water partitions at fixed frames,Paired partition forces and full QM cluster controls
+11,Glycine zwitterion,no,relative,Compare neutral and ionic forms on matched hydrated clusters,Full QM cluster gaps
+12,Chorismate mutase,no,barrier,Sample Claisen rearrangement in enzyme and water separately,Matched activation free energies
+13,COMT,yes,relative,Compare methyl transfer stationary points across nested QM regions,Converged large-region electronic energy differences
+14,DHFR,yes,barrier,Sample donor minus acceptor hydride distances with cold and inherited starts,Matched hydride transfer free energy barrier
+15,Carbonic anhydrase,no,metal_distance,Compare Zn coordination across CO2 hydration states,Converged Zn-ligand distances
+16,Heme-O2,no,spin,Compare oxygenated spin manifolds at fixed geometry,Multireference spin gaps
+17,[2Fe-2S],no,spin,Resolve spin ladder at fixed charge and ligation,Converged active-space spin gaps
+18,[4Fe-4S],yes,spin,Sweep SU(2) bond dimension and record spin correlations,Independent converged DMRG spin gaps
+19,[FeFe]-hydrogenase,no,relative,Compare hydride isomers at fixed proton inventory,Correlated embedded cluster energy differences
+20,Nitrogenase FeMo-cofactor,no,spin,Compare spin sectors at fixed oxidation and protonation state,Independent active-space convergence study
