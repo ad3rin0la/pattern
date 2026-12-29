@@ -55,6 +55,11 @@ class ActiveHamiltonian:
             float(ints.constant),
         )
 
+    def adaptive_reference(self, candidates, derivatives, **policy):
+        """Select a feasible reduced reference in the fixed-number sector."""
+        from .variational import select
+        return select(self, candidates, derivatives, **policy)
+
     def reference(self, perturbation, **options):
         out = joint(self.h, self.v, self.electrons, perturbation, **options)
         out["total_energy"] = out["energy"] + self.constant
