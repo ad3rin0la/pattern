@@ -370,6 +370,8 @@ def adaptive_reduced_dmrg(hamiltonian,sites,positions,*,target,observables=None,
     Fully reduced Wigner backend supports both product terms and reordered
     MPOs; final audits use independent magnetic local environments. No globally optimal rank/topology claim.
     """
+    from ..spinor import tree_input
+    hamiltonian = tree_input(hamiltonian, sites, positions)
     from .spin_tree import trees
     from .su2_dmrg import DMRGResult
     obs={} if observables is None else dict(observables);tol={} if tolerances is None else dict(tolerances)
@@ -426,6 +428,8 @@ def adaptive_reduced_dmrg(hamiltonian,sites,positions,*,target,observables=None,
 
 def molecular_reduced_dmrg(terms,occupations,positions,*,twoS,observables=None,**kwargs):
     """Existing PERC spin-orbital product-term/MPO adapter to the new driver."""
+    from ..spinor import molecular_input
+    terms = molecular_input(terms, occupations, positions)
     from .su2_dmrg import group_spinorbital_terms
     from .spin_tree import orbital_site
     if len(occupations)%2 or any(v not in (0,1) for v in occupations):raise ValueError('invalid occupations')

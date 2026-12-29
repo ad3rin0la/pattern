@@ -351,6 +351,8 @@ def adaptive_su2_dmrg(hamiltonian,sites,positions,*,target,observables=None,tole
     correlation-guided topology charts from a variational pilot state. Lower caps are tested after projection, optionally
     with local energy refinement. The lowest-cost audited candidate wins.
     """
+    from ..spinor import tree_input
+    hamiltonian = tree_input(hamiltonian, sites, positions)
     def freeze(v):return v if hasattr(v,'cores') else tuple(v)
     h=freeze(hamiltonian);obs={} if observables is None else {k:freeze(v) for k,v in observables.items()};tol={} if tolerances is None else tolerances
     if 'energy' in obs or set(obs)!=set(tol) or any(not math.isfinite(v) or v<0 for v in (energy_tol,*tol.values(),*weights)) or len(weights)!=4 or not caps or min(caps)<1:raise ValueError('invalid audit controls')
@@ -437,6 +439,8 @@ def group_spinorbital_terms(terms):
 
 def molecular_su2_dmrg(terms,occupations,positions,*,twoS,observables=None,**kwargs):
     """Native molecular interface: occupations specify N and M, not initial state."""
+    from ..spinor import molecular_input
+    terms = molecular_input(terms, occupations, positions)
     if len(occupations)%2 or any(p not in (0,1) for p in occupations):raise ValueError('invalid occupations')
     n=len(occupations)//2;na=sum(occupations[::2]);nb=sum(occupations[1::2]);obs=None if observables is None else {k:group_spinorbital_terms(v) for k,v in observables.items()}
     if kwargs.get('pair_observables') is not None:kwargs['pair_observables']={k:group_spinorbital_terms(v) for k,v in kwargs['pair_observables'].items()}

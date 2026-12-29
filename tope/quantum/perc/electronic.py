@@ -112,6 +112,8 @@ def coupled_active_space(source,representation,couplings,sources,*,target,backen
     determinant Hamiltonian in <=6 spatial orbitals (bounded reference).
     DMRG rank is representation.resolution.rank. No global-minimum claim.
     """
+    from .spinor import integral_source
+    source = integral_source(source)
     import math
     import numpy as np
     from scipy.sparse.linalg import cg
@@ -246,6 +248,8 @@ class SpinSectorEmbedding:
     No differentiation through orbital selection or the determinant spin basis.
     """
     def __init__(self,source,target,*,max_elements=12000000):
+        from .spinor import integral_source
+        source = integral_source(source)
         import math
         from itertools import product
         from .compression.benchmark_carbonic_anhydrase import fci_row
@@ -415,6 +419,8 @@ def learned_nonlinear_sheaf(sector,representation,stalk_dims,sheaf_model,couplin
 
 def nonlinear_tensor_sheaf_active_space(source,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,*,max_stalk_dofs=512,**options):
     """Use the existing learned sheaf with the correlated tensor solver."""
+    from .spinor import integral_source
+    source = integral_source(source)
     from .hierarchical_incidence import energetic_sheaf_quadratic
     from .compression.variational_response import nonlinear_tensor_embedding
     chart=energetic_sheaf_quadratic(representation,stalk_dims,maps,metrics,weights,sources,max_dofs=max_stalk_dofs)

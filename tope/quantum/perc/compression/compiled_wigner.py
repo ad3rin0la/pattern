@@ -348,6 +348,8 @@ def integral_direct_dmrg(source,positions,*,target,factor_tol=1e-9,factor_rank=N
     reference is needed for accuracy against the original uncompressed H;
     ordinary adaptive audits compare to the factorized Hamiltonian.
     """
+    from ..spinor import integral_source
+    source = integral_source(source)
     from .direct_integrals import pivoted_columns,FactorHamiltonian
     from .spin_tree import orbital_site
     f=pivoted_columns(source,tol=factor_tol,max_rank=factor_rank)
@@ -355,6 +357,8 @@ def integral_direct_dmrg(source,positions,*,target,factor_tol=1e-9,factor_rank=N
 
 def molecular_compiled_dmrg(terms,occupations,positions,*,twoS,observables=None,**kwargs):
     """Native spin-orbital terms/MPO adapter; factor Hamiltonians already spatial."""
+    from ..spinor import molecular_input
+    terms = molecular_input(terms, occupations, positions)
     from .spin_tree import orbital_site
     from .su2_dmrg import group_spinorbital_terms
     if len(occupations)%2 or any(v not in (0,1) for v in occupations):raise ValueError('invalid occupations')

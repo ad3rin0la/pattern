@@ -313,6 +313,8 @@ class WeightedSU2(NativeSU2):
         return implicit_two_node_step(self,child,hamiltonian,cap,**kwargs)
 
 def adaptive_weighted_dmrg(source,positions,*,target,native_kernel,**kwargs):
+    from ..spinor import integral_source
+    source = integral_source(source)
     from .reduced_engine import adaptive_reduced_dmrg
     kwargs.pop('backend',None)
     return adaptive_reduced_dmrg(source,[orbital_site()]*source.n,positions,target=target,model_class=WeightedSU2,backend='reduced',native_kernel=native_kernel,**kwargs)
@@ -387,6 +389,8 @@ def screened_weighted_search(source,positions,*,target,native_kernel,budgets=(0.
     physical audits. MI may be supplied externally or calculated from pilot.
     Does not assert globally optimal state or integral cutoff.
     """
+    from ..spinor import integral_source
+    source = integral_source(source)
     from .spin_tree import balanced
     obs={} if observables is None else dict(observables);tol={} if tolerances is None else dict(tolerances)
     if set(obs)!=set(tol) or 'energy' in obs or any(not math.isfinite(v) or v<0 for v in [energy_tol,operator_weight,*tol.values(),*budgets]):raise ValueError('invalid physical tolerances')

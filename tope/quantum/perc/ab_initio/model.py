@@ -44,6 +44,12 @@ class ActiveHamiltonian:
         h, g = rotate(
             np.asarray(ints.core), np.asarray(ints.eri).transpose(0, 2, 1, 3), x
         )
+        return cls.from_orthogonal(h, g.transpose(0, 2, 1, 3), ints.electrons, float(ints.constant))
+
+    @classmethod
+    def from_orthogonal(cls, h, eri, electrons, constant=0.):
+        """Spatial chemists' integrals in an orthonormal basis."""
+        g = np.asarray(eri).transpose(0, 2, 1, 3)
         spin = np.eye(2)
         direct = np.einsum("ijkl,ac,bd->iajbkcld", g, spin, spin).reshape(
             (2 * len(h),) * 4
@@ -51,8 +57,8 @@ class ActiveHamiltonian:
         return cls(
             np.kron(h, spin),
             direct - direct.swapaxes(2, 3),
-            ints.electrons,
-            float(ints.constant),
+            electrons,
+            constant,
         )
 
     def reference(self, perturbation, **options):

@@ -37,6 +37,13 @@ class PERCSolver:
     def register(self,name,callback):
         if not name or not callable(callback) or name in self.backends:raise ValueError("invalid backend")
         self.backends[name]=callback
+    def solve_spinor(self, hamiltonian, occupations, positions, *, twoS, **options):
+        """Spin-adapted geometric tree DMRG in common spin coordinates."""
+        from .spinor import SpinorHamiltonian
+        if not isinstance(hamiltonian, SpinorHamiltonian):
+            raise TypeError("expected a SpinorHamiltonian")
+        return hamiltonian.solve(occupations, positions, twoS=twoS, **options)
+
     def solve_electronic_field(self, operator, occupations, **options):
         """Joint charge-preserving MPO/MPS rank adaptation with certificates.
 
@@ -62,6 +69,9 @@ class PERCSolver:
     def solve_electronic_block_response(self, operator, state, sources, **options):
         """Shared charge-MPS static correction vectors; represented-MPO units."""
         from .block_response import solve_block_response
+        from .spinor import SpinorHamiltonian
+        if isinstance(operator, SpinorHamiltonian):
+            operator = operator.charge_mpo()
         return solve_block_response(operator, state, sources, **options)
 
     def solve_dnc_response(self, operator, state, sources, *, engine, frame, **options):
@@ -72,6 +82,9 @@ class PERCSolver:
         No learned memory updates occur on the energy/force path.
         """
         from .dnc_transformer import DNCTransformer
+        from .spinor import SpinorHamiltonian
+        if isinstance(operator, SpinorHamiltonian):
+            operator = operator.charge_mpo()
         if not isinstance(engine, DNCTransformer):
             raise TypeError("engine must be a DNCTransformer")
         return engine.solve(operator, state, sources, frame=frame, **options)
@@ -80,6 +93,9 @@ class PERCSolver:
                                    ground_options=None, response_options=None):
         """Single EN→DNC route, reusing the same Hamiltonian/cache and rank policy."""
         from .physical_instruction import PhysicalInstructionEngine
+        from .spinor import SpinorHamiltonian
+        if isinstance(operator, SpinorHamiltonian):
+            operator = operator.charge_mpo()
         if not isinstance(engine,PhysicalInstructionEngine):
             raise TypeError("expected PhysicalInstructionEngine")
         g=engine.ground(operator,occupations,frame=frame,**dict(ground_options or {}))
@@ -96,7 +112,7 @@ class PERCSolver:
 
     def solve_molecular_field(self, atomic_numbers, positions_bohr, *, charge=0,
                               spin=0, occupations=None, max_ao=8,
-                              operator_build=None, **options):
+                              operator_build=None, spinor_bundle=None, **options):
         """Small-molecule correlated tensor-field reference, atomic units.
 
         Uses native STO-3G integral generation and symmetric orthogonalized
@@ -107,7 +123,8 @@ class PERCSolver:
         """
         import numpy as np
         from .integrals import molecular_integrals
-        from .correlation_field import molecular_operator, Q
+        from .correlation_field import Q
+        from .spinor import SpinorHamiltonian
 
         if int(charge) != charge or int(spin) != spin:
             raise ValueError("integer charge and spin projection required")
@@ -139,7 +156,8 @@ class PERCSolver:
         build = dict(operator_build or {})
         if n > 2:
             build.setdefault("streaming_rank", 32)
-        operator = molecular_operator(h, eri, constant=float(ints.constant), **build)
+        ham = SpinorHamiltonian.from_spatial(h, eri, spinor_bundle)
+        operator = ham.charge_mpo(constant=float(ints.constant), **build)
         return self.solve_electronic_field(operator, occupations, **options)
 
     def solve(self,z,R,*,method="auto",forces=True,charge=0,spin=0,
@@ -261,6 +279,8 @@ class PERCSolver:
 
     def solve_learned_nonlinear_energetic_sheaf(self,sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options):
         from .compression.direct_integrals import IntegralColumns
+        from .spinor import integral_source
+        sector = integral_source(sector)
         if isinstance(sector,IntegralColumns):
             return self.solve_learned_tensor_energetic_sheaf(sector,representation,stalk_dims,sheaf_model,coupling_model,sheaf_features,coupling_features,templates,sources,**options)
         from .electronic import learned_nonlinear_sheaf
@@ -308,6 +328,8 @@ class PERCSolver:
         implicit gradients; no derivative through discrete selection.
         """
         from .compression.direct_integrals import IntegralColumns
+        from .spinor import integral_source
+        sector = integral_source(sector)
         if isinstance(sector,IntegralColumns):
             return self.solve_adaptive_tensor_energetic_sheaf(sector,initial,candidates,model,describe,coupling_model,coupling_features,sources,audit,tolerances,inner_options=inner_options,**options)
         import numpy as np
@@ -337,6 +359,8 @@ class PERCSolver:
 
     def solve_nonlinear_energetic_sheaf(self,sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options):
         from .compression.direct_integrals import IntegralColumns
+        from .spinor import integral_source
+        sector = integral_source(sector)
         if isinstance(sector,IntegralColumns):
             return self.solve_tensor_energetic_sheaf(sector,representation,stalk_dims,maps,metrics,weights,sources,couplings,quartic,beta,**options)
         from .electronic import nonlinear_sheaf_active_space
@@ -719,4 +743,3 @@ def topology_policy(resolutions,scores,*,reference,energy_tol,force_tol):
     if reference is None:raise ValueError("independent energy/force reference required")
     return SmoothResolution(resolutions,[Transition(score,lo,hi) for score,lo,hi in scores],
                             reference=reference,energy_tol=energy_tol,force_tol=force_tol)
-

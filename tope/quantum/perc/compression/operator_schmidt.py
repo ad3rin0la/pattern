@@ -392,6 +392,8 @@ def joint_schmidt_search(source,positions,*,target,native_kernel,tree=None,caps=
     Cost includes state coefficients, contraction groups, coefficient entries
     and optional measured one-sweep timing. Baseline sparse maps always compete.
     """
+    from ..spinor import integral_source
+    source = integral_source(source)
     obs={} if observables is None else dict(observables);tol={} if tolerances is None else dict(tolerances)
     if set(obs)!=set(tol) or 'energy' in obs or not caps or min(caps)<1 or len(weights)!=3 or any(not math.isfinite(v) or v<0 for v in (*operator_budgets,*pair_budgets,*state_budgets,*tol.values(),energy_tol,runtime_weight,geometry_weight,correlation_weight,topology_weight,*weights)):raise ValueError('invalid joint search controls')
     if any(w>=1 for w in state_budgets):raise ValueError('state budgets must be below one')
@@ -658,6 +660,8 @@ def adaptive_schmidt_search(source,positions,*,target,native_kernel,correlation=
     pilot orbital information to propose another tree and interaction cells.
     No claim of lossless warm transfer across arbitrary trees.
     """
+    from ..spinor import integral_source
+    source = integral_source(source)
     from .spin_tree import balanced,trees
     from .operator_schmidt import joint_schmidt_search
     from .weighted_complementary import orbital_information
@@ -703,6 +707,8 @@ def adaptive_schmidt_search(source,positions,*,target,native_kernel,correlation=
 
 def topology_adaptive_dmrg(source,positions,*,target,native_kernel,correlation,cells=(),**options):
     """Use the existing reduced-engine warm rotations and observable truncation."""
+    from ..spinor import integral_source
+    source = integral_source(source)
     from .weighted_complementary import adaptive_weighted_dmrg
     from .spin_tree import balanced
     if "candidate_trees" in options:raise ValueError("adaptive energetic topology owns candidate trees")

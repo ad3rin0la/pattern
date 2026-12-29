@@ -121,6 +121,8 @@ def nonlinear_tensor_embedding(source,K,b,W,quartic,beta,*,target,tree=None,cap=
     basis; delta_h is a differentiable one-body correction. ERI factors
     and their selected ranks are frozen. No claim of global optimality.
     """
+    from ..spinor import integral_source
+    source = integral_source(source)
     if not isinstance(source,IntegralColumns):raise TypeError("IntegralColumns required")
     n=source.n;d=b.numel()
     ts=(K,b,W,quartic,beta)

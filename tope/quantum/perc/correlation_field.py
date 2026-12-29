@@ -479,6 +479,9 @@ def solve_correlation_field(mpo,occupations,*,tolerance=1e-8,max_rank=32,
     A converged eigenpair is not called a ground state unless an independent
     sector lower bound closes the energy interval. Unresolved returns history.
     """
+    from .spinor import SpinorHamiltonian
+    if isinstance(mpo, SpinorHamiltonian):
+        mpo = mpo.charge_mpo()
     for value,name in ((initial_rank,"initial rank"),(max_rank,"max rank"),
                        (sweeps,"sweeps"),(local_limit,"local limit"),
                        (residual_elements,"residual elements")):
@@ -815,6 +818,9 @@ def solve_adaptive_tensor_field(mpo, occupations, *, operator_ranks=(4,8,16,32,6
     grows using the full target residual bound. Original MPO formation is
     outside this adaptive solve; its error bound is inherited.
     """
+    from .spinor import SpinorHamiltonian
+    if isinstance(mpo, SpinorHamiltonian):
+        mpo = mpo.charge_mpo()
     if not np.isfinite(tolerance) or tolerance<=0 or not 0<operator_budget_fraction<1:
         raise ValueError("invalid accuracy budget")
     rows=[];budget=tolerance*operator_budget_fraction
@@ -850,4 +856,3 @@ def add_charge_mpo(a,b,*,max_elements=5_000_000):
             z[x.shape[0]:,x.shape[1]:]=y
         w.append(z)
     return ChargeMPO(tuple(w),tuple(q),a.operator_error_bound+b.operator_error_bound)
-
