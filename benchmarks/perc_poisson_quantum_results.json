@@ -1,0 +1,151 @@
+{
+  "units": "Hartree, bohr",
+  "basis": "STO-3G",
+  "results": [
+    {
+      "name": "H2_equilibrium",
+      "reference_energy": -1.1372759436170647,
+      "energy": -1.137275943617064,
+      "error": 6.661338147750939e-16,
+      "fidelity": 1.0,
+      "rdm_max": 4.551914400963142e-15,
+      "gap": 0.6054683731200805,
+      "field_rank": 3,
+      "state_rank": 4,
+      "operator_rank": 32,
+      "residual": 1.9229626863835638e-16,
+      "field_error_bound": 0.0,
+      "validation_seconds": 0.09463533400003143
+    },
+    {
+      "name": "H2_stretched",
+      "reference_energy": -0.933402176991084,
+      "energy": -0.9334021769909847,
+      "error": 9.9253938401489e-14,
+      "fidelity": 0.9999999999999998,
+      "rdm_max": 5.99409410995122e-13,
+      "gap": 0.00034990892820863095,
+      "field_rank": 3,
+      "state_rank": 4,
+      "operator_rank": 32,
+      "residual": 4.0699230920470443e-13,
+      "field_error_bound": 0.0,
+      "validation_seconds": 0.03553192900017166
+    },
+    {
+      "name": "H2_plus",
+      "reference_energy": -0.5826953681094131,
+      "energy": -0.5826953681094136,
+      "error": 4.440892098500626e-16,
+      "fidelity": 1.0,
+      "rdm_max": 3.3306690738754696e-16,
+      "gap": 0.4777475871164283,
+      "field_rank": 0,
+      "state_rank": 2,
+      "operator_rank": 6,
+      "residual": 2.3551386880256624e-16,
+      "field_error_bound": 0.0,
+      "validation_seconds": 0.016662706000033722,
+      "monopole": [
+        {
+          "radius": 30.0,
+          "rV": 0.9993036422049647,
+          "error": 0.0006963577950352962
+        },
+        {
+          "radius": 60.0,
+          "rV": 0.9998257987100719,
+          "error": 0.0001742012899280665
+        },
+        {
+          "radius": 120.0,
+          "rV": 0.999956442681317,
+          "error": 4.355731868299628e-05
+        },
+        {
+          "radius": 240.0,
+          "rV": 0.999989110232971,
+          "error": 1.088976702900979e-05
+        }
+      ]
+    },
+    {
+      "name": "HeH_plus",
+      "reference_energy": -2.8547950980725636,
+      "energy": -2.8547950980725636,
+      "error": 0.0,
+      "fidelity": 1.0,
+      "rdm_max": 1.3322676295501878e-15,
+      "gap": 0.788313734211318,
+      "field_rank": 3,
+      "state_rank": 4,
+      "operator_rank": 32,
+      "residual": 6.684427777288335e-16,
+      "field_error_bound": 0.0,
+      "validation_seconds": 0.03099337999992713,
+      "monopole": [
+        {
+          "radius": 30.0,
+          "rV": 0.9989844504007184,
+          "error": 0.0010155495992816288
+        },
+        {
+          "radius": 60.0,
+          "rV": 0.999745734415719,
+          "error": 0.0002542655842809882
+        },
+        {
+          "radius": 120.0,
+          "rV": 0.9999364099204153,
+          "error": 6.359007958467444e-05
+        },
+        {
+          "radius": 240.0,
+          "rV": 0.9999841009991485,
+          "error": 1.5899000851526957e-05
+        }
+      ]
+    },
+    {
+      "name": "H4_chain",
+      "reference_energy": -2.1754111409507444,
+      "energy": -2.175411140950769,
+      "error": 2.4424906541753444e-14,
+      "fidelity": 1.0,
+      "rdm_max": 1.4155898675483058e-12,
+      "gap": 0.25774112075341105,
+      "field_rank": 10,
+      "state_rank": 16,
+      "operator_rank": 92,
+      "residual": 7.989116627573987e-12,
+      "field_error_bound": 0.0,
+      "validation_seconds": 2.8240849759999946
+    }
+  ],
+  "hydrogen_continuum_basis_convergence": [
+    {
+      "orbitals": 2,
+      "energy": -0.4851271882033418,
+      "continuum_energy_error": 0.014872811796658225,
+      "exact_1s_fidelity": 0.992767130240565,
+      "residual": 5.593249680907079e-17,
+      "state_rank": 2
+    },
+    {
+      "orbitals": 6,
+      "energy": -0.49953047990836585,
+      "continuum_energy_error": 0.00046952009163414576,
+      "exact_1s_fidelity": 0.9999907196949286,
+      "residual": 1.034770845481676e-09,
+      "state_rank": 2
+    },
+    {
+      "orbitals": 9,
+      "energy": -0.4999655964048426,
+      "continuum_energy_error": 3.4403595157384004e-05,
+      "exact_1s_fidelity": 0.9999937779070612,
+      "residual": 8.126947542128357e-09,
+      "state_rank": 2
+    }
+  ]
+}
