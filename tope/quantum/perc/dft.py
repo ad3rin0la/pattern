@@ -55,8 +55,59 @@ def lda_xc(rho, correlation=True):
     return rho*(ex+ec),vx+ec-rs*dec/3
 
 
+class RecursiveXC:
+    """Pairwise integration on a fixed AO grid, scoped to one SCF solve.
+
+    Reuse exact density matches only. Differentiable evaluations always
+    rebuild all leaves so equal values never substitute stale derivatives.
+    Cache storage scales as the number of grid points plus one AO matrix
+    per leaf. This does not estimate spatial quadrature error.
+    """
+
+    def __init__(self, ao, weights, block_size, correlation=True):
+        if type(block_size) is not int or block_size < 1 or not len(ao):
+            raise ValueError("need a positive block size and nonempty grid")
+        if ao.ndim != 2 or weights.shape != (len(ao),):
+            raise ValueError("incompatible AO grid and weights")
+        self._ao = ao.clone()
+        self._weights = weights.clone()
+        self._size = block_size
+        self._correlation = correlation
+        self._cache = {}
+        self.reused_points = 0
+
+    def __call__(self, p):
+        ao, weights = self._ao, self._weights
+        cacheable = not any(x.requires_grad for x in (ao, weights, p))
+        self.reused_points = 0
+
+        def integrate(lo, hi):
+            if hi - lo > self._size:
+                mid = (lo + hi) // 2
+                el, vl = integrate(lo, mid)
+                er, vr = integrate(mid, hi)
+                return el + er, vl + vr
+
+            a, w = ao[lo:hi], weights[lo:hi]
+            rho = (a @ p * a).sum(dim=1)
+            previous = self._cache.get(lo)
+            if cacheable and previous is not None and torch.equal(previous[0], rho):
+                self.reused_points += hi - lo
+                return previous[1], previous[2]
+            exc, v = lda_xc(rho, self._correlation)
+            energy = w @ exc
+            potential = a.T @ ((w * v)[:, None] * a)
+            if cacheable:
+                self._cache[lo] = (rho, energy, potential)
+            return energy, potential
+
+        energy, potential = integrate(0, len(ao))
+        return energy.clone(), potential.clone()
+
+
 def rks(h,eri,overlap,electrons,ao,weights,*,constant=0.,correlation=True,
-        damping=.5,tolerance=1e-8,max_iter=200):
+        damping=.5,tolerance=1e-8,max_iter=200,xc_block_size=None):
+    """Set xc_block_size to opt into recursive fixed-grid XC integration."""
     n=len(h)
     if not 0<electrons<=2*n or electrons%2 or ao.ndim!=2 or ao.shape[1]!=n or weights.shape!=(len(ao),):
         raise ValueError("invalid restricted KS inputs")
@@ -69,12 +120,18 @@ def rks(h,eri,overlap,electrons,ao,weights,*,constant=0.,correlation=True,
         eps,c=torch.linalg.eigh(x.T@f@x);c=x@c
         occ=c[:,:electrons//2]
         return eps,c,2*occ@occ.T
+    recursive = None if xc_block_size is None else RecursiveXC(
+        ao, weights, xc_block_size, correlation)
     def evaluate(p):
         j=coulomb(eri,p)
-        rho=torch.einsum("gp,pq,gq->g",ao,p,ao)
-        exc,v=lda_xc(rho,correlation)
-        vxc=ao.T@((weights*v)[:,None]*ao)
-        energy=torch.as_tensor(constant,dtype=h.dtype,device=h.device)+(p*h).sum()+.5*(p*j).sum()+(weights*exc).sum()
+        if recursive is None:
+            rho=torch.einsum("gp,pq,gq->g",ao,p,ao)
+            exc,v=lda_xc(rho,correlation)
+            vxc=ao.T@((weights*v)[:,None]*ao)
+            xc_energy=(weights*exc).sum()
+        else:
+            xc_energy,vxc=recursive(p)
+        energy=torch.as_tensor(constant,dtype=h.dtype,device=h.device)+(p*h).sum()+.5*(p*j).sum()+xc_energy
         return h+j+vxc,energy
     p=diagonalize(h)[2]
     for i in range(1,max_iter+1):
