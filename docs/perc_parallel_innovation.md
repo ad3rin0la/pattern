@@ -175,9 +175,19 @@ projection uses D(DᵀD)⁺Dᵀ, retaining the radial direction because the
 Rayleigh residual is orthogonal to it. The normal Gram includes both mixed
 terms since tangent projectors can differ between beads. Pivoting on the sum
 of component Grams treats the components as a direct sum. The default cheaper
-screen pivots on the full residual Gram. The tangent metric and the optional
-stationary_transport gauge-projected Hessian are dense in reduced parameters.
-Both are for small charts. Product-string squares run in chunks. MPO virtual
+screen pivots on the full residual Gram. Tangent projection uses independent bra and ket offsets in the
+overlap. A mixed derivative applies the tangent metric to one vector.
+Cross-history projections use directional derivatives of mixed contractions.
+stationary_transport differentiates the energy gradient against one trial
+vector per iteration. Both solve with zero-start MINRES, retaining a fixed
+number of parameter vectors plus the contraction differentiation graph.
+Only compatible right hand sides at stationary trees are supported for
+singular gauge systems. The solver checks the actual residual against
+atol + rtol times the RHS norm and raises ArithmeticError on failure.
+The cutoff argument now controls relative residual tolerance rather than
+spectral truncation. Near-null modes can require more iterations and yield
+different solutions from a truncated pseudoinverse. The default iteration
+limit is 512. Per-node Ritz matrices and history-by-history Grams remain dense. Product-string squares run in chunks. MPO virtual
 bonds multiply. Per-call environment caches expire before parameter changes.
 
 Pivot histories receive batched metric-whitened node solves. Stalled pivots

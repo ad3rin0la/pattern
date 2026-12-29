@@ -41,9 +41,59 @@ class LocalGenerator(nn.Module):
         return [p + d[:p.numel()] for p, d in zip(params, updates, strict=True)]
 
 
-def implicit_response(hessian, mixed, cutoff=1e-10):
-    """Gauge-projected stationary response to one or more perturbations."""
-    return -torch.linalg.pinv(hessian, hermitian=True, rtol=cutoff) @ mixed
+def minres(action, rhs, *, rtol=1e-10, atol=1e-13, maxiter=512):
+    """Short-recurrence MINRES for consistent real symmetric systems.
+
+    Start in the range for compatible singular systems. Verify the physical
+    residual explicitly before accepting a Krylov convergence estimate.
+    """
+    if rhs.ndim != 1 or not (0 < rtol < 1 and 0 <= atol < float("inf") and maxiter > 0):
+        raise ValueError("invalid MINRES arguments")
+    x = torch.zeros_like(rhs)
+    beta = rhs.norm()
+    if not beta.isfinite():
+        raise ArithmeticError("nonfinite right hand side")
+    target = atol + rtol*beta
+    if beta <= target:
+        return x
+    phi = beta
+    v = rhs/beta
+    previous = w1 = w2 = x
+    cs, sn, dbar, eps = -1., 0., 0., 0.
+    for _ in range(maxiter):
+        y = action(v) - beta*previous
+        alpha = v @ y
+        y = y - alpha*v
+        beta = y.norm()
+        delta = cs*dbar + sn*alpha
+        gbar = sn*dbar - cs*alpha
+        oldeps, eps, dbar = eps, sn*beta, -cs*beta
+        gamma = torch.hypot(gbar,beta)
+        if not gamma.isfinite() or gamma == 0:
+            break
+        cs, sn = gbar/gamma, beta/gamma
+        w = (v - oldeps*w2 - delta*w1)/gamma
+        x = x + (cs*phi)*w
+        phi = sn*phi
+        if phi.abs() <= target and (action(x)-rhs).norm() <= target:
+            return x
+        if beta == 0:
+            break
+        previous, v = v, y/beta
+        w2, w1 = w1, w
+    error = (action(x)-rhs).norm()
+    if error <= target:
+        return x
+    raise ArithmeticError(f"MINRES residual {float(error):.3g} exceeds {float(target):.3g}")
+
+
+def implicit_response(hessian, mixed, cutoff=1e-10, *, maxiter=512):
+    """Apply the stationary inverse by action, one right hand side at a time."""
+    action = hessian if callable(hessian) else hessian.matmul
+    if mixed.ndim == 2:
+        return torch.stack([implicit_response(action,b,cutoff,maxiter=maxiter)
+                            for b in mixed.T],dim=1)
+    return minres(action,-mixed,rtol=cutoff,maxiter=maxiter)
 
 
 class Chart:
@@ -104,21 +154,41 @@ class Chart:
         v = self.cores(params)
         return self.contract(v,v,op) / self.contract(v,v,self.identity)
 
-    def derivatives(self, cores):
-        return [cores | {n.tree: col}
-                for n,b in zip(self.model.nodes,self.bases) for col in b.unbind(-1)]
-
     def matrix(self, rows, cols, op):
         cache = {}
         return torch.stack([torch.stack([self.contract(x,y,op,cache) for y in cols])
                             for x in rows])
 
-    def tangent(self, v, op, energy):
-        # Orthogonal projection onto the union of all one-node variations.
-        d = self.derivatives(v)
-        n = self.matrix(d,d,self.identity)
-        b = self.matrix(d,[v],op) - energy*self.matrix(d,[v],self.identity)
-        return d, (torch.linalg.pinv(n, hermitian=True, rtol=1e-11) @ b).flatten()
+    def _variation(self, v):
+        # One vector of reduced perturbations, never a list of derivative states.
+        sizes = [b.size(-1) for b in self.bases]
+        x = self.bases[0].new_zeros(sum(sizes),requires_grad=True)
+        increments = self.cores(x.split(sizes))
+        return x, {t: v[t].detach()+increments[t] for t in v}
+
+    @torch.enable_grad()
+    def tangent(self, v, op, energy, **options):
+        # Independent bra and ket offsets give the mixed derivative D^T D.
+        x,left = self._variation(v)
+        y,right = self._variation(v)
+        overlap = self.contract(left,right,self.identity)
+        grad, = torch.autograd.grad(overlap,x,create_graph=True)
+        rhs, = torch.autograd.grad(self.contract(left,v,op) - energy.detach()*
+                                   self.contract(left,v,self.identity),x,retain_graph=True)
+        def action(direction):
+            return torch.autograd.grad(grad,y,direction,retain_graph=True)[0]
+        return minres(action,rhs,**options)
+
+    @torch.enable_grad()
+    def projected_pair(self,v,w,c,g,op,energy):
+        x,left = self._variation(v)
+        y,right = self._variation(w)
+        overlap = self.contract(left,right,self.identity)
+        grad, = torch.autograd.grad(overlap,x,create_graph=True)
+        projected = torch.autograd.grad(grad,y,c,retain_graph=True)[0] @ g
+        residual = self.contract(left,w,op)-energy*self.contract(left,w,self.identity)
+        cross = torch.autograd.grad(residual,x)[0] @ c
+        return projected,cross
 
 
 def compose(a,b):
@@ -170,12 +240,10 @@ def residual_grams(chart, params, ops, *, tangent=True):
                 z += es[i]*es[j]*chart.contract(v,w,chart.identity,overlaps)
                 full[i,j] = full[j,i] = z/(norms[i]*norms[j])
             if tangent:
-                d,c = ts[i]
-                f,g = ts[j]
-                tan[i,j] = c @ chart.matrix(d,f,chart.identity) @ g/(norms[i]*norms[j])
-                cross[i,j] = c @ (chart.matrix(d,[w],ops[j])-es[j]*chart.matrix(
-                    d,[w],chart.identity)).flatten()/(norms[i]*norms[j])
-    if not full.isfinite().all():
+                projection, mixed = chart.projected_pair(v,w,ts[i],ts[j],ops[j],es[j])
+                tan[i,j] = projection/(norms[i]*norms[j])
+                cross[i,j] = mixed/(norms[i]*norms[j])
+    if not all(z.isfinite().all() for z in (full,tan,cross)):
         raise ArithmeticError("invalid tree norm or residual")
     return (full,tan,full+tan-cross-cross.T) if tangent else (full,None,None)
 
@@ -305,16 +373,16 @@ class TreeProvider:
         return h.energies.mean(),force,h
 
 
-def stationary_transport(chart, params, op, perturbation):
-    """Return reduced core derivatives for H + lambda V at a stationary tree."""
+@torch.enable_grad()
+def stationary_transport(chart, params, op, perturbation, *, cutoff=1e-10, maxiter=512):
+    """Stationary response using a reusable differentiation graph for HVPs."""
     sizes = [p.numel() for p in params]
-    x = torch.cat(params)
-    def energy(z):
-        return chart.energy(z.split(sizes), op)
-    h = torch.autograd.functional.hessian(energy,x)
-    b = torch.autograd.functional.jacobian(
-        lambda z: chart.energy(z.split(sizes), perturbation),x)
-    return implicit_response(h,b).split(sizes)
+    x = torch.cat(params).detach().requires_grad_(True)
+    grad, = torch.autograd.grad(chart.energy(x.split(sizes),op),x,create_graph=True)
+    b, = torch.autograd.grad(chart.energy(x.split(sizes),perturbation),x)
+    def action(direction):
+        return torch.autograd.grad(grad,x,direction,retain_graph=True)[0]
+    return implicit_response(action,b,cutoff,maxiter=maxiter).split(sizes)
 
 
 class TreeRing:

@@ -84,3 +84,47 @@ def test_mpo_transport():
         v = torch.linalg.eigh(dense(b)+step*dense(a))[1][:,0]
         return v@dense(a)@v
     torch.testing.assert_close(fd,(exact(1e-4)-exact(-1e-4))/2e-4,atol=1e-6,rtol=0)
+
+
+def test_minres_indefinite_singular_and_failed_solve():
+    from tope.quantum.perc.tree_history import implicit_response, minres
+    values = torch.tensor([-3.,-1.,0.,1.,3.],dtype=D)
+    rhs = torch.stack((values,values.square()),1)
+    result = implicit_response(lambda x: values*x,rhs)
+    torch.testing.assert_close(result,-torch.linalg.pinv(values.diag())@rhs)
+    with pytest.raises(ArithmeticError,match='MINRES residual'):
+        minres(lambda x: values*x,values,maxiter=1)
+    with pytest.raises(ArithmeticError,match='MINRES residual'):
+        minres(lambda x: x*0,values)
+
+
+def test_matrix_free_dense_parity(monkeypatch):
+    m,a,b = setup()
+    c = Chart(m)
+    p = TreeProvider(c,lambda x:[b]).evaluate(None).params[0]
+    op,pert = c.operator(b),c.operator(a)
+    sizes = [z.numel() for z in p]
+    x = torch.cat(p)
+    h = torch.autograd.functional.hessian(lambda z:c.energy(z.split(sizes),op),x)
+    rhs = torch.autograd.functional.jacobian(lambda z:c.energy(z.split(sizes),pert),x)
+    expected = -torch.linalg.pinv(h,hermitian=True,rtol=1e-10)@rhs
+    v = c.cores(p)
+    d = [v | {node.tree:col} for node,basis in zip(m.nodes,c.bases)
+         for col in basis.unbind(-1)]
+    metric = c.matrix(d,d,c.identity)
+    e = c.energy(p,pert)
+    r = (c.matrix(d,[v],pert)-e*c.matrix(d,[v],c.identity)).flatten()
+    coeff = torch.linalg.pinv(metric,hermitian=True,rtol=1e-11)@r
+
+    def forbidden(*args,**kwargs):
+        pytest.fail("dense reduced matrix path used")
+    monkeypatch.setattr(c,"matrix",forbidden)
+    monkeypatch.setattr(torch.linalg,"pinv",forbidden)
+    monkeypatch.setattr(torch.autograd.functional,"hessian",forbidden)
+    with torch.no_grad():
+        torch.testing.assert_close(c.tangent(v,pert,e),coeff)
+        actual = stationary_transport(c,p,op,pert)
+        torch.testing.assert_close(torch.cat(actual),expected)
+        full,tan,normal = residual_grams(c,[p,p],[pert,pert])
+        torch.testing.assert_close(full,tan)
+        assert normal.abs().max()<1e-10
