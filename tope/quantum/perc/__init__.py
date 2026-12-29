@@ -286,3 +286,6 @@ __all__ += ["permute_orbitals","correlation_order","reduced_expectation","reduce
 
 from .density_control import BoundAwareRefinement
 __all__ += ["BoundAwareRefinement"]
+
+from .spinor import SpinorBundle, SpinorHamiltonian, clifford, spin_rotation
+__all__ += ["SpinorBundle", "SpinorHamiltonian", "clifford", "spin_rotation"]

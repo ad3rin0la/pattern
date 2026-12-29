@@ -186,6 +186,11 @@ def molecular_su2_dmrg(terms, occupations, positions, *, twoS, **kwargs):
 
     Occupations determine N and M; twoS fixes total spin. Returns DMRGResult.
     """
+    from .spinor import SpinorHamiltonian
+    if isinstance(terms, SpinorHamiltonian):
+        if len(occupations) != 2 * len(terms.bundle.frames) or len(positions) != len(terms.bundle.frames):
+            raise ValueError("spinor orbital count mismatch")
+        terms = terms.terms()
     engine = kwargs.pop("engine", "reference")
     if engine == "native":
         from .compression.native_wigner import molecular_native_dmrg
