@@ -19,29 +19,61 @@ class CorrelatedReference:
     sweep_difference: float
 
 
-def native_correlated(z,r,*,bond_dim=16,sweeps=8,max_spatial=4,sweep_tol=1e-7,**options):
+def _singlet_density(model, n):
+    """Interleaved one-body density by local tree contractions in a real singlet."""
+    from ..mps_solver import ProductTerm, fermion_string
+    from .su2_dmrg import group_spinorbital_terms
+    density = torch.zeros((2*n, 2*n), dtype=torch.double)
+    for p in range(0, 2*n, 2):
+        for q in range(0, p+1, 2):
+            term = ProductTerm(1., fermion_string(2*n, [(p, True), (q, False)]))
+            value = model.expectation(group_spinorbital_terms([term]))
+            density[p,q] = density[q,p] = value
+            density[p+1,q+1] = density[q+1,p+1] = value
+    return density
+
+
+def native_correlated(z,r,*,bond_dim=16,sweeps=8,max_spatial=4,sweep_tol=1e-7,
+                      spinor_bundle=None, engine="geometric", **options):
     """All-orbital small closed-shell DMRG, using native integrals and MPOs.
 
+    The default singlet tree uses bond_dim as a reduced multiplet cap.
+    Set engine="sector" for the original fixed-projection MPS solver.
     Refinement in bond dimension and independent FCI needed before using as
     a general ground-state benchmark. Sweep agreement alone is not proof.
     """
     from ..integrals import molecular_integrals
     from ..electronic import rhf
     from ..correlated import ao_to_mo,sector_dmrg,reduced_density_matrices
-    from .mpo import factorized_molecular_mpo
+    from ..spinor import SpinorHamiltonian
     opts=dict(options);opts.update(eri_format="cholesky",cholesky_tolerance=1e-11,max_ao=max_spatial)
     ints=molecular_integrals(z,r,**opts)
     if len(ints.aos)>max_spatial:raise ValueError("correlated orbital cap exceeded")
     hf=rhf(ints.core,ints.eri,ints.overlap,ints.electrons,constant=ints.constant)
     h,g=ao_to_mo(ints.core,ints.eri,hf.orbitals)
-    H,info=factorized_molecular_mpo(h,g,max_rank=64,tolerance=1e-12)
+    if engine not in ("geometric", "sector"):
+        raise ValueError("expected geometric or sector DMRG")
+    ham = SpinorHamiltonian.from_spatial(h, g, spinor_bundle)
+    H,info=ham.factor_mpo(max_rank=64,tolerance=1e-12)
     occ=[1]*ints.electrons+[0]*(2*len(h)-ints.electrons)
-    e,psi,history=sector_dmrg(H,occ,bond_dim=bond_dim,sweeps=sweeps,tolerance=sweep_tol/10)
+    if engine == "sector" or len(h) == 1:
+        e,psi,history=sector_dmrg(H,occ,bond_dim=bond_dim,sweeps=sweeps,tolerance=sweep_tol/10)
+        gamma,_=reduced_density_matrices(psi,two_body=False,max_spin_orbitals=2*max_spatial)
+    else:
+        from ..correlated import molecular_su2_dmrg
+        # Squared MO coefficients give a routing heuristic, not an observable.
+        weights = hf.orbitals.detach().square()
+        centers = weights.T @ torch.as_tensor(r).to(weights)[[ao.atom for ao in ints.aos]]
+        centers = centers / weights.sum(0)[:, None]
+        result = molecular_su2_dmrg(H, occ, centers, twoS=0, caps=(bond_dim,),
+                                    sweeps=sweeps, greedy_bonds=False)
+        history = result.model.history
+        e = h.new_tensor(result.energy)
+        gamma = _singlet_density(result.model, len(h))
     change=float(abs(history[-1]-history[-2])) if len(history)>1 else (0. if len(h)==1 else float("inf"))
     if change>sweep_tol:raise RuntimeError("DMRG sweep convergence not established")
     e=e+ints.constant
     if e>hf.energy+1e-6:raise RuntimeError("correlated energy above RHF reference")
-    gamma,_=reduced_density_matrices(psi,two_body=False,max_spin_orbitals=2*max_spatial)
     occ=torch.linalg.eigvalsh((gamma+gamma.mH)/2).real
     if occ.min()<-1e-6 or occ.max()>1+1e-6 or abs(float(occ.sum())-ints.electrons)>1e-6:
         raise RuntimeError("invalid correlated occupation spectrum")

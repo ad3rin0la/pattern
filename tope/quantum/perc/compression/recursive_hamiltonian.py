@@ -87,6 +87,8 @@ def native_integral_dmrg(source,positions,*,target,native_kernel,factor_tol=1e-9
     are audited against the best completed state of the screened H unless an
     independent audit_reference is passed. Energy bound != response guarantee.
     """
+    from ..spinor import integral_source
+    source = integral_source(source)
     from .reduced_engine import adaptive_reduced_dmrg
     from .spin_tree import orbital_site
     f=pivoted_columns(source,tol=factor_tol);h=RecursiveHamiltonian(f,target[0],positions,kwargs.get('correlation'),omission_budget,**(operator_options or {}))
@@ -110,6 +112,8 @@ def joint_native_search(source,positions,*,target,native_kernel,budgets=(0.,),ob
     proxies have independent weights. Work counts Wigner jobs for a fresh
     Hamiltonian expectation; not FLOPs or measured solver time.
     """
+    from ..spinor import integral_source
+    source = integral_source(source)
     from .reduced_engine import adaptive_reduced_dmrg
     from .spin_tree import orbital_site
     obs={} if observables is None else dict(observables);tol={} if tolerances is None else dict(tolerances)

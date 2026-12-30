@@ -103,6 +103,8 @@ def two_site_dmrg(terms, occupations, *, bond_dim=16, sweeps=8,
     Returns energy, MPS tensors, and sweep energies. Local solves use eigh;
     convergence of energy is not a guarantee of the global ground state.
     """
+    from .spinor import molecular_input
+    terms = molecular_input(terms, occupations)
     from .resident import ProductPlan
     plan = terms if isinstance(terms, ProductPlan) else None
     if plan is not None:

@@ -20,6 +20,8 @@ def project_active_space(source,electrons,active,frozen):
     activated orbitals were formerly fixed and the same spin is used.
     Integral columns are fetched lazily, never form a four-index array.
     """
+    from ..spinor import integral_source
+    source = integral_source(source)
     n=source.n;active=tuple(active);frozen=tuple(frozen);allids=active+frozen
     if not active or len(set(allids))!=len(allids) or any(not isinstance(i,int) or not 0<=i<n for i in allids):raise ValueError('invalid orbital selection')
     N=electrons-2*len(frozen)

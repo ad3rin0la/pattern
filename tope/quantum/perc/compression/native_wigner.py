@@ -206,6 +206,8 @@ def adaptive_native_dmrg(hamiltonian,sites,positions,*,native_kernel,**kwargs):
 
 
 def molecular_native_dmrg(terms,occupations,positions,*,twoS,native_kernel,observables=None,**kwargs):
+    from ..spinor import molecular_input
+    terms = molecular_input(terms, occupations, positions)
     from .su2_dmrg import group_spinorbital_terms
     from .spin_tree import orbital_site
     if len(occupations)%2 or any(v not in (0,1) for v in occupations):raise ValueError('invalid occupations')

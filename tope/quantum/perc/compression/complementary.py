@@ -315,8 +315,9 @@ class ComplementarySU2(NativeSU2):
 
 def adaptive_complementary_dmrg(source,positions,*,target,native_kernel,**kwargs):
     """Exact integral source, adaptive geometry/topology and observable audits."""
+    from ..spinor import integral_source
+    source = integral_source(source)
     from .reduced_engine import adaptive_reduced_dmrg
     from .spin_tree import orbital_site
     kwargs.pop('backend',None)
     return adaptive_reduced_dmrg(source,[orbital_site()]*source.n,positions,target=target,model_class=ComplementarySU2,backend='reduced',native_kernel=native_kernel,**kwargs)
-

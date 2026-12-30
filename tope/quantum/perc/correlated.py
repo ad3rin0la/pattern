@@ -89,6 +89,8 @@ def sector_dmrg(terms,occupations,*,bond_dim=32,sweeps=8,tolerance=1e-9,local_li
     Hermitian Hamiltonian. Sector block SVD, matrix-free local solves, no
     global dense state. Uncompressed product terms limit scaling.
     """
+    from .spinor import molecular_input
+    terms = molecular_input(terms, occupations)
     is_mpo=isinstance(terms,MPO)
     m=len(occupations)
     if m<2 or m%2 or any(p not in (0,1) for p in occupations) or min(bond_dim,sweeps,local_limit)<1:
