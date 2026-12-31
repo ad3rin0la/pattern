@@ -5,42 +5,19 @@ Verifies the data-driven boundary-operator path: the extractor's
 ``ActiveSite.atom_residue_incidence()`` (rank-0 → rank-2 membership) flows into
 ``EnzymeTCPNet`` and constructs ``B_12`` (bonds→residues) directly, instead of
 the model re-deriving residues from a synthetic ``face_to_edge`` triangulation.
-
-Loaded by file path with package stubs (see conftest.py for isolation).
 """
 
 from __future__ import annotations
 
 import importlib
-import sys
-import types
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _stub_pkg(name: str, path: Path) -> None:
-    if name not in sys.modules:
-        mod = types.ModuleType(name)
-        mod.__path__ = [str(path)]
-        mod._gyro_test_stub = True
-        sys.modules[name] = mod
-
-
-_stub_pkg("tope", _REPO_ROOT / "tope")
-_stub_pkg("tope.topology", _REPO_ROOT / "tope" / "topology")
-_stub_pkg("tope.models", _REPO_ROOT / "tope" / "models")
-_stub_pkg("tope.data", _REPO_ROOT / "tope" / "data")
-importlib.import_module("tope.topology.gyro_memory")
-importlib.import_module("tope.topology.g_structure")
-importlib.import_module("tope.models.cc_attention")
-tcp = importlib.import_module("tope.models.tcpnet")
-_active_site = importlib.import_module("tope.data.active_site")
+tcp = importlib.import_module("perc.tope.models.tcpnet")
+_active_site = importlib.import_module("perc.tope.data.active_site")
 
 
 @pytest.fixture(autouse=True)

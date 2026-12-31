@@ -1,7 +1,7 @@
 import unittest
 import torch
-from tope.quantum.perc.angular import AngularCCANN,Committee
-from tope.quantum.perc.mlip import PERCMLIP
+from perc.angular import AngularCCANN,Committee
+from perc.mlip import PERCMLIP
 
 
 class AngularTests(unittest.TestCase):

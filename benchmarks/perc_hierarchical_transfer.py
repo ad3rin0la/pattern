@@ -11,11 +11,11 @@ from perc_cpu import isolate
 isolate()
 import numpy as np
 import torch
-from tope.quantum.perc.cartesian_response import fit_field_tensors
-from tope.quantum.perc.spin_tensor_reference import fci_spin_state,SpinMoments
-from tope.quantum.perc.electronic_baseline import delta_record
-from tope.quantum.perc.hierarchical_training import fit_hierarchical,acquire_observable_batch,active_learning_round,TOL
-from tope.quantum.perc.observable_potential import CHANNELS
+from perc.cartesian_response import fit_field_tensors
+from perc.spin_tensor_reference import fci_spin_state,SpinMoments
+from perc.electronic_baseline import delta_record
+from perc.hierarchical_training import fit_hierarchical,acquire_observable_batch,active_learning_round,TOL
+from perc.observable_potential import CHANNELS
 HA=27.211386245988;BOHR=1.8897261254578281;FIELD=.02
 CONVENTION="absolute molecular electronic+nuclear energy, STO-3G; Fscale=.02 au"
 

@@ -3,8 +3,8 @@
 From the repository root with float64 CPU positions in angstrom and long atomic numbers
 
 ```python
-from tope.quantum.perc.angular import load_angular
-from tope.quantum.perc.mlip import PERCMLIP
+from perc.angular import load_angular
+from perc.mlip import PERCMLIP
 model = load_angular("benchmarks/perc_angular")
 engine = PERCMLIP(model)
 energy, forces, energy_radius, max_force_radius = model.interval(z, positions)

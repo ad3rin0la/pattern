@@ -9,7 +9,7 @@ routine is an explicit small-system simplicial reduction, not a scalable
 multiparameter persistence implementation. Each observable can retain its
 own support; the energy and its forces must derive from one scalar chart.
 
-Use `from tope.quantum.perc.adaptive_topology import ...`.
+Use `from perc.adaptive_topology import ...`.
 Correlation hierarchy returns the existing GlobalComplex type; the rank
 planner uses a dense SVD tail, and topology selection takes independently
 audited errors. These are planning primitives, not a rewrite of the
@@ -69,8 +69,8 @@ solve; no speedup is claimed. For reuse at new geometries, the returned
 FragmentChart from plan_native_fragments must be independently validated.
 
 ```python
-from tope.quantum.perc import PERCSolver
-from tope.quantum.perc.solver import plan_native_fragments
+from perc import PERCSolver
+from perc.solver import plan_native_fragments
 solver = PERCSolver()
 result = solver.solve([1,1,1,1], [[0,0,0],[0,0,.74],[0,0,4],[0,0,4.74]],
                       method="rhf", groups=[[0,1],[2,3]],

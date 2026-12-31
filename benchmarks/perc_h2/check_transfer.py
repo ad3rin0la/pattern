@@ -1,7 +1,7 @@
 import json
 import torch
-from tope.quantum.perc.dmrg_teacher import DMRGTeacher
-from tope.quantum.perc.hydrogen import HydrogenCCANN
+from perc.dmrg_teacher import DMRGTeacher
+from perc.hydrogen import HydrogenCCANN
 
 torch.set_num_threads(1)
 z = torch.ones(4,dtype=torch.long)

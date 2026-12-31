@@ -1,6 +1,6 @@
 import torch
-from tope.quantum.perc.angular import AngularCCANN
-from tope.quantum.perc.water import messages
+from perc.angular import AngularCCANN
+from perc.water import messages
 import json
 
 

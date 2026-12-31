@@ -3,8 +3,8 @@ import torch
 import numpy as np
 import pytest
 from scipy.linalg import eigh, expm
-from tope.quantum.perc.vibration_response import VibrationResponse, HBAR, KINETIC
-from tope.quantum.perc.electron_nuclear import harmonic_vibration_basis
+from perc.vibration_response import VibrationResponse, HBAR, KINETIC
+from perc.electron_nuclear import harmonic_vibration_basis
 
 @pytest.fixture(autouse=True)
 def double_precision():

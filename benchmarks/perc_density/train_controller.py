@@ -10,20 +10,16 @@ import math
 from pathlib import Path
 import sys
 import time
-from types import ModuleType
 import numpy as np
 import torch
 from pyscf import gto, scf, mcscf, fci, lib
 
 # Load core research modules without optional graph packages.
-root=Path(__file__).resolve().parents[2]/"tope"/"quantum"
-for name,path in [("_training_q",root),("_training_q.perc",root/"perc"),
-                  ("_training_q.perc.compression",root/"perc"/"compression")]:
-    package=ModuleType(name);package.__path__=[str(path)];sys.modules[name]=package
-from _training_q.perc.density_field import DensityField,OperatorDNC
-from _training_q.perc.density_control import LearnedRefinement, BoundAwareRefinement
-from _training_q.perc.electron_nuclear import TensorTrain, norm, scale
-from _training_q.perc.electronic_density import electronic_density
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from perc.density_field import DensityField,OperatorDNC
+from perc.density_control import LearnedRefinement, BoundAwareRefinement
+from perc.electron_nuclear import TensorTrain, norm, scale
+from perc.electronic_density import electronic_density
 
 
 def chain(n,spacing):

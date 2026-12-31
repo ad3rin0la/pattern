@@ -12,8 +12,8 @@ from perc_cpu import isolate
 isolate()
 import numpy as np
 import torch
-from tope.quantum.perc.global_cumulants import mobius_increments
-from tope.quantum.perc.general_manybody_tensor import refine_tensor
+from perc.global_cumulants import mobius_increments
+from perc.general_manybody_tensor import refine_tensor
 
 HA=27.211386245988;B=1.8897261254578281
 def geometry(kind,n,spacing):
@@ -90,9 +90,9 @@ def main():
                 reference_note="Own-subset basis; BSSE and small basis limit physical accuracy. Fragment order is not atomic order.")
     a.report.write_text(json.dumps(result,indent=2))
     if a.train_epochs:
-        from tope.quantum.perc.fragment_learning import train_fragments
-        from tope.quantum.perc.multifidelity_potential import MultimodalPERC
-        from tope.quantum.perc.pareto_training import train_multimodal
+        from perc.fragment_learning import train_fragments
+        from perc.multifidelity_potential import MultimodalPERC
+        from perc.pareto_training import train_multimodal
         model,report=train_fragments(rows,epochs=a.train_epochs)
         result["fragment_training"]=report
         if a.checkpoint:torch.save(dict(state_dict=model.state_dict(),model="FragmentManyBody",width=24,max_order=6,report=report),a.checkpoint)

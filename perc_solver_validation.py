@@ -4,7 +4,7 @@ import tempfile
 import numpy as np
 import torch
 from pyblock2.driver.core import DMRGDriver, SymmetryTypes
-from tope.quantum.perc import ElectronicCCANNAdapter, Block2Adapter
+from perc import ElectronicCCANNAdapter, Block2Adapter
 
 
 def validate():

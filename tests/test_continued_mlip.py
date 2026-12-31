@@ -4,8 +4,8 @@ import unittest
 import numpy as np
 import torch
 
-from tope.quantum.perc.continued_mlip import ContinuedFCI, continued_angular
-from tope.quantum.perc.spin_teacher import SpinTeacher
+from perc.continued_mlip import ContinuedFCI, continued_angular
+from perc.spin_teacher import SpinTeacher
 
 ROOT = Path(__file__).resolve().parents[1] / "benchmarks/perc_angular"
 

@@ -17,7 +17,7 @@ def main():
     args=p.parse_args()
     if args.isolated:isolate()
     import torch
-    from tope.quantum.perc.metal_training import load_records,train_grouped
+    from perc.metal_training import load_records,train_grouped
     torch.set_num_threads(args.threads)
     model,report=train_grouped(load_records(args.dataset),epochs=args.epochs,order=args.order,seed=args.seed)
     torch.save({"state_dict":model.state_dict(),"metadata":report},args.checkpoint)

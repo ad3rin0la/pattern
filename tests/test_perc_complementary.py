@@ -1,11 +1,11 @@
 import torch, numpy as np
 import pytest
 from pathlib import Path
-from tope.quantum.perc.compression.complementary import *
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns
-from tope.quantum.perc.compression.metal_benchmark import unpack,reference
-from tope.quantum.perc.compression.reduced_benchmark_helpers import dense, jw
-from tope.quantum.perc.compression.su2_dmrg import ProductTerm
+from perc.compression.complementary import *
+from perc.compression.direct_integrals import IntegralColumns
+from perc.compression.metal_benchmark import unpack,reference
+from perc.compression.reduced_benchmark_helpers import dense, jw
+from perc.compression.su2_dmrg import ProductTerm
 from itertools import product
 LIB=None
 
@@ -33,9 +33,9 @@ def test_coupled_cut():
             C=complementary_cut(src,cut,k);A=dense_audit(C);torch.testing.assert_close(A,H,atol=1e-11,rtol=1e-11)
 
 def test_tree_complement():
-    from tope.quantum.perc.compression.spin_tree import orbital_site
-    from tope.quantum.perc.compression.recursive_hamiltonian import RecursiveHamiltonian
-    from tope.quantum.perc.compression.direct_integrals import pivoted_columns
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.recursive_hamiltonian import RecursiveHamiltonian
+    from perc.compression.direct_integrals import pivoted_columns
     h=torch.tensor([[0.,-1.,.1],[-1.,.2,-.8],[.1,-.8,.3]],dtype=D);g=torch.zeros((3,)*4,dtype=D)
     for i in range(3):g[i,i,i,i]=2.
     s=IntegralColumns.dense(h,g,.1);ker=GroupedWigner(LIB,allow_fallback=True)
@@ -47,9 +47,9 @@ def test_tree_complement():
         denseH=dense_audit(complementary_cut(s,1,ker));ids=[i for i in range(64) if i.bit_count()==2 and (i&0b101010).bit_count()==1];ref=float(torch.linalg.eigvalsh(denseH[ids][:,ids])[0]);assert abs(e-ref)<1e-9
 
 def test_nonsinglet_and_dense_eri():
-    from tope.quantum.perc.compression.spin_tree import orbital_site
-    from tope.quantum.perc.compression.recursive_hamiltonian import RecursiveHamiltonian
-    from tope.quantum.perc.compression.direct_integrals import pivoted_columns
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.recursive_hamiltonian import RecursiveHamiltonian
+    from perc.compression.direct_integrals import pivoted_columns
     torch.manual_seed(9);n=3;h=torch.randn(n,n,dtype=D);h=(h+h.T)/2;L=torch.randn(3,n,n,dtype=D);L=(L+L.transpose(1,2))/2;g=torch.einsum('xpq,xrs->pqrs',L,L);s=IntegralColumns.dense(h,g,.3);k=GroupedWigner(LIB,allow_fallback=True)
     for target in [(2,2,0),(2,2,2),(3,1,1)]:
         m=ComplementarySU2([orbital_site()]*n,(0,(2,1)),target,2,native_kernel=k);H=RecursiveHamiltonian(pivoted_columns(s),target[0]);assert abs(m.expectation(s)-m.expectation(H))<1e-9
@@ -64,6 +64,6 @@ def test_adaptive_and_two_node():
     assert any(v['stage']=='two_node' for v in r.records)
 
 def test_pair_projection():
-    from tope.quantum.perc.compression.seniority_zero import paired_matrix
+    from perc.compression.seniority_zero import paired_matrix
     h=torch.tensor([[0.,-.4],[-.4,.1]],dtype=D);L=torch.tensor([[1.,.3],[.3,.8]],dtype=D);g=torch.einsum('pq,rs->pqrs',L,L);s=IntegralColumns.dense(h,g,.2);k=GroupedWigner(LIB,allow_fallback=True)
     H=dense_audit(complementary_cut(s,1,k));ids=[12,3];np.testing.assert_allclose(paired_matrix(s,2).toarray(),H[ids][:,ids].numpy(),atol=1e-12)

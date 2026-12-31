@@ -10,11 +10,11 @@ def run(args):
     import torch
     from pyscf import ao2mo,fci
     from pyscf.tools import fcidump
-    from tope.quantum.perc.compression.direct_integrals import IntegralColumns
-    from tope.quantum.perc.compression.complementary import build_complementary,GroupedWigner,adaptive_complementary_dmrg
-    from tope.quantum.perc.compression.native_wigner import build_wigner,NativeWigner
-    from tope.quantum.perc.compression.recursive_hamiltonian import native_integral_dmrg
-    from tope.quantum.perc.compression.spin_tree import chain,balanced
+    from perc.compression.direct_integrals import IntegralColumns
+    from perc.compression.complementary import build_complementary,GroupedWigner,adaptive_complementary_dmrg
+    from perc.compression.native_wigner import build_wigner,NativeWigner
+    from perc.compression.recursive_hamiltonian import native_integral_dmrg
+    from perc.compression.spin_tree import chain,balanced
     torch.set_num_threads(args.threads); lib=Path(args.output).resolve().with_suffix('.so')
     if args.engine=='complementary':
         kernel=GroupedWigner(build_complementary(lib),allow_fallback=args.allow_fallback); solver=adaptive_complementary_dmrg

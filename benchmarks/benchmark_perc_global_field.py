@@ -8,7 +8,7 @@ import json
 import math
 from time import perf_counter
 import torch
-from tope.quantum.perc.global_field import FactorizedField, GlobalFieldEngine, OperatorMemory
+from perc.global_field import FactorizedField, GlobalFieldEngine, OperatorMemory
 
 
 def timed(fn, repeats=7):
@@ -88,9 +88,9 @@ def native_hydrogen():
     """Fixed-geometry real STO-3G H chains, integral compression only."""
     from tempfile import TemporaryDirectory
     from pathlib import Path
-    from tope.quantum.perc.native.gaussian import build
-    from tope.quantum.perc.integrals import molecular_integrals
-    from tope.quantum.perc.electronic import rhf
+    from perc.native.gaussian import build
+    from perc.integrals import molecular_integrals
+    from perc.electronic import rhf
     rows = []
     with TemporaryDirectory() as tmp:
         lib = build(output=Path(tmp)/"gaussian.so")

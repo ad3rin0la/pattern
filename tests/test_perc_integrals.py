@@ -1,7 +1,7 @@
 import math
 import pytest
 import torch
-from tope.quantum.perc.integrals import (
+from perc.integrals import (
     Shell, BOHR_PER_ANGSTROM, boys, molecular_integrals, molecular_rhf,
     finite_difference_forces, shells_from_bse
 )

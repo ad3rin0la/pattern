@@ -26,7 +26,7 @@ transitions or retraining when changing group membership.
 ## Public API
 
 ```python
-from tope.quantum.perc import GlobalComplex, MultimodalPERC, PERCSolver
+from perc import GlobalComplex, MultimodalPERC, PERCSolver
 
 chart = GlobalComplex.from_groups(groups, len(z))
 model = MultimodalPERC(width=24, rank=4, order=3,

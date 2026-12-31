@@ -8,16 +8,12 @@ the coupled electronic/orbital response at fixed molecular geometry.
 import argparse
 import json
 from pathlib import Path
-from types import ModuleType
 import sys
 import torch
 from pyscf import gto,scf,ao2mo,lib
 
-root=Path(__file__).resolve().parents[2]/"tope"/"quantum"
-for name,path in [("_response_q",root),("_response_q.perc",root/"perc"),
-                  ("_response_q.perc.compression",root/"perc"/"compression")]:
-    package=ModuleType(name);package.__path__=[str(path)];sys.modules[name]=package
-from _response_q.perc.coupled_response import optimize_coupled,coupled_response
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from perc.coupled_response import optimize_coupled,coupled_response
 
 
 def run(output):

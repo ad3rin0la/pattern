@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import torch
-from tope.quantum.perc import (AdaptiveComplex,Representation,EnergeticSheafModel,
+from perc import (AdaptiveComplex,Representation,EnergeticSheafModel,
     EnergeticSheafRepresentation,energetic_sheaf_quadratic,fit_energetic_sheaf,
     energetic_sheaf_errors,PERCSolver)
 

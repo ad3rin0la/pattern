@@ -52,7 +52,7 @@ convergent many-body sums, general triclinic cells and stress are not
 implemented. The standard Ewald/induced-dipole environment remains separate.
 
 ```python
-from tope.quantum.perc import periodic_image_energy, axilrod_teller_kernel
+from perc import periodic_image_energy, axilrod_teller_kernel
 kernel = axilrod_teller_kernel(lambda ids: 1.0)
 def correction(R, cell):
     return periodic_image_energy(R, cell, 3, kernel,

@@ -1,6 +1,6 @@
 """Regression tests for the incomplete-restructure import bugs.
 
-Two symbols were referenced across ``tope.data`` but missing after the
+Two symbols were referenced across ``perc.tope.data`` but missing after the
 atom-level → residue-level ``ActiveSite`` refactor (commit 9594424) and the
 package restructure (b8a2c8d):
 
@@ -8,39 +8,17 @@ package restructure (b8a2c8d):
     by ``features.py`` (which is atom-level);
   * ``CurationConfig`` — referenced by the CLI / package ``__init__`` / docstring
     examples but never defined (``config.py`` only had ``PipelineConfig``).
-
-Both broke ``import tope`` outright.  These tests load the two modules by file
-path (the rest of the package needs the optional ``torch_scatter`` dependency,
-unrelated to these fixes) and lock in the contracts the consumers rely on.
 """
 
 import importlib
-import sys
-import types
 from pathlib import Path
 
 import numpy as np
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _stub_pkg(name: str, path: Path) -> None:
-    """Register a package stub with a real __path__ so intra-package absolute
-    imports resolve to the real source files without executing the top-level
-    ``tope`` package __init__ (which needs the optional torch_scatter dep)."""
-    if name not in sys.modules:
-        mod = types.ModuleType(name)
-        mod.__path__ = [str(path)]
-        mod._gyro_test_stub = True  # tagged so conftest purges it (see conftest.py)
-        sys.modules[name] = mod
-
-
-_stub_pkg("tope", _REPO_ROOT / "tope")
-_stub_pkg("tope.data", _REPO_ROOT / "tope" / "data")
-_config = importlib.import_module("tope.data.config")
-_active_site = importlib.import_module("tope.data.active_site")
-_features = importlib.import_module("tope.data.features")
-_dataset = importlib.import_module("tope.data.dataset")
+_config = importlib.import_module("perc.tope.data.config")
+_active_site = importlib.import_module("perc.tope.data.active_site")
+_features = importlib.import_module("perc.tope.data.features")
+_dataset = importlib.import_module("perc.tope.data.dataset")
 
 
 def test_atomrecord_exists_with_feature_contract():

@@ -1,8 +1,8 @@
 from fractions import Fraction
 import math
 import torch
-from tope.quantum.perc.adaptive_complex import AdaptiveComplex
-from tope.quantum.perc.atg_ccann import (
+from perc.adaptive_complex import AdaptiveComplex
+from perc.atg_ccann import (
     exact_operator_basis,compiled_linear_messages,MessagePlan,ATGCCANN,
     ATGPhysicalCCANN,stationary_sheaf,sheaf_action,transport_frames,
     spectral_push_forward,planar_index_cost,native_tensor_parameters)

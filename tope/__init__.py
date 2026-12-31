@@ -1,148 +1,52 @@
+"""Compatibility imports for releases that shipped PERC inside ToPE.
+
+Use perc for the physical engine and perc.tope for the optional application.
 """
-ToPE: Topological Pattern Recognition for Enzymes
-==================================================
+import sys
+from importlib import import_module
+from importlib.abc import Loader, MetaPathFinder
+from importlib.util import find_spec, spec_from_loader
 
-A computational biology framework for predicting enzyme function from
-structure using persistent sheaf Laplacians and topological deep learning.
+from perc import __version__
 
-Subpackages:
-    tope.data        - Data curation pipeline (M-CSA, PDB, BRENDA, TopEC)
-    tope.topology    - Topological encoding (TTN, phonon topology, transfer pathways)
-    tope.models      - Neural network architectures (TCPNet, multi-subunit, p-Laplacian)
-    tope.training    - Training utilities, losses, and evaluation metrics
-    tope.attribution - Multi-scale attribution and OOD validation
-    tope.utils       - MCP adapters and shared utilities
-    tope.quantum     - Differentiable electronic-structure primitives (Phase 5A)
+# Match whole path components. The two compression and training packages
+# have different APIs, so only the old quantum.perc subtree maps to the root.
+_SHARED = {"quantum", "geometry", "simulation", "_core", "__version__"}
 
-Quick start::
 
-    import tope
+class _LegacyImport(MetaPathFinder, Loader):
+    """Resolve old paths lazily, sharing the canonical module and class objects."""
 
-    # Load and train a model
-    from tope.models import ToPEModel, ToPEConfig
-    from tope.training import ToPETrainer
+    def find_spec(self, fullname, path=None, target=None):
+        if not fullname.startswith("tope."):
+            return None
+        parts = fullname.split(".")[1:]
+        if parts[:2] == ["quantum", "perc"]:
+            parts = parts[2:]
+        elif parts[0] not in _SHARED:
+            parts.insert(0, "tope")
+        canonical = ".".join(["perc", *parts])
+        source = find_spec(canonical)
+        if source is None:
+            return None
+        spec = spec_from_loader(fullname, self, is_package=source.submodule_search_locations is not None)
+        spec.loader_state = canonical
+        return spec
 
-    model = ToPEModel(ToPEConfig())
-    trainer = ToPETrainer(model, train_loader, val_loader)
-    trainer.fit(n_epochs=100)
-"""
+    def create_module(self, spec):
+        return None
 
-from tope.__version__ import __version__
+    def exec_module(self, module):
+        # Replace the temporary module so the real module retains its own spec.
+        sys.modules[module.__name__] = import_module(module.__spec__.loader_state)
 
-# Core models (most common imports)
-from tope.models import (
-    ToPEModel,
-    ToPEConfig,
-    CompleteToPEModel,
-    CompleteToPEConfig,
-    EnzymeTCPNet,
-    TCPNetLayer,
-    MultiSubunitToPEModel,
-    CompletePToPEModel,
-    MemoryOptimizedToPE,
-)
 
-# Training
-from tope.training import (
-    ToPETrainer,
-    MultiTaskLoss,
-    EnhancedMultiTaskLoss,
-)
+sys.meta_path.insert(0, _LegacyImport())
 
-# Attribution
-from tope.attribution import (
-    MultiScaleAttributionAnalyzer,
-    AttributionVisualizer,
-)
 
-# Data pipeline
-from tope.data import (
-    CurationPipeline,
-    CurationConfig,
-    MCSAClient,
-    PDBClient,
-)
-
-# Topology
-from tope.topology import (
-    MultiParameterTTN,
-    TriParameterTTN,
-    HodgeLaplacianENM,
-    TransferPathwayHead,
-)
-
-# Quantum (differentiable VOIP field — Phase 5A)
-from tope.quantum import (
-    AttentiveVOIPEncoder,
-    VOIPSheafSectionBuilder,
-    VOIPSIRENConfig,
-)
-
-# Protein engineering engine
-from tope.engineering import (
-    EngineeringEngine,
-    EngineConfig,
-    Mutation,
-    AttributionScorer,
-    ToPEModelScorer,
-    SaturationScan,
-    BeamSearch,
-    MCMCSearch,
-)
-
-# Dynamics scaffolding (NMA + free-energy stubs)
-from tope.dynamics import (
-    NormalModeAnalysis,
-    NMAConfig,
-    predict_delta_g_unfold,
-    predict_delta_g_dagger,
-)
-
-__all__ = [
-    "__version__",
-    # Models
-    "ToPEModel",
-    "ToPEConfig",
-    "CompleteToPEModel",
-    "CompleteToPEConfig",
-    "EnzymeTCPNet",
-    "TCPNetLayer",
-    "MultiSubunitToPEModel",
-    "CompletePToPEModel",
-    "MemoryOptimizedToPE",
-    # Training
-    "ToPETrainer",
-    "MultiTaskLoss",
-    "EnhancedMultiTaskLoss",
-    # Attribution
-    "MultiScaleAttributionAnalyzer",
-    "AttributionVisualizer",
-    # Data
-    "CurationPipeline",
-    "CurationConfig",
-    "MCSAClient",
-    "PDBClient",
-    # Topology
-    "MultiParameterTTN",
-    "TriParameterTTN",
-    "HodgeLaplacianENM",
-    "TransferPathwayHead",
-    # Quantum
-    "AttentiveVOIPEncoder",
-    "VOIPSheafSectionBuilder",
-    "VOIPSIRENConfig",
-    # Engineering
-    "EngineeringEngine",
-    "EngineConfig",
-    "Mutation",
-    "AttributionScorer",
-    "ToPEModelScorer",
-    "SaturationScan",
-    "BeamSearch",
-    "MCMCSearch",
-    # Dynamics
-    "NormalModeAnalysis",
-    "NMAConfig",
-    "predict_delta_g_unfold",
-    "predict_delta_g_dagger",
-]
+def __getattr__(name):
+    if name in _SHARED:
+        return import_module(f"tope.{name}")
+    if name.startswith("__") and name != "__all__":
+        raise AttributeError(name)
+    return getattr(import_module("perc.tope"), name)

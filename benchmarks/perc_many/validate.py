@@ -1,5 +1,5 @@
 from reference import *
-from tope.quantum.perc.many_body import ManyBody
+from perc.many_body import ManyBody
 torch.set_num_threads(1)
 weights=json.load(open("many.json"))
 engine=PERCMLIP(ManyBody(weights))

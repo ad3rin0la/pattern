@@ -7,8 +7,8 @@ on:
       - 'tests/test_perc_physical_rank.py'
       - 'benchmarks/perc_reference_manifest.py'
       - 'benchmarks/data/perc_physical_reference_manifest.json'
-      - 'tope/quantum/perc/response_rank.py'
-      - 'tope/quantum/perc/reciprocal_manybody.py'
+      - 'perc/response_rank.py'
+      - 'perc/reciprocal_manybody.py'
       - '.github/workflows/perc-physical-rank.yml'
   workflow_dispatch:
 jobs:

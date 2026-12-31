@@ -3,14 +3,14 @@ import math
 import os
 import pytest
 import torch
-from tope.quantum.perc.compression import (
+from perc.compression import (
     JointRecord,JointResolutionCCANN,supervised_loss,joint_loss,calibrate_ensemble,
     ensemble_prediction,candidate_weights,joint_prediction,local_jet_prediction,JointPolicy,
     ResolutionRecord,Resolution,torch_energy_forces,fragment_expansion,native_correlated,
     precision_audit,compressed_rank_reference,native_fragment_energy,
 )
-from tope.quantum.perc.compression.joint_resolution import targets
-from tope.quantum.perc.native.gaussian import build
+from perc.compression.joint_resolution import targets
+from perc.native.gaussian import build
 D=torch.float64
 
 

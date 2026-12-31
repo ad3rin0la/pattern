@@ -2,13 +2,13 @@
 import unittest
 import numpy as np
 try:
-    from tope.quantum.perc.physical_instruction import (OperatorMemory,PhysicalInstructionEngine,
+    from perc.physical_instruction import (OperatorMemory,PhysicalInstructionEngine,
         OrbitalTransport,FrozenCCANNWeights)
-    from tope.quantum.perc.correlation_field import ChargeMPO,ChargeMPS
-    from tope.quantum.perc.block_response import density_sources,transfer_sources,overlap,norm
-    from tope.quantum.perc.device_memory import DeviceMemory,DeviceGeneratorTransformer
+    from perc.correlation_field import ChargeMPO,ChargeMPS
+    from perc.block_response import density_sources,transfer_sources,overlap,norm
+    from perc.device_memory import DeviceMemory,DeviceGeneratorTransformer
 except ModuleNotFoundError as exc:
-    if exc.name!="tope":raise
+    if exc.name!="perc":raise
     from physical_instruction import OperatorMemory,PhysicalInstructionEngine,OrbitalTransport,FrozenCCANNWeights
     from correlation_field import ChargeMPO,ChargeMPS
     from block_response import density_sources,transfer_sources,overlap,norm

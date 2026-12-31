@@ -3,9 +3,9 @@ import numpy as np
 import pytest
 import torch
 from scipy.optimize import minimize
-from tope.quantum.perc import (AdaptiveComplex,Representation,EnergeticSheafRepresentation,
+from perc import (AdaptiveComplex,Representation,EnergeticSheafRepresentation,
     EnergeticSheafModel,PERCSolver,coupled_active_space)
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns
+from perc.compression.direct_integrals import IntegralColumns
 
 def problem():
     h=torch.tensor([[-.12,-.7],[-.7,.12]],dtype=torch.double)
@@ -49,8 +49,8 @@ def test_reciprocal_stationarity(backend):
     assert max(np.diff([v["energy"] for v in out.history]))<1e-9
 
 def test_zero_coupling_and_source_derivative():
-    from tope.quantum.perc.compression.metal_benchmark import reference
-    from tope.quantum.perc.compression.benchmark_carbonic_anhydrase import fci_row
+    from perc.compression.metal_benchmark import reference
+    from perc.compression.benchmark_carbonic_anhydrase import fci_row
     s,r,W,b=problem();a=coupled_active_space(s,r,{},b,target=(2,0,0))
     assert a.energy==pytest.approx(reference(fci_row(s,(2,0,0)))[2]+r.solve(b)["energy"],abs=1e-10)
     x=coupled_active_space(s,r,W,b,target=(2,0,0))

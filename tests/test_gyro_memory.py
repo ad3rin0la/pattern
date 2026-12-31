@@ -1,32 +1,11 @@
-"""Tests for tope.topology.gyro_memory — verifies the closed-form gyration
+"""Tests for perc.tope.topology.gyro_memory — verifies the closed-form gyration
 against its defining identity and checks the documented properties (spec §4).
-
-Imports the module directly by file path to avoid the (pre-existing,
-unrelated) import error in the top-level ``tope`` package __init__.
 """
-
-import importlib.util
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-_GM_PATH = _REPO_ROOT / "tope" / "topology" / "gyro_memory.py"
-
-
-def _load_module():
-    if "gyro_memory" in sys.modules:
-        return sys.modules["gyro_memory"]
-    spec = importlib.util.spec_from_file_location("gyro_memory", str(_GM_PATH))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["gyro_memory"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-gm = _load_module()
+from perc.tope.topology import gyro_memory as gm
 
 
 def _mobius_add_np(a, b, s=1.0):

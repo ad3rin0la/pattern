@@ -1,13 +1,13 @@
 """Spectral gauge invariance, reference labels and learned resolution gradients."""
 import torch
 import pytest
-from tope.quantum.perc.compression.spectral import smooth_spectral_filter
-from tope.quantum.perc.compression.manybody_reference import fragment_expansion
-from tope.quantum.perc.compression.learned_resolution import (
+from perc.compression.spectral import smooth_spectral_filter
+from perc.compression.manybody_reference import fragment_expansion
+from perc.compression.learned_resolution import (
     ResolutionCCANN,ResolutionRecord,score_loss,empirical_margin,adaptive_prediction,
     learned_transitions,adaptive_loss,normalized_errors
 )
-from tope.quantum.perc.compression.smooth_resolution import Resolution,SmoothResolution,torch_energy_forces
+from perc.compression.smooth_resolution import Resolution,SmoothResolution,torch_energy_forces
 DT=torch.float64
 
 

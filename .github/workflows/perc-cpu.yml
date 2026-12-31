@@ -3,7 +3,7 @@ on:
   push:
     branches: [claude/pattern]
     paths:
-      - 'tope/quantum/perc/**'
+      - 'perc/**'
       - 'benchmarks/perc_cpu.py'
       - '.github/workflows/perc-cpu.yml'
   pull_request:

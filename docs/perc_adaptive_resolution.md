@@ -33,8 +33,8 @@ one stationary electronic problem. These two definitions are not equivalent.
 
 ## Native compressed electronic structure
 
-    from tope.quantum.perc import molecular_integrals
-    from tope.quantum.perc.compression import AdaptiveCholeskyRHF, Transition
+    from perc import molecular_integrals
+    from perc.compression import AdaptiveCholeskyRHF, Transition
     import torch
     z = [1, 1]
     R = torch.tensor([[0.,0.,0.],[0.,0.,1.4]], dtype=torch.float64)

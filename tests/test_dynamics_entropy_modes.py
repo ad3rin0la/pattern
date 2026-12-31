@@ -11,8 +11,8 @@ hiding a phantom unit offset.
 import numpy as np
 import pytest
 
-from tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
-from tope.dynamics import (
+from perc.tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
+from perc.tope.dynamics import (
     FreeEnergyConfig,
     NMAConfig,
     NormalModeAnalysis,
@@ -202,7 +202,7 @@ def test_shape_invariant_picks_up_basis_coupling():
     interaction between the folded and unfolded eigenbases via
     Pᵀ H_unfold P. Sanity check: shape_invariant on the helix is
     non-trivially large."""
-    from tope.dynamics import gaussian_entropy_change_shape_invariant
+    from perc.tope.dynamics import gaussian_entropy_change_shape_invariant
     H_fold, H_unfold = _both_hessians()
     val = gaussian_entropy_change_shape_invariant(
         H_fold, H_unfold, n_trivial_fold=6,

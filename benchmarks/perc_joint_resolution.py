@@ -32,13 +32,13 @@ def main():
     if args.isolated:isolate()
     import torch
     torch.set_num_threads(args.threads)
-    from tope.quantum.perc.native.gaussian import build
-    from tope.quantum.perc.compression import (
+    from perc.native.gaussian import build
+    from perc.compression import (
         native_rhf_subset,fragment_expansion,ResolutionRecord,JointRecord,JointResolutionCCANN,
         supervised_loss,joint_loss,calibrate_ensemble,evaluate_joint,local_jet_prediction,
         compressed_rank_reference,precision_audit,native_correlated,correlated_subset,native_fragment_energy,
     )
-    from tope.quantum.perc.compression.joint_resolution import targets
+    from perc.compression.joint_resolution import targets
     D=torch.float64;et,ft=1e-4,1e-3
     def tensor(v):return torch.tensor(v,dtype=D)
     fragments=((0,1),(2,3),(4,5))

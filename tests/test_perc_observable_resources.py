@@ -1,6 +1,6 @@
 import pytest
 import torch
-from tope.quantum.perc.compression.observable_resources import Observable, product_observable, optimize_observable_resources, optimize_independent_observables
+from perc.compression.observable_resources import Observable, product_observable, optimize_observable_resources, optimize_independent_observables
 
 D=torch.float64
 I=torch.eye(2,dtype=D); X=torch.tensor([[0.,1.],[1.,0.]],dtype=D); Z=torch.diag(torch.tensor([1.,-1.],dtype=D))

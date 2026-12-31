@@ -1,6 +1,6 @@
 import torch
-from tope.quantum.perc import rhf, ProductTerm, two_site_dmrg, fermion_string, PhysicalCCANN, PhysicalCell, pair_candidates
-from tope.quantum.perc.training import masked_loss, split_group
+from perc import rhf, ProductTerm, two_site_dmrg, fermion_string, PhysicalCCANN, PhysicalCell, pair_candidates
+from perc.training import masked_loss, split_group
 
 
 def test_native_rhf_noninteracting():

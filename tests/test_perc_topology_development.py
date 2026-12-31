@@ -1,6 +1,6 @@
 import torch
 import pytest
-from tope.quantum.perc import PERCSolver,AdaptiveComplex,Representation,device_connected_cells,refine_with_bounds
+from perc import PERCSolver,AdaptiveComplex,Representation,device_connected_cells,refine_with_bounds
 
 def test_bounded_refinement_and_joint_choice():
     c=AdaptiveComplex.build(3);cells=[(0,1),(1,2)]
@@ -27,9 +27,9 @@ def test_reference_free_native():
     assert out.diagnostics["reference_solves"]==0 and out.diagnostics["subset_solves"]==2
 
 def test_tree_transport():
-    from tope.quantum.perc.compression.su2_dmrg import SU2TreeDMRG
-    from tope.quantum.perc.compression.spin_tree import orbital_site
-    from tope.quantum.perc.compression.state_transport import dense_tree_state
+    from perc.compression.su2_dmrg import SU2TreeDMRG
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.state_transport import dense_tree_state
     m=SU2TreeDMRG([orbital_site()]*3,((0,1),2),(2,0,0),cap=4)
     new,a=PERCSolver().transport_state(m,(2,(0,1)),cap=4)
     assert a["fidelity"]>1-1e-10
@@ -37,7 +37,7 @@ def test_tree_transport():
     with pytest.raises(ValueError):PERCSolver().transport_state(m,(2,(0,1)),max_dim=1)
 
 def test_electronic_feedback_and_calibration():
-    from tope.quantum.perc.topology_refinement import GroupedOmissionCalibration
+    from perc.topology_refinement import GroupedOmissionCalibration
     cal=GroupedOmissionCalibration.fit([(i,{"energy":.1},{"energy":.2}) for i in range(10)],alpha=.2)
     assert abs(cal.margins["energy"]-.1)<1e-12
     with pytest.raises(ValueError):GroupedOmissionCalibration.fit([(0,{"energy":0.},{"energy":1.})],training_groups=[0])

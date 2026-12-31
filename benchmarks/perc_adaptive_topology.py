@@ -12,8 +12,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc.counterpoise_reference import counterpoise_jets
-from tope.quantum.perc.adaptive_topology import physical_scores,observable_complexes,audit_omission
+from perc.counterpoise_reference import counterpoise_jets
+from perc.adaptive_topology import physical_scores,observable_complexes,audit_omission
 
 def run(system,forces=False):
     water=np.array([[0.,0.,0.],[.9572,0.,0.],[-.239,.927,0.]])

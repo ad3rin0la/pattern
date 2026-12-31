@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from tope.quantum.perc.ab_initio.adaptive_solver import (
+from perc.ab_initio.adaptive_solver import (
     solve,
     block_problem,
     connected_covariance,

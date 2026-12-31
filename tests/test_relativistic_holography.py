@@ -1,8 +1,8 @@
 import pytest
 import torch
 
-from tope.quantum.electronic_complex import ElectronicCochain
-from tope.quantum.relativistic_holography import (
+from perc.quantum.electronic_complex import ElectronicCochain
+from perc.quantum.relativistic_holography import (
     CliffordCommutatorDynamics,
     CliffordHologramLayer,
     ElectronicCliffordHologram,

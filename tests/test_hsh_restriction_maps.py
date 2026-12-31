@@ -1,39 +1,17 @@
-"""Validation suite for tope.topology.hsh_restriction_maps.
+"""Validation suite for perc.tope.topology.hsh_restriction_maps.
 
-Mirrors §5 of the HSH Restriction Maps handoff doc.  Imports the module
-directly by file path to avoid the (pre-existing, unrelated) import error
-in the top-level ``tope`` package __init__.
+Mirrors §5 of the HSH Restriction Maps handoff doc.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import math
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 
-# ── Module loader ────────────────────────────────────────────────────────────
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-_HSH_PATH = _REPO_ROOT / "tope" / "topology" / "hsh_restriction_maps.py"
-
-
-def _load_module():
-    if "hsh_restriction_maps" in sys.modules:
-        return sys.modules["hsh_restriction_maps"]
-    spec = importlib.util.spec_from_file_location(
-        "hsh_restriction_maps", str(_HSH_PATH)
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["hsh_restriction_maps"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-hsh = _load_module()
+from perc.tope.topology import hsh_restriction_maps as hsh
 
 
 # ── Test 1: Basis shape ──────────────────────────────────────────────────────
@@ -188,42 +166,7 @@ def test_sheafenm_integration_zero_diff_at_rank1_init():
     restriction map matches the existing Cerrini outer-product map when
     the descriptor metric is the identity.
     """
-    # Avoid the pre-existing broken `tope.data` import in the top-level
-    # `tope/__init__.py` by manually wiring shim packages into sys.modules
-    # and loading the two relevant modules by file path.  The lazy
-    # `from tope.topology.hsh_restriction_maps import ...` inside
-    # SheafENM.__init__ will resolve via sys.modules without re-executing
-    # the broken package init.
-    import types
-    if "tope" not in sys.modules:
-        sys.modules["tope"] = types.ModuleType("tope")
-        sys.modules["tope"].__path__ = [str(_REPO_ROOT / "tope")]
-    if "tope.topology" not in sys.modules:
-        topo_pkg = types.ModuleType("tope.topology")
-        topo_pkg.__path__ = [str(_REPO_ROOT / "tope" / "topology")]
-        sys.modules["tope.topology"] = topo_pkg
-        sys.modules["tope"].topology = topo_pkg  # type: ignore[attr-defined]
-
-    # Pre-load hsh_restriction_maps under the dotted name
-    if "tope.topology.hsh_restriction_maps" not in sys.modules:
-        spec_h = importlib.util.spec_from_file_location(
-            "tope.topology.hsh_restriction_maps", str(_HSH_PATH)
-        )
-        m_h = importlib.util.module_from_spec(spec_h)
-        sys.modules["tope.topology.hsh_restriction_maps"] = m_h
-        spec_h.loader.exec_module(m_h)
-
-    # Load phonon_topology by file path
-    if "tope.topology.phonon_topology" not in sys.modules:
-        spec_p = importlib.util.spec_from_file_location(
-            "tope.topology.phonon_topology",
-            str(_REPO_ROOT / "tope" / "topology" / "phonon_topology.py"),
-        )
-        m_p = importlib.util.module_from_spec(spec_p)
-        sys.modules["tope.topology.phonon_topology"] = m_p
-        spec_p.loader.exec_module(m_p)
-
-    SheafENM = sys.modules["tope.topology.phonon_topology"].SheafENM
+    from perc.tope.topology import SheafENM
 
     # Build a minimal triangle PCC: 3 nodes, 3 edges.
     from scipy.sparse import csr_matrix

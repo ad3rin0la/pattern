@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 import torch
-from tope.quantum.perc import SpinSectorEmbedding,nonlinear_embedding,nonlinear_tensor_embedding,PERCSolver,AdaptiveComplex,Representation,EnergeticSheafModel,TransferableSheafCoupling
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns,one_body_channels
-from tope.quantum.perc.compression.variational_response import tensor_tree_overlap
+from perc import SpinSectorEmbedding,nonlinear_embedding,nonlinear_tensor_embedding,PERCSolver,AdaptiveComplex,Representation,EnergeticSheafModel,TransferableSheafCoupling
+from perc.compression.direct_integrals import IntegralColumns,one_body_channels
+from perc.compression.variational_response import tensor_tree_overlap
 
 D=torch.double
 def system():

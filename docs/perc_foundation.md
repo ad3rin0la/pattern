@@ -1,9 +1,8 @@
 # PERC: native quantum and generalized physical-operator foundation
 
-`tope.quantum.perc` is the sole package namespace. Native PyTorch and C++
-solvers are primary; optional PennyLane SCF and block2 bridges are retained
-in `perc.qmmm` only as independent reference adapters. The former compatibility
-package has been removed.
+PERC uses native PyTorch and C++ solvers. The optional PennyLane SCF and
+block2 bridges in `perc.qmmm` provide independent references. See the
+[import migration guide](../README.md#migrating-from-tope) for older code.
 
 ## Implemented reference components
 * `electronic.rhf`: integral-driven real closed-shell RHF, density residual,
@@ -25,7 +24,7 @@ package has been removed.
 ## Native solver example
 ```python
 import torch
-from tope.quantum.perc import rhf
+from perc import rhf
 h = torch.diag(torch.tensor([-1., .5], dtype=torch.double))
 r = rhf(h, torch.zeros((2,)*4, dtype=h.dtype), torch.eye(2, dtype=h.dtype), 2)
 print(r.energy)

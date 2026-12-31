@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from tope.quantum.intrinsic_spectrum import DenseSectorTree, ModeTree, Sector, modes, sector_modes
+from perc.quantum.intrinsic_spectrum import DenseSectorTree, ModeTree, Sector, modes, sector_modes
 
 
 def test_reference_and_high_frequency():

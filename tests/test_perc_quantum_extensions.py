@@ -1,10 +1,10 @@
 """Reference tests for native PERC quantum extensions."""
 import pytest
 import torch
-from tope.quantum.perc import (lda_xc,molecular_rks,molecular_rhf,rhf_analytic_forces,
+from perc import (lda_xc,molecular_rks,molecular_rhf,rhf_analytic_forces,
     finite_difference_forces,molecular_integrals,molecular_terms,ao_to_mo,sector_dmrg,
     reduced_density_matrices,polarizable_rhf,DiabaticCCANN,pair_candidates)
-from tope.quantum.perc.mps_solver import expectation
+from perc.mps_solver import expectation
 
 DT=torch.float64
 R=torch.tensor([[0.,0.,0.],[0.,0.,1.4]],dtype=DT)

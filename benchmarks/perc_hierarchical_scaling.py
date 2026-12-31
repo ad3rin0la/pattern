@@ -4,9 +4,9 @@ from pathlib import Path
 from perc_cpu import isolate
 isolate()
 import torch
-from tope.quantum.perc.hierarchical_observables import HierarchicalObservablePERC
-from tope.quantum.perc.observable_potential import CHANNELS
-from tope.quantum.perc.global_complex import GlobalComplex
+from perc.hierarchical_observables import HierarchicalObservablePERC
+from perc.observable_potential import CHANNELS
+from perc.global_complex import GlobalComplex
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);a=p.parse_args()

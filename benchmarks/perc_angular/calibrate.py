@@ -2,7 +2,7 @@
 import json
 import math
 import torch
-from tope.quantum.perc.angular import Committee,load_member
+from perc.angular import Committee,load_member
 
 
 def measure(model,row):

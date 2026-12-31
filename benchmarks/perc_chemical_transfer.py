@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc import AdaptiveComplex,LogRidge,electronic_features
+from perc import AdaptiveComplex,LogRidge,electronic_features
 
 HA=27.211386245988
 BOHR_PER_A=1.8897261254578281

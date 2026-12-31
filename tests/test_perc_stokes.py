@@ -5,11 +5,11 @@ from scipy import sparse
 from scipy.sparse.linalg import spsolve
 
 try:
-    from tope.quantum.perc.stokes import (
+    from perc.stokes import (
         SpaceTimeComplex, CochainTransfer, SharedChannels,
         conservative_flux, compressed_response, strip_green)
 except ModuleNotFoundError as exc:
-    if exc.name != "tope":
+    if exc.name != "perc":
         raise
     from stokes import (SpaceTimeComplex, CochainTransfer, SharedChannels,
                         conservative_flux, compressed_response, strip_green)
@@ -107,9 +107,9 @@ def test_limits():
 
 def test_adaptive_topology():
     try:
-        from tope.quantum.perc.stokes import adaptive_transfer, ConservativeTensorComputer
+        from perc.stokes import adaptive_transfer, ConservativeTensorComputer
     except ModuleNotFoundError as exc:
-        if exc.name != "tope":
+        if exc.name != "perc":
             raise
         from stokes import adaptive_transfer, ConservativeTensorComputer
     mesh = SpaceTimeComplex(65, 33)

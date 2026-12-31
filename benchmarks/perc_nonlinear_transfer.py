@@ -13,9 +13,9 @@ import torch
 from scipy.optimize import minimize_scalar
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc import (AdaptiveComplex,Representation,SpinSectorEmbedding,TransferableSheafCoupling,
+from perc import (AdaptiveComplex,Representation,SpinSectorEmbedding,TransferableSheafCoupling,
     nonlinear_sheaf_active_space,fit_nonlinear_embedding)
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns
+from perc.compression.direct_integrals import IntegralColumns
 D=torch.double
 
 def make(family,d):

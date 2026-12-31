@@ -20,7 +20,7 @@ deterministic residual controller, not yet a trained neural controller.
 The compressed operators themselves are not physical density states.
 
 ```python
-from tope.quantum.perc.density_field import DensityField, OperatorDNC
+from perc.density_field import DensityField, OperatorDNC
 field = DensityField((0,1,2,3), 2, spin=(1,-1,1,-1), spin_target=0,
                      probes=((0,1,2,3),),
                      memory=OperatorDNC(max_channels=8,max_bond=32))
@@ -92,7 +92,7 @@ performed between energy/force evaluations.
 ### Orbital gauge transport
 
 ```python
-from tope.quantum.perc import OrbitalLink, transport_orbitals
+from perc import OrbitalLink, transport_orbitals
 # overlap = C_reference† S_reference,current C_current
 link = OrbitalLink.from_overlap(overlap, tolerance=1e-6)
 sample, receipt = field.sample_in_frame(psi_current, link, refine=True, time=t)
@@ -131,7 +131,7 @@ hypergraphs or guarantee the minimum feasible interface rank.
 ### Learned DNC scheduling
 
 ```python
-from tope.quantum.perc import DensityField, OperatorDNC, LearnedRefinement
+from perc import DensityField, OperatorDNC, LearnedRefinement
 policy = LearnedRefinement(hidden=16, replay_capacity=256)
 field = DensityField(orbital_sites, electrons,
                      memory=OperatorDNC(max_channels=8, max_bond=32),
@@ -177,7 +177,7 @@ requires ordered contiguous spatial orbitals and has no nuclear branch.
 ### Moving-frame conservative forces
 
 ```python
-from tope.quantum.perc import moving_frame_force
+from perc import moving_frame_force
 energy, forces, C = moving_frame_force(
     R, overlap_builder, state_builder, hamiltonian_builder, nuclear_energy,
     generator_builder=generator_builder)
@@ -202,7 +202,7 @@ orbital-response limitations noted above.
 ### Graded orbital permutations
 
 ```python
-from tope.quantum.perc import DensityField, permute_orbitals
+from perc import DensityField, permute_orbitals
 field = DensityField(sites, electrons, adaptive_topology=True,
                      adaptive_order=True, permutation_bond=128)
 packet = field.sample(psi, refine=True)
@@ -227,7 +227,7 @@ implementation rejects requests outside tolerance.
 ### Wigner–Eckart-reduced tree environments
 
 ```python
-from tope.quantum.perc import reduced_expectation, reduced_sweep
+from perc import reduced_expectation, reduced_sweep
 value = reduced_expectation(model, spatial_mpo_cores)
 history = reduced_sweep(model, spatial_mpo_cores, sweeps=4,
                         max_local_parameters=128)
@@ -254,7 +254,7 @@ matrix-free eigensolver. Workspace caps reject large blocks.
 ### Learned molecular refinement controller
 
 ```python
-from tope.quantum.perc import BoundAwareRefinement
+from perc import BoundAwareRefinement
 policy = BoundAwareRefinement(hidden=24, replay_capacity=512)
 # Pass policy into DensityField(controller=policy, refinement_budget=10).
 # Collect measured attempts, then policy.train_rank_step(optimizer).
@@ -290,7 +290,7 @@ uniform rank, or a runtime speedup.
 ### Coupled orbital-response optimization
 
 ```python
-from tope.quantum.perc import optimize_coupled, coupled_response, molecular_energy_builder
+from perc import optimize_coupled, coupled_response, molecular_energy_builder
 # E(R, x, kappa) is the same differentiable physical energy for both steps.
 solution = optimize_coupled(E, R, electronic_coordinates, orbital_coordinates)
 response = coupled_response(E, R, solution)

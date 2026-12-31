@@ -8,8 +8,8 @@ from pathlib import Path
 import torch
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc import PERCSolver,AdaptiveComplex,FragmentChart,Representation
-from tope.quantum.perc.topology_learning import (LogRidge,electronic_features,
+from perc import PERCSolver,AdaptiveComplex,FragmentChart,Representation
+from perc.topology_learning import (LogRidge,electronic_features,
     representation_features,calibrated_tail_provider)
 
 def geometry(n,d):

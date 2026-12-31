@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from tope.simulation import (
+from perc.simulation import (
     AnharmonicEnergy,
     CPFactorization,
     HarmonicSystem,

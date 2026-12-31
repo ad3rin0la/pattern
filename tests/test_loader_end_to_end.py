@@ -5,45 +5,22 @@ with ToPEDataset + collate_enzyme_pcc, and forwards a batch through
 EnzymeTCPNet — verifying the persisted atom→residue incidence drives B_12 with
 no model-side re-derivation, and that multi-graph batching offsets indices
 correctly.
-
-Loaded by file path with package stubs (see conftest.py for isolation).
 """
 
 from __future__ import annotations
 
 import importlib
-import sys
-import types
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _stub_pkg(name: str, path: Path) -> None:
-    if name not in sys.modules:
-        mod = types.ModuleType(name)
-        mod.__path__ = [str(path)]
-        mod._gyro_test_stub = True
-        sys.modules[name] = mod
-
-
-_stub_pkg("tope", _REPO_ROOT / "tope")
-_stub_pkg("tope.topology", _REPO_ROOT / "tope" / "topology")
-_stub_pkg("tope.models", _REPO_ROOT / "tope" / "models")
-_stub_pkg("tope.data", _REPO_ROOT / "tope" / "data")
-importlib.import_module("tope.topology.gyro_memory")
-importlib.import_module("tope.topology.g_structure")
-importlib.import_module("tope.models.cc_attention")
-tcp = importlib.import_module("tope.models.tcpnet")
-_active_site = importlib.import_module("tope.data.active_site")
-_features = importlib.import_module("tope.data.features")
-_dataset = importlib.import_module("tope.data.dataset")
-_loader = importlib.import_module("tope.data.loader")
+tcp = importlib.import_module("perc.tope.models.tcpnet")
+_active_site = importlib.import_module("perc.tope.data.active_site")
+_features = importlib.import_module("perc.tope.data.features")
+_dataset = importlib.import_module("perc.tope.data.dataset")
+_loader = importlib.import_module("perc.tope.data.loader")
 
 
 @pytest.fixture(autouse=True)
@@ -82,7 +59,7 @@ def _build_dataset(tmp_path, n=2):
 
 
 def _config_json():
-    cfg_mod = importlib.import_module("tope.data.config")
+    cfg_mod = importlib.import_module("perc.tope.data.config")
     return cfg_mod.PipelineConfig(output_format="json")
 
 

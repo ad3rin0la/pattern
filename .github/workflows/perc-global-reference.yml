@@ -3,13 +3,13 @@ on:
   push:
     branches: ['claude/pattern']
     paths:
-      - 'tope/quantum/perc/**'
+      - 'perc/**'
       - 'tests/test_perc_global_reference.py'
       - 'benchmarks/perc_quantum_manybody_data.py'
       - '.github/workflows/perc-global-reference.yml'
   pull_request:
     paths:
-      - 'tope/quantum/perc/**'
+      - 'perc/**'
       - 'tests/test_perc_global_reference.py'
       - 'benchmarks/perc_quantum_manybody_data.py'
       - '.github/workflows/perc-global-reference.yml'

@@ -8,8 +8,8 @@ import argparse,json
 from pathlib import Path
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc.counterpoise_reference import counterpoise_jets,block2_factory
-from tope.quantum.perc.periodic_reference import periodic_jet
+from perc.counterpoise_reference import counterpoise_jets,block2_factory
+from perc.periodic_reference import periodic_jet
 
 def main():
     from pyscf import lib

@@ -5,7 +5,7 @@ angstroms, energies eV and forces eV/angstrom.
 
 ```python
 import torch
-from tope.quantum.perc.water import water_model
+from perc.water import water_model
 
 model = water_model()
 z = torch.tensor([8, 1, 1])
@@ -39,7 +39,7 @@ limitations. Warm starts still reoptimize every displacement.
 Build the optional C++ backend for labels and verification.
 
 ```sh
-python -c 'from tope.quantum.perc.native.gaussian import build; build()'
+python -c 'from perc.native.gaussian import build; build()'
 PYTHONPATH=. python benchmarks/perc_water/labels.py > /tmp/water-replay.jsonl
 PYTHONPATH=. python benchmarks/perc_water/fit.py
 PYTHONPATH=. python benchmarks/perc_water/verify.py

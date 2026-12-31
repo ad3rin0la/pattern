@@ -2,8 +2,8 @@
 import numpy as np, torch, time, json, argparse, pathlib
 from scipy.sparse import csr_matrix,kron
 from scipy.sparse.linalg import expm_multiply
-from tope.quantum.perc.electron_nuclear import ProductTerm, TensorTrain, Controls, Observable, HBAR
-from tope.quantum.perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
+from perc.electron_nuclear import ProductTerm, TensorTrain, Controls, Observable, HBAR
+from perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
 from functools import reduce
 torch.set_num_threads(1)
 OMEGA=[.09357,.0740,.1273,.1568]

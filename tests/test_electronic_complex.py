@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from tope import _core
-from tope.quantum.electronic_complex import (
+from perc import _core
+from perc.quantum.electronic_complex import (
     AdaptiveElectronicReadout,
     ElectronicComplexConfig,
     ElectronicComplexEncoder,

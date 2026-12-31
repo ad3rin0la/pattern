@@ -2,11 +2,11 @@
 import numpy as np
 import pytest
 import torch
-from tope.quantum.perc import PERCSolver,AdaptiveComplex
-from tope.quantum.perc.solver import device_pairs,FragmentChart,fragment_resolution,topology_policy,solver_resolution
-from tope.quantum.perc.compression.operator_schmidt import spin_tree_from_complex
-from tope.quantum.perc.qmmm import native_qmmm_resolution
-from tope.quantum.perc.hierarchical_response import topology_response
+from perc import PERCSolver,AdaptiveComplex
+from perc.solver import device_pairs,FragmentChart,fragment_resolution,topology_policy,solver_resolution
+from perc.compression.operator_schmidt import spin_tree_from_complex
+from perc.qmmm import native_qmmm_resolution
+from perc.hierarchical_response import topology_response
 
 def test_native_fragment_dispatch():
     R=torch.tensor([[0.,0.,0.],[0.,0.,.74],[0.,0.,4.],[0.,0.,4.74]],dtype=torch.double)
@@ -54,10 +54,10 @@ def test_existing_policy_and_response():
     assert np.allclose(ans.action,fixed.action)
 
 def test_actual_native_schmidt_integration(tmp_path):
-    from tope.quantum.perc.compression.direct_integrals import IntegralColumns
-    from tope.quantum.perc.compression.weighted_complementary import GroupedWigner,build_weighted
-    from tope.quantum.perc.compression.operator_schmidt import adaptive_schmidt_search
-    from tope.quantum.perc.compression.benchmark_su2_dmrg import compact
+    from perc.compression.direct_integrals import IntegralColumns
+    from perc.compression.weighted_complementary import GroupedWigner,build_weighted
+    from perc.compression.operator_schmidt import adaptive_schmidt_search
+    from perc.compression.benchmark_su2_dmrg import compact
     n=3
     h=torch.diag(torch.tensor([-1.,0.,1.],dtype=torch.double))
     g=torch.zeros((n,)*4,dtype=torch.double)
@@ -75,7 +75,7 @@ def test_actual_native_schmidt_integration(tmp_path):
     assert len({x["selected_tree"] for x in records})==2
 
 def test_default_topology_and_fixed_reference():
-    from tope.quantum.perc import PERC,Coupling
+    from perc import PERC,Coupling
     c=PERC([10,20,30],[Coupling((10,30),1.)]).adaptive_support()
     assert (0,2) in c.active and (0,1) not in c.active
     solver=PERCSolver()

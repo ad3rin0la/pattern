@@ -1,6 +1,6 @@
 # PERC-EN: certified electron–nuclear dynamics
 
-The integrated source modules are `tope/quantum/perc/electron_nuclear.py` and `electron_nuclear_mpo.py`. They use the existing native PERC MPS and TT implementations. The historical TT/MPO and molecular README files retain the original standalone-package instructions and limitations; use the following commands for the repository layout.
+The integrated source modules are `perc/electron_nuclear.py` and `electron_nuclear_mpo.py`. They use the existing native PERC MPS and TT implementations. The historical TT/MPO and molecular README files retain the original standalone-package instructions and limitations; use the following commands for the repository layout.
 
 From the repository root, in an environment with Pattern, CPU PyTorch, NumPy and SciPy installed:
 

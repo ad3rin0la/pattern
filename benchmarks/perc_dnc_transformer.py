@@ -6,11 +6,11 @@ import json
 from time import perf_counter
 import numpy as np
 try:
-    from tope.quantum.perc.correlation_field import ChargeMPO,solve_correlation_field
-    from tope.quantum.perc.block_response import density_sources,transfer_sources
-    from tope.quantum.perc.dnc_transformer import DNCTransformer,GeneratorMemory
+    from perc.correlation_field import ChargeMPO,solve_correlation_field
+    from perc.block_response import density_sources,transfer_sources
+    from perc.dnc_transformer import DNCTransformer,GeneratorMemory
 except ModuleNotFoundError as exc:
-    if exc.name!="tope":raise
+    if exc.name!="perc":raise
     from correlation_field import ChargeMPO,solve_correlation_field
     from block_response import density_sources,transfer_sources
     from dnc_transformer import DNCTransformer,GeneratorMemory

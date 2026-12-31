@@ -1,5 +1,5 @@
-from tope.quantum.perc.many_body import ManyBody
-from tope.quantum.perc.spin_teacher import SpinTeacher
+from perc.many_body import ManyBody
+from perc.spin_teacher import SpinTeacher
 import json
 import torch
 

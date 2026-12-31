@@ -15,7 +15,7 @@ to m gamma, which in general differ from m.
 
 ```python
 import torch
-from tope.quantum.perc import gyro_sum, invariant_mass, project, spin_density
+from perc import gyro_sum, invariant_mass, project, spin_density
 
 v = torch.tensor([[.8, .1, 0.], [.2, .4, .3], [-.2, .1, .6]], dtype=torch.float64)
 m = v.new_tensor([.1, .25, 2.])

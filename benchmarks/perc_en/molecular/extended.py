@@ -4,8 +4,8 @@ This is not the full ab initio 24-mode quadratic Hamiltonian.
 """
 import numpy as np, scipy.sparse as sp, torch, time, json, pathlib,argparse,math
 from scipy.sparse.linalg import expm_multiply
-from tope.quantum.perc.electron_nuclear import ProductTerm, TensorTrain, Controls, Observable, HBAR
-from tope.quantum.perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
+from perc.electron_nuclear import ProductTerm, TensorTrain, Controls, Observable, HBAR
+from perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
 from pyrazine import dense
 W=np.array([.0936,.074,.1273,.1568,.1347,.3431,.1157,.3242]); G=np.array([[[0,.1825],[.1825,0]],[[-.0964,0],[0,.1194]],[[.047,0],[0,.2012]],[[.1594,0],[0,.0484]]]+[[[g,0],[0,-g]] for g in [.0308,.0782,.0261,.0717]])
 DELTA=.4617

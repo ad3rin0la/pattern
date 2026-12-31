@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from tope.quantum.perc.ab_initio.joint import *
+from perc.ab_initio.joint import *
 
 
 class JointTests(unittest.TestCase):

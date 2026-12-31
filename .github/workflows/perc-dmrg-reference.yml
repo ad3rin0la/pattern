@@ -4,7 +4,7 @@ on:
     branches: ['claude/pattern']
     paths:
       - '.github/workflows/perc-dmrg-reference.yml'
-      - 'tope/quantum/perc/counterpoise_reference.py'
+      - 'perc/counterpoise_reference.py'
       - 'benchmarks/data/perc_dmrg_reference_manifest.json'
   workflow_dispatch:
 jobs:

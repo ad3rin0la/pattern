@@ -6,12 +6,12 @@ import numpy as np
 from scipy.linalg import expm
 
 try:
-    from tope.quantum.perc.correlation_field import (
+    from perc.correlation_field import (
         ChargeMPO, ChargeMPS, solve_correlation_field, certify, current_field,
         one_rdm, expectation, CorrelationMemory, hubbard_step, hubbard_trajectory,
         round_charge_mpo, molecular_operator, mpo_expectation)
 except ModuleNotFoundError as exc:
-    if exc.name != "tope":raise
+    if exc.name != "perc":raise
     from correlation_field import (
         ChargeMPO, ChargeMPS, solve_correlation_field, certify, current_field,
         one_rdm, expectation, CorrelationMemory, hubbard_step, hubbard_trajectory,
@@ -176,9 +176,9 @@ def test_integral_stream_cap():
 
 def test_adaptive_operator_and_state():
     try:
-        from tope.quantum.perc.correlation_field import solve_adaptive_tensor_field
+        from perc.correlation_field import solve_adaptive_tensor_field
     except ModuleNotFoundError as exc:
-        if exc.name!="tope":raise
+        if exc.name!="perc":raise
         from correlation_field import solve_adaptive_tensor_field
     h,v,c=hydrogen_integrals()
     original=molecular_operator(h,v,constant=c)

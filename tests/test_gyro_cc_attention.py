@@ -1,53 +1,15 @@
 """Tests for the §3 gyro-CCANN attention block (GyroCCAttentionBlock).
-
-Loads ``cc_attention`` and its ``tope.topology`` dependencies by file path,
-registering lightweight package stubs in ``sys.modules`` so the intra-package
-imports resolve without triggering the (pre-existing, unrelated) breakage in
-the top-level ``tope`` package __init__.
 """
 
 from __future__ import annotations
-
-import importlib.util
-import sys
-import types
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _stub_pkg(name: str, path: Path) -> None:
-    if name in sys.modules:
-        return
-    mod = types.ModuleType(name)
-    mod.__path__ = [str(path)]  # mark as package
-    mod._gyro_test_stub = True  # tagged so conftest can purge it (test isolation)
-    sys.modules[name] = mod
-
-
-def _load(name: str, path: Path):
-    if name in sys.modules and getattr(sys.modules[name], "__file__", None):
-        return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, str(path))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-# Stub the packages, then load the real sibling modules under their dotted names
-# so `from tope.topology.gyro_memory import ...` inside cc_attention resolves.
-_stub_pkg("tope", _REPO_ROOT / "tope")
-_stub_pkg("tope.topology", _REPO_ROOT / "tope" / "topology")
-_stub_pkg("tope.models", _REPO_ROOT / "tope" / "models")
-gm = _load("tope.topology.gyro_memory", _REPO_ROOT / "tope" / "topology" / "gyro_memory.py")
-_load("tope.topology.g_structure", _REPO_ROOT / "tope" / "topology" / "g_structure.py")
-cca = _load("tope.models.cc_attention", _REPO_ROOT / "tope" / "models" / "cc_attention.py")
+from perc.tope.topology import gyro_memory as gm
+from perc.tope.models import cc_attention as cca
 
 
 @pytest.fixture(autouse=True)

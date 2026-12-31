@@ -93,7 +93,7 @@ DMRG-SCF/NEVPT2 jobs failed and are not substituted with FCI.
 ## Example
 
 ```python
-from tope.quantum.perc import (
+from perc import (
     GlobalComplex, HierarchicalObservablePERC, RHFBaseline, PERCSolver,
     physical_cartesian_response
 )

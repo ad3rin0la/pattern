@@ -3,13 +3,13 @@ on:
   push:
     branches: ['claude/pattern']
     paths:
-      - 'tope/quantum/perc/**'
+      - 'perc/**'
       - 'tests/test_perc_multimodal.py'
       - 'benchmarks/perc_multimodal_benchmark.py'
       - '.github/workflows/perc-multimodal.yml'
   pull_request:
     paths:
-      - 'tope/quantum/perc/**'
+      - 'perc/**'
       - 'tests/test_perc_multimodal.py'
       - 'benchmarks/perc_multimodal_benchmark.py'
       - '.github/workflows/perc-multimodal.yml'

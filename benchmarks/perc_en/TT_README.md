@@ -1,7 +1,7 @@
 # PERC-EN joint electronic–nuclear tensor trains
 
 ## Scope
-This is an additive source patch for Pattern, not a full checkout or an upstream commit. Copy `tope/quantum/perc/electron_nuclear.py` into the matching package directory. `tests/validate.py` is a standalone benchmark driver. `validation_snapshot/` is an isolated import tree used to test against the exact native PERC sources retrieved from `ad3rin0la/pattern`, default branch `claude/pattern`:
+This is an additive source patch for Pattern, not a full checkout or an upstream commit. Copy `perc/electron_nuclear.py` into the matching package directory. `tests/validate.py` is a standalone benchmark driver. `validation_snapshot/` is an isolated import tree used to test against the exact native PERC sources retrieved from `ad3rin0la/pattern`, default branch `claude/pattern`:
 
 - `mps_solver.py`: Git blob `e2dee0dcfa5b4e0a16c66ad08b09195a09e3d134`
 - `compression/tensor_train.py`: Git blob `a057369413539e6fddf29f136bf7c9cc8078da5b`

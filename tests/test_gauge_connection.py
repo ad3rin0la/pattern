@@ -4,7 +4,7 @@ import math
 import pytest
 import torch
 
-from tope.quantum.gauge_connection import (
+from perc.quantum.gauge_connection import (
     GaugeDiagnostics,
     GaugeTier,
     GaugeTriggerPolicy,

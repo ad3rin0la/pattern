@@ -1,8 +1,8 @@
 """Regression tests for substrate-specific observations and domain cells."""
 
-from tope.data.kinetics_client import KineticEntry, KineticsAggregator
-from tope.topology.whole_protein_pcc import DomainAnnotation, _build_domain_cells
-from tope.models.multi_scale_graph import MultiScaleProteinGraph
+from perc.tope.data.kinetics_client import KineticEntry, KineticsAggregator
+from perc.tope.topology.whole_protein_pcc import DomainAnnotation, _build_domain_cells
+from perc.tope.models.multi_scale_graph import MultiScaleProteinGraph
 
 
 def _entry(substrate, value, *, ph=7.0, temperature=30.0):

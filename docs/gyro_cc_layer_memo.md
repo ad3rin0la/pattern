@@ -95,18 +95,18 @@ to confirm HSH-in-K composes coherently with gyro-R should be done before mergin
 
 | File | Lines | Purpose |
 |---|---|---|
-| `tope/topology/gyro_memory.py` | ~280 | §4 closed-form gyration + Möbius primitives + gyrobary + gyrodistance |
-| `tope/topology/tangent_sheaf.py` | ~260 | §5 `L_r = δ_r^* δ_r` over `F = K·R` restriction maps, γ^{2d} measure |
-| `tope/models/gyro_cc_attention.py` | ~250 | §3 `GyroAdjointAttentionBlock` with anisotropic logit + gyration frame correction + Ferreira Jacobian |
+| `perc/tope/topology/gyro_memory.py` | ~280 | §4 closed-form gyration + Möbius primitives + gyrobary + gyrodistance |
+| `perc/tope/topology/tangent_sheaf.py` | ~260 | §5 `L_r = δ_r^* δ_r` over `F = K·R` restriction maps, γ^{2d} measure |
+| `perc/tope/models/gyro_cc_attention.py` | ~250 | §3 `GyroAdjointAttentionBlock` with anisotropic logit + gyration frame correction + Ferreira Jacobian |
 | `tests/test_gyro_cc_layer.py` | ~350 | Property tests across all three |
 | `docs/gyro_cc_layer_memo.md` | this file | Decision context |
 
 **Files NOT touched (would be touched under Option A or B):**
 
-- `tope/topology/phonon_topology.py` — has the HSH integration plus pre-existing unstaged TLS/Hirshfeld work
-- `tope/models/cc_attention.py` — has pre-existing unstaged work
-- `tope/models/cross_attention.py`, `cross_attention_improved.py` — likewise
-- `tope/topology/ttn_persistent_homology.py` — likewise
+- `perc/tope/topology/phonon_topology.py` — has the HSH integration plus pre-existing unstaged TLS/Hirshfeld work
+- `perc/tope/models/cc_attention.py` — has pre-existing unstaged work
+- `perc/tope/models/cross_attention.py`, `cross_attention_improved.py` — likewise
+- `perc/tope/topology/ttn_persistent_homology.py` — likewise
 
 ## Action items for whoever picks this up
 

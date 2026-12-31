@@ -1,13 +1,13 @@
 import math
 import torch
-from tope.quantum.perc.hyperspherical import (
+from perc.hyperspherical import (
     jacobi_coordinates,jacobi_rotation,balanced,harmonic_labels,
     harmonic_dimension,evaluate,recouple,invariant_stalk,compress_split,
     angular_operator,casimir)
-from tope.quantum.perc.hyperspherical_embedding import (
+from perc.hyperspherical_embedding import (
     spectral_parameters,chart_features,connected_correction,align_subspace,
     cusp_log_factor)
-from tope.quantum.perc.hyperspherical_channels import (
+from perc.hyperspherical_channels import (
     rotation_generators,antisymmetrize,complement_basis,feshbach,radial_hamiltonian)
 
 D=torch.double
@@ -60,9 +60,9 @@ def test_invariant_stalk_and_force():
     assert torch.allclose(g[0,1],fd,atol=1e-7,rtol=1e-5)
 
 def test_sheaf_bridge_and_compatibility():
-    from tope.quantum.perc.adaptive_complex import AdaptiveComplex
-    from tope.quantum.perc.topology_refinement import Representation
-    from tope.quantum.perc.hierarchical_incidence import EnergeticSheafModel,TransferableSheafCoupling
+    from perc.adaptive_complex import AdaptiveComplex
+    from perc.topology_refinement import Representation
+    from perc.hierarchical_incidence import EnergeticSheafModel,TransferableSheafCoupling
     torch.manual_seed(1)
     r=geometry().requires_grad_();m=torch.ones(3,dtype=D)
     rep=Representation(AdaptiveComplex.build(3,[(0,1,2)]),3,2,0,"float64","dmrg")
@@ -114,9 +114,9 @@ def test_cusp_antisymmetry_and_radial():
 
 
 def test_joint_angular_search_and_transition_force():
-    from tope.quantum.perc.adaptive_complex import AdaptiveComplex
-    from tope.quantum.perc.topology_refinement import Representation
-    from tope.quantum.perc.hyperspherical_embedding import (
+    from perc.adaptive_complex import AdaptiveComplex
+    from perc.topology_refinement import Representation
+    from perc.hyperspherical_embedding import (
         SpectralCandidate,select_spectral_candidates,blend_spectral_energies,smooth_gate)
     rep=Representation(AdaptiveComplex.build(3,[(0,1,2)]),3,2,0,"float64","dmrg")
     cells=sorted(rep.complex.closure)

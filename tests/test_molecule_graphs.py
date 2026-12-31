@@ -4,15 +4,11 @@ attention → kinetics/selectivity heads.
 Covers the dependency-free SMILES parser, the loader emitting + collating
 molecule graphs, SMILES persistence in the dataset, and a full ToPEModel
 training step with cross-attention enabled so the kinetics head trains.
-
-Loaded by file path with package stubs (see conftest.py for isolation).
 """
 
 from __future__ import annotations
 
 import importlib
-import sys
-import types
 from pathlib import Path
 
 import numpy as np
@@ -20,38 +16,16 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _stub_pkg(name: str, path: Path) -> None:
-    if name not in sys.modules:
-        mod = types.ModuleType(name)
-        mod.__path__ = [str(path)]
-        mod._gyro_test_stub = True
-        sys.modules[name] = mod
-
-
-for _n, _p in [
-    ("tope", _REPO_ROOT / "tope"),
-    ("tope.topology", _REPO_ROOT / "tope" / "topology"),
-    ("tope.models", _REPO_ROOT / "tope" / "models"),
-    ("tope.data", _REPO_ROOT / "tope" / "data"),
-    ("tope.training", _REPO_ROOT / "tope" / "training"),
-]:
-    _stub_pkg(_n, _p)
-for _dep in ["tope.topology.gyro_memory", "tope.topology.g_structure",
-             "tope.models.cc_attention"]:
-    importlib.import_module(_dep)
-_mol = importlib.import_module("tope.data.molecule")
-_active_site = importlib.import_module("tope.data.active_site")
-_features = importlib.import_module("tope.data.features")
-_dataset = importlib.import_module("tope.data.dataset")
-_kinetics = importlib.import_module("tope.data.kinetics_client")
-_loader = importlib.import_module("tope.data.loader")
-_config = importlib.import_module("tope.data.config")
-_labels = importlib.import_module("tope.training.labels")
-_losses = importlib.import_module("tope.training.losses")
-_tope_model = importlib.import_module("tope.models.tope_model")
+_mol = importlib.import_module("perc.tope.data.molecule")
+_active_site = importlib.import_module("perc.tope.data.active_site")
+_features = importlib.import_module("perc.tope.data.features")
+_dataset = importlib.import_module("perc.tope.data.dataset")
+_kinetics = importlib.import_module("perc.tope.data.kinetics_client")
+_loader = importlib.import_module("perc.tope.data.loader")
+_config = importlib.import_module("perc.tope.data.config")
+_labels = importlib.import_module("perc.tope.training.labels")
+_losses = importlib.import_module("perc.tope.training.losses")
+_tope_model = importlib.import_module("perc.tope.models.tope_model")
 
 
 @pytest.fixture(autouse=True)

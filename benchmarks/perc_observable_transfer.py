@@ -11,8 +11,8 @@ from perc_cpu import isolate
 isolate()
 import numpy as np
 import torch
-from tope.quantum.perc.global_cumulants import connected_cumulant
-from tope.quantum.perc.observable_training import train_observables
+from perc.global_cumulants import connected_cumulant
+from perc.observable_training import train_observables
 
 HA=27.211386245988
 FIELD=.02

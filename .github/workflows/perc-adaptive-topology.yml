@@ -3,7 +3,7 @@ on:
   push:
     branches: ['claude/pattern']
     paths:
-      - 'tope/quantum/perc/**'
+      - 'perc/**'
       - 'tests/test_perc_adaptive_topology.py'
       - 'tests/test_perc_topology_solver.py'
       - 'tests/test_perc_topology_development.py'
@@ -32,7 +32,7 @@ on:
       - '.github/workflows/perc-adaptive-topology.yml'
   pull_request:
     paths:
-      - 'tope/quantum/perc/**'
+      - 'perc/**'
       - 'tests/test_perc_adaptive_topology.py'
       - 'benchmarks/perc_adaptive_topology.py'
       - 'benchmarks/perc_topology_performance.py'

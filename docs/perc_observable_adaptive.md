@@ -102,7 +102,7 @@ accuracy claim. Latest hybrid TT implementation is a subsequent revision.
 ## Use
 
 ```python
-from tope.quantum.perc import ObservablePERC, PERCSolver, load_observable_checkpoint
+from perc import ObservablePERC, PERCSolver, load_observable_checkpoint
 
 model = ObservablePERC(
     contexts=("fci-sto3g-isolated-H",),

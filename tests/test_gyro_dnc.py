@@ -1,34 +1,16 @@
-"""Phase-5G Gyro-DNC checks (tope.quantum.gyro_dnc).
+"""Phase-5G Gyro-DNC checks (perc.quantum.gyro_dnc).
 
 The eight self-checks shipped with the module, plus gradient flow, as pytest
-cases.  Loaded by file path to avoid the (environmental) torch_scatter import
-that the top-level ``tope`` package pulls in.
+cases.
 """
 
-import importlib.util
 import math
-import sys
-from pathlib import Path
 
 import pytest
 
 torch = pytest.importorskip("torch")
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-_GD_PATH = _REPO_ROOT / "tope" / "quantum" / "gyro_dnc.py"
-
-
-def _load():
-    if "gyro_dnc" in sys.modules:
-        return sys.modules["gyro_dnc"]
-    spec = importlib.util.spec_from_file_location("gyro_dnc", str(_GD_PATH))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["gyro_dnc"] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-gd = _load()
+from perc.quantum import gyro_dnc as gd
 
 
 @pytest.fixture(autouse=True)

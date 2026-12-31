@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
-from tope.engineering import (
+from perc.tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
+from perc.tope.engineering import (
     AttributionScorer,
     BeamSearch,
     EngineConfig,
@@ -127,7 +127,7 @@ def test_tope_model_scorer_with_user_callable():
 
     def fake_model(site_arg):
         # "Bigger residues are better": sum of residue volumes.
-        from tope.data.config import RESIDUE_PROPERTIES
+        from perc.tope.data.config import RESIDUE_PROPERTIES
         score = sum(
             RESIDUE_PROPERTIES.get(r.residue_name, {}).get("residue_volume", 0.0)
             for r in site_arg.residues
@@ -143,7 +143,7 @@ def test_tope_model_scorer_with_user_callable():
 
 def test_thermal_composite_scorer_factors():
     """ThermalCompositeScorer cleanly decomposes into f_folded · Arrhenius · γ."""
-    from tope.engineering import (
+    from perc.tope.engineering import (
         ThermalCompositeScorer, BoltzmannFoldedFraction, ConstantEa,
         ConstantCooperativity, R_KCAL,
     )
@@ -177,7 +177,7 @@ def test_thermal_composite_scorer_factors():
 
 def test_thermal_composite_kcat_curve():
     """kcat_curve sweeps T and returns one entry per temperature."""
-    from tope.engineering import ThermalCompositeScorer
+    from perc.tope.engineering import ThermalCompositeScorer
     site = _make_site()
     scorer = ThermalCompositeScorer()
     curve = scorer.kcat_curve(site, [Mutation("A", 240, "ALA")],
@@ -190,7 +190,7 @@ def test_thermal_composite_kcat_curve():
 
 def test_thermal_composite_in_engine():
     """ThermalCompositeScorer plugs into EngineeringEngine like any scorer."""
-    from tope.engineering import ThermalCompositeScorer
+    from perc.tope.engineering import ThermalCompositeScorer
     site = _make_site()
     engine = EngineeringEngine(
         scorer=ThermalCompositeScorer(T=310.0),

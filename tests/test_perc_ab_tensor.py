@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from tope.quantum.perc.ab_initio.tensor import *
+from perc.ab_initio.tensor import *
 
 
 class Tests(unittest.TestCase):

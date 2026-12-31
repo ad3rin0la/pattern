@@ -1,10 +1,10 @@
 import pytest
 import torch
 
-from tope.quantum.perc.execution import Execution, available_devices
-from tope.quantum.perc.mps_solver import ProductTerm, two_site_dmrg
-from tope.quantum.perc.resident import ProductPlan, GraphCache, audited_weighted_product
-from tope.quantum.perc.resident_md import ResidentVerlet, RHFProvider
+from perc.execution import Execution, available_devices
+from perc.mps_solver import ProductTerm, two_site_dmrg
+from perc.resident import ProductPlan, GraphCache, audited_weighted_product
+from perc.resident_md import ResidentVerlet, RHFProvider
 
 
 @pytest.fixture(params=["cpu", "cuda"])
@@ -87,8 +87,8 @@ def test_resident_rhf_md(run):
 
 
 def test_resident_correlated_tree(run):
-    from tope.quantum.perc.resident_md import TreeProvider
-    from tope.quantum.perc.gradients import device_tree_forces
+    from perc.resident_md import TreeProvider
+    from perc.gradients import device_tree_forces
     provider = TreeProvider([1,1],run)
     r = run.tensor(torch.tensor([[0.,0.,0.],[0.,0.,1.4]], dtype=torch.double))
     e, force, state = provider(r,None)
@@ -106,7 +106,7 @@ def test_resident_correlated_tree(run):
 
 
 def test_compiled_complementary_blocks(run):
-    from tope.quantum.perc.resident import ReducedPlan
+    from perc.resident import ReducedPlan
     blocks = {i: run.tensor(torch.arange(12,dtype=torch.double).reshape(3,2,2)+i)
               for i in range(4)}
     weights = run.tensor(torch.tensor([.5,-1.,2.],dtype=torch.double))
@@ -120,7 +120,7 @@ def test_compiled_complementary_blocks(run):
 
 
 def test_staged_transfer_and_local_matrix(run):
-    from tope.quantum.perc.compression.transfer_kernels import transfer, product_local_matrix
+    from perc.compression.transfer_kernels import transfer, product_local_matrix
     rng = torch.Generator().manual_seed(21)
     def rnd(*shape):
         return run.tensor(torch.randn(*shape,generator=rng,dtype=torch.double))
@@ -137,7 +137,7 @@ def test_staged_transfer_and_local_matrix(run):
 
 
 def test_static_ritz_rank_deficient(run):
-    from tope.quantum.perc.compression.transfer_kernels import static_ritz
+    from perc.compression.transfer_kernels import static_ritz
     m=run.tensor(torch.diag(torch.tensor([1.,.1,0.],dtype=torch.double)))
     h=run.tensor(torch.diag(torch.tensor([2.,.1,-100.],dtype=torch.double)))
     old=m.new_tensor([1.,0.,0.])
@@ -152,7 +152,7 @@ def test_static_ritz_rank_deficient(run):
 
 
 def test_bounded_precision(run):
-    from tope.quantum.perc.resident import bounded_weighted_product
+    from perc.resident import bounded_weighted_product
     a=run.tensor(torch.tensor([[1.,2.],[3.,4.]],dtype=torch.double))
     w=a.new_tensor([.1,.2])
     ref=(a.T*w)@a
@@ -167,9 +167,9 @@ def test_bounded_precision(run):
 
 
 def test_graph_and_deferred_production_sweep(run):
-    from tope.quantum.perc.compression.spin_tree import balanced, spin_site
-    from tope.quantum.perc.compression.su2_dmrg import SU2TreeDMRG
-    from tope.quantum.perc.compression.reduced_benchmark_helpers import spin_pair,dense
+    from perc.compression.spin_tree import balanced, spin_site
+    from perc.compression.su2_dmrg import SU2TreeDMRG
+    from perc.compression.reduced_benchmark_helpers import spin_pair,dense
     terms=sum((spin_pair(4,i,i+1) for i in range(3)),[])
     ref=torch.linalg.eigvalsh(dense(terms))[0]
     optimized=Execution(run.device.type,cuda_graphs=True,deferred_audit=True)
@@ -182,7 +182,7 @@ def test_graph_and_deferred_production_sweep(run):
 
 
 def test_resident_hamiltonian_messages_reused(run):
-    from tope.quantum.perc.resident_md import TreeProvider
+    from perc.resident_md import TreeProvider
     provider=TreeProvider([1,1],run)
     r=run.tensor(torch.tensor([[0.,0.,0.],[0.,0.,1.4]],dtype=torch.double))
     e,f,state=provider(r,None)

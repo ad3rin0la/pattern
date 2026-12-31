@@ -1,6 +1,6 @@
 import torch
 import pytest
-from tope.quantum.perc.compression.geometric import compress_geometric, mean_width
+from perc.compression.geometric import compress_geometric, mean_width
 
 def test_width():
     assert mean_width([[0.,0.],[3.,4.]])==5

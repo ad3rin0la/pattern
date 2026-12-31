@@ -4,7 +4,7 @@ This extends the Stokes framework into an actual variational electronic
 calculation and electronic time propagation. The native public entry points
 are `PERCSolver.solve_electronic_field`, `solve_molecular_field`, and
 `evolve_electronic_field`. The CPU reference kernel is in
-`tope.quantum.perc.correlation_field`. The orbital path is the computational
+`perc.correlation_field`. The orbital path is the computational
 complex; orbital order is supplied by the caller, not optimized yet.
 
 ## Representation and protected information
@@ -147,7 +147,7 @@ complementary operators remain the next production integration target.
 ## Public API examples
 
 ```python
-from tope.quantum.perc import PERCSolver, ChargeMPO, CorrelationMemory
+from perc import PERCSolver, ChargeMPO, CorrelationMemory
 solver=PERCSolver()
 h=ChargeMPO.hubbard(8,hopping=[1,0,1,0,1,0,1],interaction=4)
 memory=CorrelationMemory()

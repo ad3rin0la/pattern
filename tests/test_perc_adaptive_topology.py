@@ -2,7 +2,7 @@ import math
 import numpy as np
 import pytest
 import torch
-from tope.quantum.perc.adaptive_topology import *
+from perc.adaptive_topology import *
 
 def test_discovery_closure_and_persistence():
     cells=connected_candidates(4,[(0,1),(1,2)],max_order=3,seeds=[(0,3)])

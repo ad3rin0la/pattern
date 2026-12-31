@@ -14,14 +14,14 @@ Three things to verify:
 import numpy as np
 import pytest
 
-from tope.data.bfactor import (
+from perc.tope.data.bfactor import (
     BFactorDataset,
     BFactorFilter,
     BFactorRecord,
     build_dataset,
     stratified_split,
 )
-from tope.dynamics.calibration import (
+from perc.tope.dynamics.calibration import (
     B_PREFACTOR,
     KB_KCAL,
     compute_spectrum,

@@ -1,8 +1,8 @@
 import math
 import torch
 import pytest
-from tope.quantum.perc.compression.variational_resources import *
-from tope.quantum.perc.compression.observable_resources import product_observable, _expect
+from perc.compression.variational_resources import *
+from perc.compression.observable_resources import product_observable, _expect
 D=torch.float64
 I=torch.eye(2,dtype=D); Z=torch.diag(torch.tensor([1.,-1.],dtype=D)); X=torch.tensor([[0.,1.],[1.,0.]],dtype=D)
 def op(a,b):return (a[None,None],b[None,None])

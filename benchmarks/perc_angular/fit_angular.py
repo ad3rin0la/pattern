@@ -1,6 +1,6 @@
 import json
 import torch
-from tope.quantum.perc.angular import AngularCCANN
+from perc.angular import AngularCCANN
 
 
 def train(rows,seed):

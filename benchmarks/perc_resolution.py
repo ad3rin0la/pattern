@@ -35,9 +35,9 @@ def main():
     import torch
     torch.set_num_threads(args.threads)
     torch.manual_seed(args.seed)
-    from tope.quantum.perc.native.gaussian import build
-    from tope.quantum.perc.compression.manybody_reference import fragment_expansion,native_rhf_subset
-    from tope.quantum.perc.compression.learned_resolution import (
+    from perc.native.gaussian import build
+    from perc.compression.manybody_reference import fragment_expansion,native_rhf_subset
+    from perc.compression.learned_resolution import (
         ResolutionCCANN,ResolutionRecord,normalized_errors,score_loss,empirical_margin,
         evaluate_records,adaptive_prediction,
     )

@@ -1,12 +1,12 @@
 import math
 import itertools
 import torch
-from tope.quantum.perc.periodic_manybody import periodic_image_energy,torus_spread
-from tope.quantum.perc.general_manybody_tensor import fit_tensor,refine_tensor,sparse_exact_contract
-from tope.quantum.perc.global_complex import GlobalComplex
-from tope.quantum.perc.global_manybody import global_channels,dense_global_channels
-from tope.quantum.perc.multifidelity_potential import MultimodalPERC
-from tope.quantum.perc.fragment_learning import FragmentManyBody
+from perc.periodic_manybody import periodic_image_energy,torus_spread
+from perc.general_manybody_tensor import fit_tensor,refine_tensor,sparse_exact_contract
+from perc.global_complex import GlobalComplex
+from perc.global_manybody import global_channels,dense_global_channels
+from perc.multifidelity_potential import MultimodalPERC
+from perc.fragment_learning import FragmentManyBody
 
 def test_repeated_periodic_images():
     R=torch.zeros(1,3,dtype=torch.double,requires_grad=True)
@@ -62,7 +62,7 @@ def test_fragment_coefficient_forces():
 
 
 def test_general_tensor_chart_conservative_override():
-    from tope.quantum.perc.general_manybody_tensor import GeneralTensorEnergy
+    from perc.general_manybody_tensor import GeneralTensorEnergy
     R=torch.tensor([[0.,0.,0.],[1.,0.,0.],[2.,0.,0.]],dtype=torch.double,requires_grad=True)
     def provider(x):
         v=1+(x-x.mean(0)).square().sum(-1)

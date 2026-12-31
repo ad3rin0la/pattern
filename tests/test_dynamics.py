@@ -1,10 +1,10 @@
-"""Smoke + validation tests for tope.dynamics."""
+"""Smoke + validation tests for perc.tope.dynamics."""
 
 import numpy as np
 import pytest
 
-from tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
-from tope.dynamics import (
+from perc.tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
+from perc.tope.dynamics import (
     DeltaGDaggerStub,
     DeltaGUnfoldStub,
     FreeEnergyConfig,
@@ -159,7 +159,7 @@ def test_delta_g_dagger_stub_constant():
 def test_stubs_plug_into_thermal_composite_scorer():
     """The whole point: DeltaGUnfoldStub/DeltaGDaggerStub fit the
     ThermalCompositeScorer callable contracts without adapters."""
-    from tope.engineering import (
+    from perc.tope.engineering import (
         BoltzmannFoldedFraction, ThermalCompositeScorer, Mutation,
     )
 

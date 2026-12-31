@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 import torch
 from scipy import sparse
-from tope.quantum.perc import (PERC,Coupling,AdaptiveComplex,ChainComplex,CellMetric,HodgeOperator,
+from perc import (PERC,Coupling,AdaptiveComplex,ChainComplex,CellMetric,HodgeOperator,
     generalized_incidence,incidence_gram,chain_defect,CellularSheaf,chain_reduce,chain_map_defect,
     DeviceHodge,PERCSolver,Representation,select_representation)
 

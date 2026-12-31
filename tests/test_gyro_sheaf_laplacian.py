@@ -9,39 +9,10 @@ holonomy FrustIndex).
 
 from __future__ import annotations
 
-import importlib.util
-import sys
-import types
-from pathlib import Path
-
 import numpy as np
 import pytest
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _stub_pkg(name: str, path: Path) -> None:
-    if name not in sys.modules:
-        mod = types.ModuleType(name)
-        mod.__path__ = [str(path)]
-        mod._gyro_test_stub = True  # tagged so conftest can purge it (test isolation)
-        sys.modules[name] = mod
-
-
-def _load(name: str, path: Path):
-    if name in sys.modules and getattr(sys.modules[name], "__file__", None):
-        return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, str(path))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-_stub_pkg("tope", _REPO_ROOT / "tope")
-_stub_pkg("tope.topology", _REPO_ROOT / "tope" / "topology")
-gm = _load("tope.topology.gyro_memory", _REPO_ROOT / "tope" / "topology" / "gyro_memory.py")
-pt = _load("tope.topology.phonon_topology", _REPO_ROOT / "tope" / "topology" / "phonon_topology.py")
+from perc.tope.topology import gyro_memory as gm, phonon_topology as pt
 
 
 def _triangle_pcc():

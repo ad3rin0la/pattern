@@ -42,7 +42,7 @@ def run(path,*,format="xyz",cutoff=2.5,all_atoms=False,perc=True,max_edges=20000
     if perc:
         from perc_cpu import isolate
         isolate()
-        from tope.quantum.perc import ChainComplex,PERCSolver
+        from perc import ChainComplex,PERCSolver
     out=[]
     for f,(symbols,R) in enumerate(frames):
         if R.shape!=(len(symbols),3) or not np.isfinite(R).all():raise ValueError("invalid coordinates")

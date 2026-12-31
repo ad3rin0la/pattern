@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [claude/pattern, codex/perc-stokes-spacetime]
     paths:
-      - 'tope/quantum/perc/**'
+      - 'perc/**'
       - 'tests/test_perc_*'
       - 'benchmarks/perc_physical_instruction*'
       - 'benchmarks/perc_fcidump_df.py'
@@ -16,14 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      PYTHONPATH: tope/quantum/perc
+      PYTHONPATH: .
       OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install numpy scipy sympy
+      - run: python -m pip install "numpy<2" scipy sympy opt-einsum networkx
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python tests/test_perc_physical_instruction.py
       - run: python tests/test_perc_fcidump_df.py

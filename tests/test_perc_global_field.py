@@ -2,15 +2,15 @@ import numpy as np
 import pytest
 import torch
 
-from tope.quantum.perc.global_field import (
+from perc.global_field import (
     CollectiveDensity, CompressionBudget, FactorizedField, GlobalCCANN,
     GlobalFieldEngine, OperatorMemory, THCDensity, spectral_grid,
 )
-from tope.quantum.perc.complex import ChainComplex, MatrixFreeHodge
-from tope.quantum.perc.global_complex import GlobalComplex
-from tope.quantum.perc.global_tensor_operators import HierarchicalOperator
-from tope.quantum.perc.mlip import PERCCCANN, PERCEN, PERCMLIP
-from tope.quantum.perc.electronic import rhf
+from perc.complex import ChainComplex, MatrixFreeHodge
+from perc.global_complex import GlobalComplex
+from perc.global_tensor_operators import HierarchicalOperator
+from perc.mlip import PERCCCANN, PERCEN, PERCMLIP
+from perc.electronic import rhf
 
 
 def test_df_thc_rhf():
@@ -127,8 +127,8 @@ def test_native_fixed_chart_energies_and_forces(tmp_path):
     import shutil
     if shutil.which("c++") is None:
         pytest.skip("optional native C++ build unavailable")
-    from tope.quantum.perc.native.gaussian import build
-    from tope.quantum.perc.integrals import molecular_integrals, BOHR_PER_ANGSTROM
+    from perc.native.gaussian import build
+    from perc.integrals import molecular_integrals, BOHR_PER_ANGSTROM
     library = build(output=tmp_path / "gaussian.so")
     z = torch.tensor([1,1])
     r = torch.tensor([[0.,0.,0.],[.74,0.,0.]],dtype=torch.double)

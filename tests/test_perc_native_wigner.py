@@ -1,14 +1,14 @@
 import math
 import pytest
 import torch
-from tope.quantum.perc.compression.native_wigner import NativeWigner,build_wigner,NativeSU2,NativeEnvironment
-from tope.quantum.perc.compression.compiled_wigner import CompiledSU2
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns,pivoted_columns,FactorHamiltonian
-from tope.quantum.perc.compression.recursive_hamiltonian import RecursiveHamiltonian,native_integral_dmrg,channel_bound
-from tope.quantum.perc.compression.active_space import project_active_space
-from tope.quantum.perc.compression.global_response import global_field_response,cross_overlap
-from tope.quantum.perc.compression.spin_tree import spin_site,orbital_site,chain,balanced
-from tope.quantum.perc.compression.reduced_benchmark_helpers import spin_pair,hubbard,dense,dense_mpo
+from perc.compression.native_wigner import NativeWigner,build_wigner,NativeSU2,NativeEnvironment
+from perc.compression.compiled_wigner import CompiledSU2
+from perc.compression.direct_integrals import IntegralColumns,pivoted_columns,FactorHamiltonian
+from perc.compression.recursive_hamiltonian import RecursiveHamiltonian,native_integral_dmrg,channel_bound
+from perc.compression.active_space import project_active_space
+from perc.compression.global_response import global_field_response,cross_overlap
+from perc.compression.spin_tree import spin_site,orbital_site,chain,balanced
+from perc.compression.reduced_benchmark_helpers import spin_pair,hubbard,dense,dense_mpo
 D=torch.float64
 
 @pytest.fixture(scope='session')
@@ -48,7 +48,7 @@ def test_global_response(kernel):
     assert abs(r.overlap(s)-r.norm*s.norm)<1e-7
 
 def test_joint_screening(kernel):
-    from tope.quantum.perc.compression.recursive_hamiltonian import joint_native_search
+    from perc.compression.recursive_hamiltonian import joint_native_search
     h=torch.tensor([[0.,-1.],[-1.,0.]],dtype=D);g=torch.zeros((2,)*4,dtype=D);g[0,0,0,0]=4;g[1,1,1,1]=.001
     s=IntegralColumns.dense(h,g)
     r=joint_native_search(s,[[0.],[1.]],target=(2,0,0),native_kernel=kernel,budgets=(.0011,),energy_tol=.002,cap=2,compression_caps=(),candidate_trees=[(0,1)],sweeps=3,rotation_budget=0,two_node_budget=0)
@@ -62,7 +62,7 @@ def test_implicit_two_node(kernel):
     assert abs(z.expectation(h)+1.6160254037844386)<1e-9 and report['avoided_identity_elements']>0 and report['accepted']
 
 def test_recursive_global_response(kernel):
-    from tope.quantum.perc.compression.direct_integrals import one_body_channels
+    from perc.compression.direct_integrals import one_body_channels
     h=torch.tensor([[0.,-1.],[-1.,0.]],dtype=D);g=torch.zeros((2,)*4,dtype=D);g[0,0,0,0]=g[1,1,1,1]=4
     H=RecursiveHamiltonian(pivoted_columns(IntegralColumns.dense(h,g)),2);v=one_body_channels(torch.diag(torch.tensor([1.,-1.],dtype=D)))
     m=NativeSU2([orbital_site()]*2,(0,1),(2,0,0),2,native_kernel=kernel);m.sweep(H,3)
