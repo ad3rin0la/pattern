@@ -1,22 +1,13 @@
 """Exercise the PERC modules independently of optional graph dependencies."""
-from pathlib import Path
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import torch
 
-root = Path(__file__).resolve().parents[1] / 'tope' / 'quantum'
-for name, path in [('_density_q', root), ('_density_q.perc', root/'perc'),
-                   ('_density_q.perc.compression', root/'perc'/'compression')]:
-    package = ModuleType(name)
-    package.__path__ = [str(path)]
-    sys.modules[name] = package
-
-from _density_q.perc.electronic_density import electronic_density, TensorTrain
-from _density_q.perc.electron_nuclear_ccann import CCANNFeedback
-from _density_q.perc.reference_discovery import ReferenceDiscovery
+from perc.electronic_density import electronic_density, TensorTrain
+from perc.electron_nuclear_ccann import CCANNFeedback
+from perc.reference_discovery import ReferenceDiscovery
 
 
 def ket(bits, scale=1):
@@ -80,7 +71,7 @@ def test_invalid_chart_and_zero_state():
 @pytest.mark.parametrize('phase', [1., 1j])
 @pytest.mark.parametrize('probes', [(), ((0, 1), (0, 1, 2, 3))])
 def test_phase_routing_without_dense_exports(monkeypatch, phase, probes):
-    from _density_q.perc.electronic_density import ElectronicDensity
+    from perc.electronic_density import ElectronicDensity
 
     def forbidden(*args):
         raise AssertionError('unexpected dense export or pair sweep')
@@ -139,7 +130,7 @@ def test_coherent_projection_matches_dense(monkeypatch):
 
 
 def test_electronic_swap_traces_nuclear_modes():
-    from _density_q.perc.electronic_density import electronic_distance2
+    from perc.electronic_density import electronic_distance2
     x = ket('100').add(ket('011', 1j))
     y = ket('110').add(ket('001', -1))
     assert electronic_distance2(x, y, (0, 2)).item() == pytest.approx(0)
@@ -197,7 +188,7 @@ def test_general_pair_action_and_gradient(monkeypatch, connected):
 
 
 def test_adaptive_ccann_grows_for_triple_coherence():
-    from _density_q.perc.electronic_density import ElectronicAtlas
+    from perc.electronic_density import ElectronicAtlas
 
     class Model:
         modal = SimpleNamespace(in_features=6)

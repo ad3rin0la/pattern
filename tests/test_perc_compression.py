@@ -2,9 +2,9 @@
 import math
 import pytest
 import torch
-from tope.quantum.perc import molecular_integrals,molecular_rhf,molecular_rks,ao_to_mo,molecular_terms,sector_dmrg
-from tope.quantum.perc.mps_solver import expectation,ProductTerm,fermion_string
-from tope.quantum.perc.compression import (
+from perc import molecular_integrals,molecular_rhf,molecular_rks,ao_to_mo,molecular_terms,sector_dmrg
+from perc.mps_solver import expectation,ProductTerm,fermion_string
+from perc.compression import (
     pivoted_cholesky,coulomb_exchange,fit_thc,MPO,nbody_mpo,factorized_molecular_mpo,
     rdm_element,observable,cumulant2,tt_from_sparse,HasseNetwork,Factor,
     contract_network,Candidate,allocate,MassHierarchy,schur_action,

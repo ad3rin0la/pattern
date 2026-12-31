@@ -1,7 +1,7 @@
 import time
 import torch
-from tope.quantum.perc.water import water_model, ActiveDMRG
-from tope.quantum.perc.mlip import ACCELERATION
+from perc.water import water_model, ActiveDMRG
+from perc.mlip import ACCELERATION
 
 torch.set_num_threads(1)
 z = torch.tensor([8,1,1])

@@ -7,7 +7,7 @@ Two modes
 ---------
 1. **Live inference** — imports ToPE modules directly (requires ToPE in the
    same Python environment as PyMOL, e.g. via ``pymol -r`` with a conda env
-   that has tope installed).
+   with PERC and its ToPE dependencies installed).
 
 2. **Load mode** — reads a pre-computed ToPE output file (JSON or NPZ) that
    was produced by ``tope predict --export`` or the RL substrate-retrieval
@@ -181,10 +181,10 @@ def run_tope_live(
     _check_tope_installed()
 
     import torch
-    from tope.models.tope_model import ToPEModel, CompleteToPEConfig
-    from tope.topology.phase2_topological_encoding import EnzymePCC
-    from tope.attribution.attribution import TopeAttributor, AttributorConfig
-    from tope.utils.mcp_adapters import load_structure_from_pdb
+    from perc.tope.models.tope_model import ToPEModel, CompleteToPEConfig
+    from perc.tope.topology.phase2_topological_encoding import EnzymePCC
+    from perc.tope.attribution.attribution import TopeAttributor, AttributorConfig
+    from perc.tope.utils.mcp_adapters import load_structure_from_pdb
 
     device_obj = torch.device(device)
     result: Dict[str, Any] = {}
@@ -280,12 +280,12 @@ def run_tope_live(
 
 def _check_tope_installed() -> None:
     try:
-        import tope  # noqa: F401
+        import perc.tope  # noqa: F401
     except ImportError as exc:
         raise ImportError(
             "ToPE is not installed in this Python environment.\n"
             "Install it with:\n"
-            "    pip install -e /path/to/tope\n"
+            "    pip install -e '/path/to/pattern[tope]'\n"
             "or run PyMOL from a conda environment that has ToPE installed."
         ) from exc
 

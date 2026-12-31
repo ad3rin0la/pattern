@@ -2,10 +2,10 @@ import unittest
 
 import numpy as np
 
-from tope.quantum.perc.subsystem_continuation import (
+from perc.subsystem_continuation import (
     audit, marginal, mixed_benchmark, purification, spin_path,
 )
-from tope.quantum.perc.reference_discovery import ReferenceDiscovery
+from perc.reference_discovery import ReferenceDiscovery
 
 
 class TestSubsystem(unittest.TestCase):

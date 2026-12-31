@@ -3,9 +3,9 @@ import numpy as np
 import pytest
 import torch
 from scipy.optimize import minimize_scalar
-from tope.quantum.perc import (AdaptiveComplex,Representation,SpinSectorEmbedding,nonlinear_embedding,
+from perc import (AdaptiveComplex,Representation,SpinSectorEmbedding,nonlinear_embedding,
     nonlinear_sheaf_active_space,EnergeticSheafModel,TransferableSheafCoupling,fit_nonlinear_embedding)
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns
+from perc.compression.direct_integrals import IntegralColumns
 
 D=torch.double
 def inputs():
@@ -86,7 +86,7 @@ def test_training_with_implicit_state_labels():
 
 
 def test_learned_wrapper_coordinate_derivative():
-    from tope.quantum.perc import PERCSolver
+    from perc import PERCSolver
     torch.manual_seed(12)
     h=torch.tensor([[-.1,-.6],[-.6,.1]],dtype=D);g=torch.zeros((2,)*4,dtype=D);g[0,0,0,0]=g[1,1,1,1]=.5
     sec=SpinSectorEmbedding(IntegralColumns.dense(h,g),(2,0,0))

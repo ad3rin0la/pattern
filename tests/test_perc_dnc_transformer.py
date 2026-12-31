@@ -3,12 +3,12 @@ import unittest
 from dataclasses import replace
 import numpy as np
 try:
-    from tope.quantum.perc.correlation_field import ChargeMPO,solve_correlation_field
-    from tope.quantum.perc.block_response import solve_block_response,density_sources,transfer_sources
-    from tope.quantum.perc.dnc_transformer import (GeneratorTransformer,GeneratorMemory,
+    from perc.correlation_field import ChargeMPO,solve_correlation_field
+    from perc.block_response import solve_block_response,density_sources,transfer_sources
+    from perc.dnc_transformer import (GeneratorTransformer,GeneratorMemory,
         DNCTransformer,bounded,site_features)
 except ModuleNotFoundError as exc:
-    if exc.name!="tope":raise
+    if exc.name!="perc":raise
     from correlation_field import ChargeMPO,solve_correlation_field
     from block_response import solve_block_response,density_sources,transfer_sources
     from dnc_transformer import GeneratorTransformer,GeneratorMemory,DNCTransformer,bounded,site_features

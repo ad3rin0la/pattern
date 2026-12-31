@@ -12,8 +12,8 @@ import torch
 from scipy.optimize import minimize_scalar
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc import nonlinear_tensor_embedding
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns
+from perc import nonlinear_tensor_embedding
+from perc.compression.direct_integrals import IntegralColumns
 
 def run(sizes):
     torch.set_num_threads(1);rows=[]

@@ -1,12 +1,10 @@
 """Reproducible PERC CPU benchmark, timings plus numerical parity.
 
-Run from repo root. --isolated loads the PERC subtree only (not the ToPE
-protein pipeline's optional graph dependencies). This does not test full
-package import compatibility. --profile writes cProfile stats for inspection.
+Run from the repository root. PERC imports independently of the ToPE extras.
+--profile writes cProfile stats for inspection.
 """
 import argparse
 import cProfile
-import importlib.machinery
 import json
 import os
 from pathlib import Path
@@ -14,18 +12,17 @@ import platform
 import statistics
 import sys
 import time
-import types
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 
 
 def isolate():
-    for name,folder in (("tope",ROOT/"tope"),("tope.quantum",ROOT/"tope/quantum")):
-        module=types.ModuleType(name);module.__path__=[str(folder)]
-        module.__package__=name
-        module.__spec__=importlib.machinery.ModuleSpec(name,loader=None,is_package=True)
-        sys.modules[name]=module
+    """Keep the historical --isolated interface and verify the real import."""
+    was_loaded = "perc.tope" in sys.modules
+    import perc  # noqa: F401
+    if not was_loaded and "perc.tope" in sys.modules:
+        raise RuntimeError("PERC benchmark unexpectedly loaded the ToPE feature")
 
 
 def main():
@@ -50,10 +47,10 @@ def main():
         tests=sorted(str(x) for x in (ROOT/"tests").glob("test_perc*.py"))
         return pytest.main(["-o","addopts=","-q",*tests])
     import tempfile
-    from tope.quantum.perc import molecular_integrals,molecular_rhf,rhf_analytic_forces
-    from tope.quantum.perc.native.gaussian import build,library
-    from tope.quantum.perc.compression import fit_thc,select_thc_points
-    from tope.quantum.perc.dft import ao_values,box_grid
+    from perc import molecular_integrals,molecular_rhf,rhf_analytic_forces
+    from perc.native.gaussian import build,library
+    from perc.compression import fit_thc,select_thc_points
+    from perc.dft import ao_values,box_grid
     z,R=([1,1],[[0.,0.,0.],[0.,0.,1.4]]) if args.system=="h2" else ([8,1,1],[[0.,0.,0.],[0.,1.43233673,1.10715266],[0.,-1.43233673,1.10715266]])
     def timing(fn):
         times=[]

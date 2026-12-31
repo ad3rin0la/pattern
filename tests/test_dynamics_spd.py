@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from tope.dynamics import (
+from perc.tope.dynamics import (
     LogEuclideanContact,
     NMAConfig,
     NormalModeAnalysis,
@@ -164,8 +164,8 @@ def test_gaussian_entropy_change_positive_for_floppier_unfolded():
 def test_predict_delta_g_unfold_uses_spd_pathway():
     """ΔG_unfold should still be positive and T-decreasing under the
     new SPD-based ΔS formula."""
-    from tope.dynamics import predict_delta_g_unfold, FreeEnergyConfig
-    from tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
+    from perc.tope.dynamics import predict_delta_g_unfold, FreeEnergyConfig
+    from perc.tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
 
     rng = np.random.default_rng(2)
     coords = rng.normal(scale=4.0, size=(10, 3))

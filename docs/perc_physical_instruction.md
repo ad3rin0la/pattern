@@ -92,9 +92,9 @@ PyTorch CPU/CUDA parity test runs when available, skipping explicitly otherwise.
 Run from repository root:
 
 ```sh
-OPENBLAS_NUM_THREADS=1 PYTHONPATH=tope/quantum/perc \
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. \
   python tests/test_perc_physical_instruction.py
-OPENBLAS_NUM_THREADS=1 PYTHONPATH=tope/quantum/perc \
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. \
   python benchmarks/perc_physical_instruction.py --operator-rank 40
 ```
 

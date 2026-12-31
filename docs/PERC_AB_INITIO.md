@@ -1,11 +1,11 @@
 # PERC active-space calculations
 
-The `tope.quantum.perc.ab_initio` package connects Pattern's Gaussian integrals and two-site DMRG sweeps with a determinant reference and tensor response utilities. Use the same orthonormal orbitals and scalar energy offset for both solvers.
+The `perc.ab_initio` package connects Pattern's Gaussian integrals and two-site DMRG sweeps with a determinant reference and tensor response utilities. Use the same orthonormal orbitals and scalar energy offset for both solvers.
 
 ```python
 import numpy as np
-from tope.quantum.perc.integrals import molecular_integrals
-from tope.quantum.perc.ab_initio import ActiveHamiltonian
+from perc.integrals import molecular_integrals
+from perc.ab_initio import ActiveHamiltonian
 
 ints = molecular_integrals([1, 1], [[0., 0., 0.], [0., 0., 1.4]])
 model = ActiveHamiltonian.from_native(ints)

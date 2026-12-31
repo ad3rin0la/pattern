@@ -1,15 +1,91 @@
-# Pattern — ToPE and PERC
+# PERC — Persistent Energetic Response Complex
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 
-Pattern is a research software repository for topological learning, molecular energetics and multiresolution physical modeling. It includes two complementary frameworks:
+PERC is the main Python package in Pattern. It models molecular energies and
+physical response with native quantum solvers, compressed operators and
+adaptive topology. [ToPE](#tope-for-enzyme-modeling) is an optional PERC
+application for predicting enzyme properties from structure. Both are
+experimental research software.
 
-- **ToPE — Topological Pattern Recognition for Enzymes:** structure-to-function prediction using persistent homology and geometric deep learning, bridging Ioffe's criterion-space framework with modern topological learning.
-- **[PERC — Persistent Energetic Response Complex](#perc--persistent-energetic-response-complex):** native quantum reference solvers, many-body response, compressed operators and adaptive physical resolution.
+## Installation
 
-Both are experimental research software. The Python distribution remains `tope` (version 0.1.0, alpha).
+Use Python 3.9 or newer and PyTorch 2.0 or newer. Install from this repository.
+
+```bash
+git clone https://github.com/ad3rin0la/pattern.git
+cd pattern
+python -m pip install -e .
+```
+
+The core runs on CPU without the enzyme data pipeline or graph extensions.
+Choose the extras you need from the same checkout.
+
+| Use | Install |
+| --- | --- |
+| ToPE models, data tools and training | `python -m pip install -e ".[tope]"` |
+| PySCF reference calculations | `python -m pip install -e ".[reference]"` |
+| Full test suite | `python -m pip install -e ".[dev,reference,tope]"` |
+
+For ToPE, match the PyTorch Geometric extension wheels to your PyTorch and
+CUDA versions. Native compression tests require a C++17 compiler and BLAS
+development headers. The [CPU workflow](.github/workflows/repository-tests.yml)
+shows a complete setup.
+
+### Migrating from ToPE
+
+The distribution name changed from `tope` to `perc`. Use a fresh virtual
+environment or uninstall the old distribution before installing this checkout.
+The compatibility package keeps existing Python imports working. The four
+`tope-*` commands still use their original names and require the ToPE extra.
+
+| Previous import | Current import |
+| --- | --- |
+| `from tope.quantum.perc import PERC, PERCMLIP` | `from perc import PERC, PERCMLIP` |
+| `from tope.quantum.perc import molecular_rhf` | `from perc.quantum import molecular_rhf` |
+| `from tope.simulation import MatrixProductState` | `from perc.simulation import MatrixProductState` |
+| `from tope.models import ToPEModel` | `from perc.tope import ToPEModel` |
+
+## First calculation
+
+Compute the ground-state energy and forces of H₂ at a bond length of 0.74 Å.
+
+```python
+from perc import BOHR_PER_ANGSTROM
+from perc.quantum import molecular_rhf, rhf_analytic_forces
+
+z = [1, 1]
+R = [[0., 0., 0.], [0., 0., 0.74 * BOHR_PER_ANGSTROM]]
+hf = molecular_rhf(z, R)
+print(hf.energy.item())  # hartree
+
+hf, forces, mm_forces = rhf_analytic_forces(z, R)
+```
+
+Native electronic-structure APIs use atomic units (bohr, hartree).
+PhysicalCCANN and DiabaticCCANN use angstrom/eV. Use consistent reference
+energies, charge, spin, basis and electronic fidelity when combining models.
+
+## Package structure
+
+```text
+perc/
+├── complex.py, response.py, solver.py   # Physical cells and response
+├── quantum/                             # Electronic structure and gauge connections
+├── topology.py                          # Adaptive energetic topology
+├── compression/                         # Compressed operators and tensor networks
+├── native/                              # C++ Gaussian backend
+├── geometry/                            # Grassmann geometry
+├── simulation/                          # Tensorized dynamics and trajectory coding
+├── mlip.py                              # Molecular potentials
+└── tope/                                # Optional enzyme application
+    ├── models/ and training/
+    ├── data/ and attribution/
+    └── topology/                        # Protein-specific representations
+tope/                                    # Legacy import compatibility
+```
 
 ## PERC-MLIP simulation entry point
 
@@ -20,7 +96,7 @@ Train and validate on independent configurations before simulation.
 
 ```python
 import torch
-from tope.quantum.perc import PERCMLIP, PERCEN, PERCCCANN
+from perc import PERCMLIP, PERCEN, PERCCCANN
 
 # geometries contains (long atomic numbers, float64 positions in angstrom)
 teacher = PERCEN()
@@ -46,158 +122,17 @@ scores 0 and 1 and includes the switch derivative in forces. Each positive
 score triggers a full reference solve. The default pair enumeration is quadratic.
 This experimental interface has no pretrained weights or periodic boundary handling.
 
-## Overview
+## PERC architecture
 
-ToPE combines topological data analysis with SE(3)-equivariant neural networks to predict enzyme properties:
+PERC represents physical interactions as arbitrary-order cells. It uses
+quantum reference calculations, compressed operators and learned resolution
+to model electronic and mechanical response.
 
-- **EC Classification**: Enzyme Commission number prediction (800+ classes)
-- **Substrate Selectivity**: Multi-label substrate/product prediction
-- **Kinetic Parameters**: k_cat, K_M, and k_cat/K_M regression
-- **Mutation Effects**: DDG and activity change prediction
-- **Cooperativity**: Hill coefficient prediction for multi-subunit enzymes
+- [Multimodal PERC](docs/perc_multimodal.md) predicts conservative forces and energies for finite atomistic systems with optional electronic supervision.
+- [Global many-body PERC](docs/perc_global_manybody.md) adds hierarchical cells, compressed tensor contractions, nonlinear response and joint error audits.
+- [Self-consistent energetic topology](docs/perc_adaptive_topology.md) uses adaptive partitions or conservative charts when supplied. Otherwise the solver keeps the full representation.
 
-## Tensorized protein simulation
-
-`tope.simulation` provides research primitives for hierarchical
-quantum-classical protein simulation:
-
-- `CPFactorization` for low-rank trajectory tensors
-- `LosslessTrajectoryCoder` for exact float-bit trajectory encoding
-- `QuantizedTrajectoryCoder` for lossless encoding on a coordinate grid
-- `HarmonicSystem` for mass-weighted normal-mode propagation
-- `AnharmonicEnergy` for conservative quadratic/cubic/quartic forces
-- `MatrixProductState` for compact coefficient tensors
-
-These components are numerical tools, not validated molecular-dynamics or
-electronic-structure calculations. Physical accuracy requires reference
-force, QM/MM, and correlated-electronic benchmarks.
-
-## ToPE architecture
-
-```
-Enzyme Structure (PDB)
-         |
-         v
-+-----------------------------+
-|   Multi-Parameter TTN       |  <- GPU-native persistent homology
-|   (Spatial + Electronic)    |     tensorized representation
-+-----------------------------+
-         |
-         v
-+-----------------------------+
-|   TCPNet Message Passing    |  <- SE(3)-equivariant GNN
-|   (Gradient Checkpointed)   |     memory-aware execution
-+-----------------------------+
-         |
-         v
-+-----------------------------+
-|   Multi-Task Heads          |  <- EC, kinetics, mutation
-|   + p-Laplacian Analysis    |     mechanistic interpretability
-+-----------------------------+
-```
-
-### Self-supervised latent domains
-
-`CompleteToPEModel` learns a soft residue-to-domain incidence matrix directly
-from TCPNet residue embeddings. Training uses normalized structural cut,
-sequence continuity, domain-bottleneck reconstruction, contact reconstruction,
-permutation-matched perturbation consistency, optional sequence/structure
-agreement, and anti-collapse penalties. No CATH, ECOD, Pfam, or EC labels enter
-the discovery head.
-
-```python
-from tope.models import CompleteToPEConfig, CompleteToPEModel
-
-model = CompleteToPEModel(CompleteToPEConfig(
-    use_domain_discovery=True,
-    max_latent_domains=8,
-    sequence_feat_dim=21,  # default residue identity; replace with richer embeddings
-))
-
-outputs = model(batch)
-Q = outputs["latent_domains"]["assignments"]
-domain_embeddings = outputs["latent_domains"]["domain_embeddings"]
-domain_substrate_attention = outputs["domain_substrate_attention"]
-
-# Delta_k(s) = y(enzyme, substrate) - y(enzyme without domain k, substrate)
-domain_specificity = model.counterfactual_domain_specificity(batch)
-```
-
-Known domain databases are supported only through evaluation utilities such as
-`tope.training.evaluate_domains`, which reports boundary overlap, domain-count
-error, and perturbation stability.
-
-### Multiresolution electronic cochains
-
-`ElectronicComplexEncoder` keeps electronic structure as a cochain on every
-complex rank instead of reducing all atoms to one global fingerprint. Scalar
-spectra, directional orbital channels, quadrupolar channels, charge multipoles,
-spectral multipoles, and coherence are lifted through sparse incidence maps
-using geometry-conditioned weights and cell-local coordinate frames.
-
-```python
-from tope.quantum import ElectronicComplexConfig, ElectronicComplexEncoder
-
-encoder = ElectronicComplexEncoder(ElectronicComplexConfig(
-    spectrum_dim=64,
-    hidden_dim=128,
-    max_ranks=6,
-))
-
-fingerprint = encoder(
-    coords=atom_coords,
-    scalar_spectrum=atom_pdos,
-    charge=mulliken_charge,
-    vector_spectrum=directional_pdos,
-    quadrupole_spectrum=orbital_quadrupoles,
-    incidences=[B_atom_bond, B_bond_motif, B_motif_residue],
-    rank_names=["atom", "bond", "motif", "residue"],
-)
-```
-
-`AdaptiveElectronicReadout` selects both cells and resolution for a query.
-`hierarchical_candidate_indices` first selects nearby coarse cells and then
-descends through their incidence links, bounding the fine-scale candidate set
-without constructing every query-atom pair.
-Electronic pooling and local-frame construction use batched segmented ATen
-operations, so they execute in native PyTorch kernels on CPU and supported
-accelerators without a Python loop over cells. An optional C++ CPU backend
-handles the irregular hierarchy traversal:
-
-```bash
-TOPE_NATIVE_BACKEND=build python3 -m pytest -o addopts='' -q \
-  tests/test_electronic_complex.py
-```
-
-The extension is compiled lazily and cached under the system temporary
-directory by default. Set `TOPE_NATIVE_BUILD_DIR` to keep the build elsewhere,
-or call `tope._core.build_native_backend()` explicitly. Accelerator tensors
-continue to use the device-native tensor traversal rather than copying through
-the CPU.
-`append_soft_rank` accepts the learned residue-to-domain matrix `Q`, allowing
-electronic domain fingerprints to condition domain–substrate attention.
-`GeometryElectronicFeedback.energy_and_forces` supplies a differentiable
-geometry→electronic-state→energy→force interface; it is not a substitute for a
-force-trained potential or molecular-dynamics validation.
-
-### PERC — Persistent Energetic Response Complex
-
-**General multimodal PERC:** [architecture, adaptive tensor ranks, multifidelity training and benchmarks](docs/perc_multimodal.md). The core package now provides `MultimodalPERC` for finite atomistic systems, with conservative energy/force prediction and optional electronic supervision.
-
-**Global many-body PERC:** [arbitrary-order hierarchical cells, compressed tensor contractions, nonlinear response and joint error audits](docs/perc_global_manybody.md). Optional global heads preserve existing local-only checkpoints.
-
-
-PERC (`tope.quantum.perc`) is the molecular energetics and electronic-structure
-research framework within Pattern. It represents physical interactions as
-arbitrary-order cells, resolves electronic and mechanical response, and
-combines native quantum reference solvers with compressed operators and
-learned, geometry-dependent resolution. ToPE and PERC share a compositional
-topological approach but have different objectives: structure-to-function
-prediction and physical energy/response modeling, respectively.
-
-**Core self-consistent energetic topology:** [physical filtrations, sparse cell discovery, observable support, topology planning and conservative charts](docs/perc_adaptive_topology.md). PERC's unified solver uses audited adaptive partitions or conservative charts when supplied; otherwise it preserves the full representation. Fixed reference controls remain available. Molecular and solver validation remains experimental.
-
-#### Capabilities
+### Capabilities
 
 | Layer | Implemented research components |
 | --- | --- |
@@ -237,30 +172,9 @@ against higher-precision references; FP32 rounding is not treated as an
 exact differentiable potential chart. Fixed chart identities and energy
 references are required for conservative production trajectories.
 
-#### Quick start: native quantum reference
+### Adaptive spin-adapted electronic structure
 
-```python
-from tope.quantum.perc import (
-    BOHR_PER_ANGSTROM,
-    molecular_rhf,
-    rhf_analytic_forces,
-)
-
-z = [1, 1]
-R = [[0., 0., 0.], [0., 0., 0.74 * BOHR_PER_ANGSTROM]]
-hf = molecular_rhf(z, R)
-print(hf.energy.item())  # hartree
-
-hf, forces, mm_forces = rhf_analytic_forces(z, R)
-```
-
-Native electronic-structure APIs use atomic units (bohr, hartree);
-PhysicalCCANN and DiabaticCCANN use angstrom/eV. Use consistent reference
-energies, charge, spin, basis and electronic fidelity when combining models.
-
-#### Adaptive spin-adapted electronic structure
-
-The `tope.quantum.perc.compression` package supports an integral-direct
+The `perc.compression` package supports an integral-direct
 weighted operator tree. It canonicalizes fermionic words and recursively
 accumulates subsystem Hamiltonians and complementary operators. Reduced
 Wigner environments use SU(2) recoupling, cached upward/downward messages,
@@ -275,14 +189,14 @@ the sparse C++ path is the default reference for performance comparisons.
 
 | Guide | Contents |
 | --- | --- |
-| [Native SU(2) DMRG](tope/quantum/perc/compression/NATIVE_SU2_DMRG.md) | Multiplets, variational tree sweeps and audits |
-| [Compiled Wigner](tope/quantum/perc/compression/COMPILED_WIGNER.md) | Cached environments and reduced norm coordinates |
-| [Native Wigner](tope/quantum/perc/compression/NATIVE_WIGNER.md) | C++ BLAS kernels and recursive Hamiltonians |
-| [Complementary algebra](tope/quantum/perc/compression/COMPLEMENTARY.md) | Spin-coupled words and vendor grouped GEMM |
-| [Weighted complementary recursion](tope/quantum/perc/compression/WEIGHTED_COMPLEMENTARY.md) | Shared channels, sparse accumulation, rank continuation |
-| [Schmidt compression](tope/quantum/perc/compression/SCHMIDT_COMPRESSION.md) | Physical operator metric, pair factors and selective multiplet allocation |
+| [Native SU(2) DMRG](perc/compression/NATIVE_SU2_DMRG.md) | Multiplets, variational tree sweeps and audits |
+| [Compiled Wigner](perc/compression/COMPILED_WIGNER.md) | Cached environments and reduced norm coordinates |
+| [Native Wigner](perc/compression/NATIVE_WIGNER.md) | C++ BLAS kernels and recursive Hamiltonians |
+| [Complementary algebra](perc/compression/COMPLEMENTARY.md) | Spin-coupled words and vendor grouped GEMM |
+| [Weighted complementary recursion](perc/compression/WEIGHTED_COMPLEMENTARY.md) | Shared channels, sparse accumulation, rank continuation |
+| [Schmidt compression](perc/compression/SCHMIDT_COMPRESSION.md) | Physical operator metric, pair factors and selective multiplet allocation |
 
-#### Arithmetic tensor geometry CCANN (experimental)
+### Arithmetic tensor geometry CCANN (experimental)
 
 [ATG-CCANN architecture and usage](docs/perc_atg_ccann.md) integrates exact
 structural dependency compilation, shared hyperedge CP messages, scalar
@@ -292,7 +206,7 @@ correlated electronic Hamiltonian and jointly reoptimizes its latent
 stalks. Geometric message costs are planning surrogates, not general
 scaling guarantees; compact execution and molecular calibration remain open.
 
-#### Logical gyrosimplexes (experimental)
+### Logical gyrosimplexes (experimental)
 
 [State charts and numerical controls](docs/perc_gyrosimplex.md) covers
 PERC-EN logical readout, positive cell messages on an ATG-CCANN plan,
@@ -300,7 +214,7 @@ coherent reference states and finite-sample chart refinement. The four-mode
 pyrazine benchmark compares geometric and ordinary mixtures with the same
 phase transport. Existing propagation and energy models are unchanged.
 
-#### Hybrid hyperspherical–tensor-network PERC (experimental)
+### Hybrid hyperspherical–tensor-network PERC (experimental)
 
 [Mathematical conventions, API and validation gates](docs/perc_hyperspherical.md).
 The hybrid layer adds recursive Jacobi-polynomial harmonics, bounded audited
@@ -311,7 +225,7 @@ complement, fragmentation and radial-channel kernels are reference primitives,
 not validated real-space electronic or enzyme dynamics. Angular order is a
 separate control; scalable joint adaptive optimization remains outstanding.
 
-#### Primary application benchmark: carbonic anhydrase
+### Primary application benchmark: carbonic anhydrase
 
 The primary application target is the proton-transfer reaction path of
 carbonic anhydrase (Ettenhuber et al., JCTC 2025,
@@ -321,11 +235,11 @@ The published path has ten geometries, a 4,108-atom full system, a
 the initial electronic target, followed by frames 0 and 8 and all ten
 frames. Larger active spaces are proposed tests, not published results.
 
-- [Application benchmark protocol](tope/quantum/perc/compression/CARBONIC_ANHYDRASE_BENCHMARK.md)
+- [Application benchmark protocol](perc/compression/CARBONIC_ANHYDRASE_BENCHMARK.md)
 - [Preparation scripts, derived diagnostic data, and source provenance](benchmarks/carbonic_anhydrase/README.md)
-- [Actual geometry measurements](tope/quantum/perc/compression/ca_geometry_results.json)
-- [Embedded Hamiltonian manifest example](tope/quantum/perc/compression/ca_manifest_example.json)
-- [Synthetic solver smoke control](tope/quantum/perc/compression/ca_solver_smoke.json) (not an enzyme calculation)
+- [Actual geometry measurements](perc/compression/ca_geometry_results.json)
+- [Embedded Hamiltonian manifest example](perc/compression/ca_manifest_example.json)
+- [Synthetic solver smoke control](perc/compression/ca_solver_smoke.json) (not an enzyme calculation)
 
 Download the published coordinate supplements using the preparation
 README. They are not redistributed here because a file-specific reuse
@@ -333,10 +247,10 @@ license was not established. Validate the published coordinate inputs
 and run the benchmark:
 
 ```bash
-python -m tope.quantum.perc.compression.benchmark_carbonic_anhydrase geometry \
+python -m perc.compression.benchmark_carbonic_anhydrase geometry \
   ct5c00022_si_001.txt ct5c00022_si_002.txt --output ca_geometry.json
 # Requires independently reproduced embedded CAS(6e,6o) FCIDUMP inputs:
-python -m tope.quantum.perc.compression.benchmark_carbonic_anhydrase solve \
+python -m perc.compression.benchmark_carbonic_anhydrase solve \
   ca_manifest.json --build --output ca_benchmark.json
 ```
 
@@ -351,11 +265,11 @@ solver regression benchmarks; full CAS(30e,20o) has not been completed.
 The application benchmark is not yet evidence of enzyme electronic
 accuracy or scalability.
 
-#### Advanced application benchmark: nitrogenase
+### Advanced application benchmark: nitrogenase
 
 [Dataset registry, importer and validation protocol](benchmarks/nitrogenase/README.md) covers Fe–S regression Hamiltonians, original Reiher FeMoco FCIDUMPs, Li's 113-electron/76-orbital model, 3U7Q, E4 geometries and Zhai's reference archive. Third-party datasets are downloaded into an ignored external cache with provenance and format checks; no nitrogenase solver performance is claimed yet.
 
-#### Benchmarks and validation
+### Benchmarks and validation
 
 ```bash
 # Reference/native parity tests (isolated harness, optional OpenMP)
@@ -378,10 +292,10 @@ requested separately. Benchmark cost proxies are not wall-clock speedups.
 See the [GitHub Actions workflows](https://github.com/ad3rin0la/pattern/actions) for recorded runs and
 artifacts where available. The [full repository test workflow](.github/workflows/repository-tests.yml)
 executes the complete pytest test directory, including ToPE and PERC, on a CPU runner.
-Locally, after installing the development and compiled PyG dependencies, run
+After installing the full test dependencies, run
 `python -m pytest` from the repository root.
 
-#### PERC documentation
+### PERC documentation
 
 | Guide | Contents |
 | --- | --- |
@@ -408,21 +322,87 @@ and scaling benchmarks remain open. Calibration is distribution-dependent;
 neither compression quality nor empirical ensemble coverage guarantees
 physical accuracy.
 
-PERC is the sole package namespace. The former compatibility package and class
-alias have been removed; migrate existing imports to `tope.quantum.perc` and
-use `PERC`. Optional external QM/MM reference adapters are available in
-`tope.quantum.perc.qmmm`; native PERC solvers remain primary.
+Optional external QM/MM reference adapters are available in `perc.qmmm`.
+
+## Tensorized protein simulation
+
+`perc.simulation` provides research primitives for hierarchical
+quantum-classical protein simulation:
+
+- `CPFactorization` for low-rank trajectory tensors
+- `LosslessTrajectoryCoder` for exact float-bit trajectory encoding
+- `QuantizedTrajectoryCoder` for lossless encoding on a coordinate grid
+- `HarmonicSystem` for mass-weighted normal-mode propagation
+- `AnharmonicEnergy` for conservative quadratic/cubic/quartic forces
+- `MatrixProductState` for compact coefficient tensors
+
+These components are numerical tools, not validated molecular-dynamics or
+electronic-structure calculations. Physical accuracy requires reference
+force, QM/MM, and correlated-electronic benchmarks.
+
+### Multiresolution electronic cochains
+
+`ElectronicComplexEncoder` keeps electronic structure as a cochain on every
+complex rank instead of reducing all atoms to one global fingerprint. Scalar
+spectra, directional orbital channels, quadrupolar channels, charge multipoles,
+spectral multipoles, and coherence are lifted through sparse incidence maps
+using geometry-conditioned weights and cell-local coordinate frames.
+
+```python
+from perc.quantum import ElectronicComplexConfig, ElectronicComplexEncoder
+
+encoder = ElectronicComplexEncoder(ElectronicComplexConfig(
+    spectrum_dim=64,
+    hidden_dim=128,
+    max_ranks=6,
+))
+
+fingerprint = encoder(
+    coords=atom_coords,
+    scalar_spectrum=atom_pdos,
+    charge=mulliken_charge,
+    vector_spectrum=directional_pdos,
+    quadrupole_spectrum=orbital_quadrupoles,
+    incidences=[B_atom_bond, B_bond_motif, B_motif_residue],
+    rank_names=["atom", "bond", "motif", "residue"],
+)
+```
+
+`AdaptiveElectronicReadout` selects both cells and resolution for a query.
+`hierarchical_candidate_indices` first selects nearby coarse cells and then
+descends through their incidence links, bounding the fine-scale candidate set
+without constructing every query-atom pair.
+Electronic pooling and local-frame construction use batched segmented ATen
+operations, so they execute in native PyTorch kernels on CPU and supported
+accelerators without a Python loop over cells. An optional C++ CPU backend
+handles the irregular hierarchy traversal:
+
+```bash
+TOPE_NATIVE_BACKEND=build python3 -m pytest -o addopts='' -q \
+  tests/test_electronic_complex.py
+```
+
+The extension is compiled lazily and cached under the system temporary
+directory by default. Set `TOPE_NATIVE_BUILD_DIR` to keep the build elsewhere,
+or call `perc._core.build_native_backend()` explicitly. Accelerator tensors
+continue to use the device-native tensor traversal rather than copying through
+the CPU.
+`append_soft_rank` accepts the learned residue-to-domain matrix `Q`, allowing
+electronic domain fingerprints to condition domain–substrate attention.
+`GeometryElectronicFeedback.energy_and_forces` supplies a differentiable
+geometry→electronic-state→energy→force interface; it is not a substitute for a
+force-trained potential or molecular-dynamics validation.
 
 ### Relativistic Clifford holography
 
-`tope.quantum.relativistic_holography` implements the relativistic Pattern
+`perc.quantum.relativistic_holography` implements the relativistic Pattern
 state as a Clifford-valued field on the positive-energy mass shell. Canonical
 momenta are mapped exactly to half-rapidity Poincare coordinates, while a fixed
 16-element Dirac basis types every holographic mode as scalar, four-vector,
 antisymmetric tensor, axial vector, or pseudoscalar.
 
 ```python
-from tope.quantum import (
+from perc.quantum import (
     CliffordHologramLayer,
     coupled_boost,
     momentum_to_poincare,
@@ -449,7 +429,7 @@ For interactions between multiple momentum states,
 gyrosines, and exact Möbius gyrations:
 
 ```python
-from tope.quantum import GyrotrigonometricInteractionKernel
+from perc.quantum import GyrotrigonometricInteractionKernel
 
 kernel = GyrotrigonometricInteractionKernel(hidden_dim=64)
 pair = kernel(u_i, u_j, clifford_i, clifford_j, root=domain_origin)
@@ -467,13 +447,80 @@ they do not replace the `cosh` and `sinh` generated by exponentiating a Lorentz
 boost. Non-collinear boosts retain both their Thomas/Wigner gyration matrix and
 their spatial-bivector Clifford channels.
 
+## ToPE for enzyme modeling
+
+Install the `tope` extra to use `perc.tope`, the Topological Pattern Recognition for Enzymes application.
+
+ToPE combines topological data analysis with SE(3)-equivariant neural networks to predict enzyme properties:
+
+- **EC Classification**: Enzyme Commission number prediction (800+ classes)
+- **Substrate Selectivity**: Multi-label substrate/product prediction
+- **Kinetic Parameters**: k_cat, K_M, and k_cat/K_M regression
+- **Mutation Effects**: DDG and activity change prediction
+- **Cooperativity**: Hill coefficient prediction for multi-subunit enzymes
+
+## ToPE architecture
+
+```
+Enzyme Structure (PDB)
+         |
+         v
++-----------------------------+
+|   Multi-Parameter TTN       |  <- GPU-native persistent homology
+|   (Spatial + Electronic)    |     tensorized representation
++-----------------------------+
+         |
+         v
++-----------------------------+
+|   TCPNet Message Passing    |  <- SE(3)-equivariant GNN
+|   (Gradient Checkpointed)   |     memory-aware execution
++-----------------------------+
+         |
+         v
++-----------------------------+
+|   Multi-Task Heads          |  <- EC, kinetics, mutation
+|   + p-Laplacian Analysis    |     mechanistic interpretability
++-----------------------------+
+```
+
+### Self-supervised latent domains
+
+`CompleteToPEModel` learns a soft residue-to-domain incidence matrix directly
+from TCPNet residue embeddings. Training uses normalized structural cut,
+sequence continuity, domain-bottleneck reconstruction, contact reconstruction,
+permutation-matched perturbation consistency, optional sequence/structure
+agreement, and anti-collapse penalties. No CATH, ECOD, Pfam, or EC labels enter
+the discovery head.
+
+```python
+from perc.tope.models import CompleteToPEConfig, CompleteToPEModel
+
+model = CompleteToPEModel(CompleteToPEConfig(
+    use_domain_discovery=True,
+    max_latent_domains=8,
+    sequence_feat_dim=21,  # default residue identity; replace with richer embeddings
+))
+
+outputs = model(batch)
+Q = outputs["latent_domains"]["assignments"]
+domain_embeddings = outputs["latent_domains"]["domain_embeddings"]
+domain_substrate_attention = outputs["domain_substrate_attention"]
+
+# Delta_k(s) = y(enzyme, substrate) - y(enzyme without domain k, substrate)
+domain_specificity = model.counterfactual_domain_specificity(batch)
+```
+
+Known domain databases are supported only through evaluation utilities such as
+`perc.tope.training.evaluate_domains`, which reports boundary overlap, domain-count
+error, and perturbation stability.
+
 ### Hodge spectral diffusion and coupled torsions
 
 `HodgeHeatDiffusion` generalizes circle heat diffusion to every signed boundary
 rank of a molecular chain complex:
 
 ```python
-from tope.models import HodgeHeatDiffusion
+from perc.tope.models import HodgeHeatDiffusion
 
 # B1: atoms x bonds, B2: bonds x motifs, with B1 @ B2 == 0
 heat = HodgeHeatDiffusion()
@@ -504,34 +551,12 @@ Pooling incidences and learned residue-to-domain assignments `Q` remain useful
 memberships, but are not silently treated as boundaries; a valid oriented cell
 complex must be supplied for Hodge diffusion.
 
-## Installation
-
-```bash
-# From source
-git clone https://github.com/ad3rin0la/pattern.git
-cd pattern
-pip install -e .
-
-# With all optional dependencies
-pip install -e ".[all]"
-
-# Development install
-pip install -e ".[dev]"
-```
-
-### Requirements
-
-- Python >= 3.9
-- PyTorch >= 2.0
-- PyTorch Geometric >= 2.4
-- CUDA >= 11.8 (recommended for GPU training)
-
-## Quick Start
+## ToPE quick start
 
 ### Data Curation
 
 ```python
-from tope.data import CurationPipeline, CurationConfig
+from perc.tope.data import CurationPipeline, CurationConfig
 
 config = CurationConfig(
     output_dir="./data",
@@ -546,8 +571,8 @@ dataset = pipeline.run()
 ### Training
 
 ```python
-from tope.models import ToPEModel, ToPEConfig
-from tope.training import ToPETrainer
+from perc.tope.models import ToPEModel, ToPEConfig
+from perc.tope.training import ToPETrainer
 
 # Configure model
 config = ToPEConfig(
@@ -565,7 +590,7 @@ trainer.fit(n_epochs=100)
 ### Memory-Optimized Training (RTX 3060 12GB)
 
 ```python
-from tope.models import MemoryOptimizedToPE, MemoryOptimizedTrainer
+from perc.tope.models import MemoryOptimizedToPE, MemoryOptimizedTrainer
 
 # Memory-aware training configuration
 model = MemoryOptimizedToPE()
@@ -576,7 +601,7 @@ trainer.fit(n_epochs=100)
 ### Multi-Subunit Enzymes (Cooperativity)
 
 ```python
-from tope.models import MultiSubunitToPEModel, MultiSubunitToPEConfig
+from perc.tope.models import MultiSubunitToPEModel, MultiSubunitToPEConfig
 
 config = MultiSubunitToPEConfig(
     max_subunits=4,
@@ -591,7 +616,7 @@ hill_coeff = predictions["hill_coefficient"]
 ### Mechanistic Interpretability
 
 ```python
-from tope.models import CompletePToPEModel, MechanisticAnalyzer
+from perc.tope.models import CompletePToPEModel, MechanisticAnalyzer
 
 model = CompletePToPEModel()
 analysis = model.get_mechanistic_analysis(enzyme_pcc)
@@ -603,7 +628,7 @@ print(analysis.reaction_channels)
 ### Multi-Parameter Filtration
 
 ```python
-from tope.topology import MultiParameterTTN, TTNPHConfig
+from perc.tope.topology import MultiParameterTTN, TTNPHConfig
 
 cfg = TTNPHConfig(
     spatial_zones=[8.0, 20.0],      # Distance zones (A)
@@ -631,59 +656,7 @@ tope-predict enzyme.pdb --checkpoint model.pt --task all
 tope-ingest-topec ./TopEC/data/csv --output-dir ./data
 ```
 
-## Package Structure
-
-```
-tope/
-├── __init__.py              # Top-level API
-├── __version__.py           # Version info
-├── data/                    # Data curation pipeline
-│   ├── pipeline.py          # Main curation orchestrator
-│   ├── pdb_client.py        # PDB structure fetching
-│   ├── mcsa_client.py       # M-CSA active site data
-│   ├── kinetics_client.py   # BRENDA/SABIO-RK kinetics
-│   ├── active_site.py       # Active site extraction
-│   ├── features.py          # Ioffe descriptors
-│   ├── dataset.py           # PyTorch dataset builder
-│   ├── topec_ingestion.py   # TopEC dataset ingestion
-│   ├── config.py            # Configuration
-│   └── cli.py               # CLI entry points
-├── models/                  # Neural network architectures
-│   ├── tope_model.py        # Main ToPE model
-│   ├── tcpnet.py            # TCPNet message passing
-│   ├── whole_protein_tcpnet.py  # Multi-scale TCPNet
-│   ├── multi_scale_graph.py # Three-zone graph construction
-│   ├── cross_attention.py   # Substrate-product attention
-│   ├── task_heads.py        # EC, kinetics, mutation heads
-│   ├── multi_subunit.py     # Phase 5: Quaternary structure
-│   ├── p_laplacian.py       # Phase 6: Learnable p-Laplacian
-│   ├── memory_optimized.py  # Memory-efficient architecture
-│   └── cli.py               # Prediction CLI
-├── topology/                # Topological encoding
-│   ├── ttn_persistent_homology.py  # GPU-native TTN
-│   ├── phonon_topology.py   # Hodge Laplacian ENM
-│   └── transfer_pathways.py # Electron/proton transfer
-├── training/                # Training utilities
-│   ├── trainer.py           # Training loop + curriculum
-│   ├── losses.py            # Multi-task loss functions
-│   ├── evaluation.py        # Metrics and validation
-│   └── cli.py               # Training CLI
-├── attribution/             # Phase 4: Interpretability
-│   └── attribution.py       # Multi-scale attribution & OOD
-├── quantum/                 # Electronic cochains, gauge and response
-│   └── perc/                # Native quantum and physical-cell modeling
-│       ├── compression/     # Compressed operators and adaptive resolution
-│       ├── native/          # Optional C++ Gaussian backend
-│       └── qmmm.py          # Optional external reference adapters
-├── simulation/              # Tensorized dynamics and trajectory coding
-├── compression/             # Gyrotensor and other compression primitives
-├── chemistry/               # Transition-state utilities
-├── geometry/                # Grassmann pushforward
-└── utils/                   # Shared utilities
-    └── mcp_adapters.py      # AlphaFold, ChEMBL, PubChem
-```
-
-## Key Features
+## ToPE features
 
 ### Bidirectional physics-informed modeling
 
@@ -698,8 +671,8 @@ for mutation and temperature studies. It provides:
 - masked multi-fidelity, physics, KL and cycle-consistency losses.
 
 ```python
-from tope.models import BidirectionalPhysicsToPE
-from tope.training import BidirectionalPhysicsLoss
+from perc.tope.models import BidirectionalPhysicsToPE
+from perc.tope.training import BidirectionalPhysicsLoss
 
 model = BidirectionalPhysicsToPE(topology_target_dim=16)
 forward = model.forward_topology(temperature_dependent_graph)
@@ -745,7 +718,7 @@ Connects topology to reaction mechanism via Eyring theory:
 4. **AlphaFold Database** (optional): 200M+ predicted structures
 5. **TopEC**: Pre-curated enzyme classification dataset
 
-## Citation
+## ToPE citation
 
 ```bibtex
 @software{tope2025,

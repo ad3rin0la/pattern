@@ -4,10 +4,10 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
 try:
-    from tope.quantum.perc.stokes import (SpaceTimeComplex, SharedChannels,
+    from perc.stokes import (SpaceTimeComplex, SharedChannels,
         ConservativeTensorComputer, CochainTransfer, strip_green)
 except ModuleNotFoundError as exc:
-    if exc.name != "tope":
+    if exc.name != "perc":
         raise
     from stokes import (SpaceTimeComplex, SharedChannels,
         ConservativeTensorComputer, CochainTransfer, strip_green)

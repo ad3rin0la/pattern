@@ -3,9 +3,9 @@ import numpy as np
 import torch
 from scipy.sparse import csr_matrix, kron
 from scipy.sparse.linalg import expm_multiply, eigsh
-from tope.quantum.perc.mps_solver import ProductTerm, fermion_string, two_site_dmrg
-from tope.quantum.perc.compression.tensor_train import TensorTrain
-from tope.quantum.perc.electron_nuclear import (Hamiltonian, Observable, Controls, AdaptiveEN, ground_state, join, oscillator, norm, scale, ranks, round_bonds, schmidt_weights, HBAR)
+from perc.mps_solver import ProductTerm, fermion_string, two_site_dmrg
+from perc.compression.tensor_train import TensorTrain
+from perc.electron_nuclear import (Hamiltonian, Observable, Controls, AdaptiveEN, ground_state, join, oscillator, norm, scale, ranks, round_bonds, schmidt_weights, HBAR)
 torch.set_num_threads(1)
 D=torch.float64
 

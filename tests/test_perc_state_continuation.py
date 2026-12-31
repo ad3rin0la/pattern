@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
-from tope.quantum.perc.state_continuation import boost, factor_energy, generalized_ground, lift, project
-from tope.quantum.perc.state_continuation import align, benchmark, chord_weight, continue_state
+from perc.state_continuation import boost, factor_energy, generalized_ground, lift, project
+from perc.state_continuation import align, benchmark, chord_weight, continue_state
 
 
 class TestContinuation(unittest.TestCase):

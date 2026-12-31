@@ -1,7 +1,7 @@
 import torch
 import pytest
-from tope.quantum.perc.observable_potential import ObservablePERC,CHANNELS
-from tope.quantum.perc.observable_training import residuals,evaluate,DEFAULT_TOL
+from perc.observable_potential import ObservablePERC,CHANNELS
+from perc.observable_training import residuals,evaluate,DEFAULT_TOL
 
 def system():
     torch.manual_seed(2)
@@ -38,7 +38,7 @@ def test_masked_targets_and_periodic():
 
 def test_symmetric_tt_order_and_bond_caps():
     import itertools,math
-    from tope.quantum.perc.observable_tt import symmetric_tt_cell
+    from perc.observable_tt import symmetric_tt_cell
     torch.manual_seed(7)
     cs=[torch.randn(2,3,1,4,dtype=torch.double),torch.randn(2,3,4,4,dtype=torch.double),torch.randn(2,3,4,1,dtype=torch.double)]
     gate=torch.tensor([1.,.4,0.,0.],dtype=torch.double)
@@ -56,7 +56,7 @@ def test_symmetric_tt_order_and_bond_caps():
 
 
 def test_calibration_fails_closed():
-    from tope.quantum.perc.observable_calibration import calibrate_observables,choose_observable_chart
+    from perc.observable_calibration import calibrate_observables,choose_observable_chart
     names=("energy","spin2")
     rows=[dict(group=str(i),actual={"energy":.3,"spin2":.5},predicted={"energy":.2,"spin2":.4}) for i in range(25)]
     c=calibrate_observables(rows,names)

@@ -1,6 +1,6 @@
 # PERC-EN compressed MPO acceleration
 
-Additive patch: `tope/quantum/perc/electron_nuclear_mpo.py` imports the earlier
+Additive patch: `perc/electron_nuclear_mpo.py` imports the earlier
 PERC-EN `electron_nuclear.py` and native PERC TensorTrain/MPS interfaces. A
 self-contained snapshot of those dependencies is provided for reproducibility.
 No repository writes were made. CPU complex128, PyTorch 2.10.0+cpu, NumPy

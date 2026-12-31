@@ -1,52 +1,14 @@
 """Tests for the §3 cross-rank gyro cross-attention (GyroCrossAttention).
-
-Dense bipartite analog of GyroCCAttentionBlock; loaded by file path with
-``tope.*`` package stubs (see conftest.py for the isolation rationale).
 """
 
 from __future__ import annotations
-
-import importlib.util
-import sys
-import types
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _stub_pkg(name: str, path: Path) -> None:
-    if name not in sys.modules:
-        mod = types.ModuleType(name)
-        mod.__path__ = [str(path)]
-        mod._gyro_test_stub = True
-        sys.modules[name] = mod
-
-
-def _load(name: str, path: Path):
-    if name in sys.modules and getattr(sys.modules[name], "__file__", None):
-        return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, str(path))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-_stub_pkg("tope", _REPO_ROOT / "tope")
-_stub_pkg("tope.topology", _REPO_ROOT / "tope" / "topology")
-_stub_pkg("tope.models", _REPO_ROOT / "tope" / "models")
-_load("tope.topology.gyro_memory", _REPO_ROOT / "tope" / "topology" / "gyro_memory.py")
-_load("tope.topology.g_structure", _REPO_ROOT / "tope" / "topology" / "g_structure.py")
-_load("tope.models.cc_attention", _REPO_ROOT / "tope" / "models" / "cc_attention.py")
-cax = _load(
-    "tope.models.cross_attention_improved",
-    _REPO_ROOT / "tope" / "models" / "cross_attention_improved.py",
-)
+from perc.tope.models import cross_attention_improved as cax
 
 
 @pytest.fixture(autouse=True)

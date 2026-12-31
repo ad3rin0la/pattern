@@ -42,7 +42,7 @@ counts and path counts are logical diagnostics, not measured FLOPs or bytes.
 ## Usage
 
 ```python
-from tope.quantum.perc import ATGPhysicalCCANN, MessagePlan, AdaptiveComplex
+from perc import ATGPhysicalCCANN, MessagePlan, AdaptiveComplex
 plan = MessagePlan.build(AdaptiveComplex.build(len(z), cells))
 model = ATGPhysicalCCANN(width=32, rank=8, kmax=6)
 out, force = model.energy_forces(z, positions.double(), masses, plan,

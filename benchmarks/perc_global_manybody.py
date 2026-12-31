@@ -4,8 +4,8 @@ from pathlib import Path
 from perc_cpu import isolate
 isolate()
 import torch
-from tope.quantum.perc import GlobalComplex,global_channels
-from tope.quantum.perc.global_manybody import dense_global_channels
+from perc import GlobalComplex,global_channels
+from perc.global_manybody import dense_global_channels
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--output",type=Path,required=True);a=p.parse_args()

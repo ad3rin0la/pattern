@@ -1,13 +1,13 @@
 import itertools,math
 import numpy as np
 import torch
-from tope.quantum.perc.cartesian_response import field_energy,fit_field_tensors,symmetrize
-from tope.quantum.perc.spin_tensor_reference import SpinMoments
-from tope.quantum.perc.hierarchical_observables import HierarchicalObservablePERC
-from tope.quantum.perc.hierarchical_training import active_learning_round
-from tope.quantum.perc.observable_potential import CHANNELS
-from tope.quantum.perc.global_complex import GlobalComplex
-from tope.quantum.perc.electronic_baseline import RHFBaseline
+from perc.cartesian_response import field_energy,fit_field_tensors,symmetrize
+from perc.spin_tensor_reference import SpinMoments
+from perc.hierarchical_observables import HierarchicalObservablePERC
+from perc.hierarchical_training import active_learning_round
+from perc.observable_potential import CHANNELS
+from perc.global_complex import GlobalComplex
+from perc.electronic_baseline import RHFBaseline
 
 def test_full_spin_reference():
     n=2;s=np.zeros(16,dtype=complex)

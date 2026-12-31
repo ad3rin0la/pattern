@@ -2,7 +2,7 @@
 import json
 import numpy as np
 import torch
-from tope.quantum.perc.active_mlip import active_integrals, EV_PER_HARTREE
+from perc.active_mlip import active_integrals, EV_PER_HARTREE
 
 
 def energy(q):

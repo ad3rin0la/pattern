@@ -5,7 +5,7 @@ representations reduce the amount of work. `CostAwareGate` handles the separate
 question of whether an optional expensive update is worth invoking at all.
 
 ```python
-from tope.models.cost_aware import CostAwareConfig, CostAwareGate, WorkEstimate
+from perc.tope.models.cost_aware import CostAwareConfig, CostAwareGate, WorkEstimate
 
 gate = CostAwareGate(CostAwareConfig(
     trigger_threshold=0.7,

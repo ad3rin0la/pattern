@@ -9,10 +9,10 @@ import statistics
 import time
 import torch
 
-from tope.quantum.perc.execution import Execution
-from tope.quantum.perc.gradients import device_tree_forces
-from tope.quantum.perc.resident import GraphCache
-from tope.quantum.perc.resident_md import TreeProvider
+from perc.execution import Execution
+from perc.gradients import device_tree_forces
+from perc.resident import GraphCache
+from perc.resident_md import TreeProvider
 
 
 def benchmark(device, atoms=2, frames=5, graph=False):

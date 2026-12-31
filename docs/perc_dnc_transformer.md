@@ -57,7 +57,7 @@ Byte accounting excludes Python container overhead and temporary workspaces.
 ## Public API
 
 ```python
-from tope.quantum.perc import (
+from perc import (
     PERCSolver, DNCTransformer, GeneratorTransformer, GeneratorMemory,
     ChargeMPO, density_sources, transfer_sources,
 )
@@ -116,10 +116,10 @@ its scalar energy evaluation, but a trained CCANN adapter is not included.
 ## Reproduce CPU validation
 
 ```sh
-OPENBLAS_NUM_THREADS=1 PYTHONPATH=tope/quantum/perc python tests/test_perc_dnc_transformer.py
-OPENBLAS_NUM_THREADS=1 PYTHONPATH=tope/quantum/perc python tests/test_perc_correlation_field.py
-OPENBLAS_NUM_THREADS=1 PYTHONPATH=tope/quantum/perc python tests/test_perc_symmetry_blocks.py
-OPENBLAS_NUM_THREADS=1 PYTHONPATH=tope/quantum/perc python benchmarks/perc_dnc_transformer.py
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. python tests/test_perc_dnc_transformer.py
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. python tests/test_perc_correlation_field.py
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. python tests/test_perc_symmetry_blocks.py
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. python benchmarks/perc_dnc_transformer.py
 ```
 
 Dependencies: NumPy, SciPy, SymPy for standalone tests. Repository-wide

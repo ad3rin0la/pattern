@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from tope.quantum.perc.ab_initio.closure_contraction import certify
+from perc.ab_initio.closure_contraction import certify
 
 
 class Tests(unittest.TestCase):

@@ -70,7 +70,7 @@ on transition forces.
 
 ```python
 import torch
-from tope.quantum.perc import MultimodalPERC
+from perc import MultimodalPERC
 z = torch.tensor([8,1,1])
 R = torch.tensor([[0.,0.,0.],[.76,0.,.59],[-.76,0.,.59]])
 model = MultimodalPERC(width=24, rank=4, order=3,

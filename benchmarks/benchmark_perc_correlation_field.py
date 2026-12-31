@@ -8,10 +8,10 @@ from dataclasses import asdict
 import numpy as np
 
 try:
-    from tope.quantum.perc.correlation_field import (ChargeMPO,ChargeMPS,
+    from perc.correlation_field import (ChargeMPO,ChargeMPS,
         solve_correlation_field,solve_adaptive_tensor_field,molecular_operator,hubbard_trajectory)
 except ModuleNotFoundError as exc:
-    if exc.name!="tope":raise
+    if exc.name!="perc":raise
     from correlation_field import (ChargeMPO,ChargeMPS,solve_correlation_field,
         solve_adaptive_tensor_field,molecular_operator,hubbard_trajectory)
 

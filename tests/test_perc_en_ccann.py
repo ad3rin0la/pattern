@@ -5,11 +5,11 @@ import torch
 from scipy.integrate import solve_ivp
 from scipy.linalg import expm
 from functools import reduce
-from tope.quantum.perc.adaptive_complex import AdaptiveComplex
-from tope.quantum.perc.atg_ccann import ATGPhysicalCCANN, MessagePlan
-from tope.quantum.perc.electron_nuclear import ProductTerm, TensorTrain, Controls, Observable, Hamiltonian, HBAR
-from tope.quantum.perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
-from tope.quantum.perc.electron_nuclear_ccann import ModalChannel, FieldChannel, CCANNFeedback, VariationalENField, CoupledCCANNEN
+from perc.adaptive_complex import AdaptiveComplex
+from perc.atg_ccann import ATGPhysicalCCANN, MessagePlan
+from perc.electron_nuclear import ProductTerm, TensorTrain, Controls, Observable, Hamiltonian, HBAR
+from perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
+from perc.electron_nuclear_ccann import ModalChannel, FieldChannel, CCANNFeedback, VariationalENField, CoupledCCANNEN
 
 D=torch.float64
 
@@ -114,7 +114,7 @@ def test_zero_field_gate():
     assert np.allclose(mat(f.evaluate(x)['terms']),mat(H.terms))
 
 def test_shared_vibration_feedback():
-    from tope.quantum.perc.vibration_response import VibrationResponse
+    from perc.vibration_response import VibrationResponse
     H,x,obs,_,_,plan=fixture()
     torch.manual_seed(4)
     z=torch.tensor([1,8]); p=torch.tensor([[0.,0.,0.],[1.,0.,0.]],dtype=D)

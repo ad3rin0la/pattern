@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from tope.quantum.perc.execution import Execution, available_devices
-from tope.quantum.perc.compression.cholesky import ERIFactors
-from tope.quantum.perc.compression.complementary import WordEnvironment
+from perc.execution import Execution, available_devices
+from perc.compression.cholesky import ERIFactors
+from perc.compression.complementary import WordEnvironment
 
 
 @pytest.fixture(params=["cpu", "mps", "cuda"])
@@ -71,7 +71,7 @@ def test_device_policy(monkeypatch):
 
 
 def test_direct_metric(backend):
-    from tope.quantum.perc.integrals import molecular_integrals
+    from perc.integrals import molecular_integrals
 
     atoms = [1, 1, 1, 1]
     coords = [[0., 0., i*1.6] for i in range(4)]
@@ -86,7 +86,7 @@ def test_direct_metric(backend):
 
 
 def test_cached_sweeps(backend):
-    from tope.quantum.perc.mps_solver import ProductTerm, two_site_dmrg
+    from perc.mps_solver import ProductTerm, two_site_dmrg
 
     x = torch.tensor([[0., 1.], [1., 0.]], dtype=torch.double)
     z = torch.diag(x.new_tensor([1., -1.]))
@@ -113,9 +113,9 @@ def test_h2_energy_force(backend):
 
 @pytest.mark.parametrize("mpo", [False, True])
 def test_resident_tree(backend, mpo):
-    from tope.quantum.perc.compression.spin_tree import balanced, spin_site
-    from tope.quantum.perc.compression.su2_dmrg import SU2TreeDMRG, _MPO
-    from tope.quantum.perc.compression.reduced_benchmark_helpers import spin_pair, dense
+    from perc.compression.spin_tree import balanced, spin_site
+    from perc.compression.su2_dmrg import SU2TreeDMRG, _MPO
+    from perc.compression.reduced_benchmark_helpers import spin_pair, dense
 
     terms = sum((spin_pair(4, i, i+1) for i in range(3)), [])
     target = torch.linalg.eigvalsh(dense(terms))[0]
@@ -134,8 +134,8 @@ def test_resident_tree(backend, mpo):
 
 
 def test_cartesian_device(backend):
-    from tope.quantum.perc.device_gaussian import device_integrals
-    from tope.quantum.perc.integrals import Shell, molecular_integrals
+    from perc.device_gaussian import device_integrals
+    from perc.integrals import Shell, molecular_integrals
 
     xyz = torch.tensor([[0., .2, -.1], [.35, -.1, 1.5]], dtype=torch.double)
     shells = [Shell(0, 0, (1.,), (1.,)), Shell(1, 1, (.8,), (1.,)),
@@ -152,8 +152,8 @@ def test_cartesian_device(backend):
 
 @pytest.mark.parametrize("polarized", [False, True])
 def test_device_analytic(backend, polarized):
-    from tope.quantum.perc.gradients import device_rhf_forces, rhf_analytic_forces
-    from tope.quantum.perc.integrals import Shell, molecular_rhf
+    from perc.gradients import device_rhf_forces, rhf_analytic_forces
+    from perc.integrals import Shell, molecular_rhf
 
     xyz = torch.tensor([[0., 0., 0.], [.3, -.2, 1.4]], dtype=torch.double)
     shells = [Shell(i, 0, (1.,), (1.,)) for i in range(2)] + [
@@ -176,7 +176,7 @@ def test_device_analytic(backend, polarized):
 
 def test_tree_force(backend):
     from benchmarks.perc_gpu import energy
-    from tope.quantum.perc.gradients import device_tree_forces
+    from perc.gradients import device_tree_forces
 
     e, f = device_tree_forces([1, 1], [[0., 0., 0.], [0., 0., 1.4]], backend)
     step = 1e-4
@@ -189,9 +189,9 @@ def test_tree_force(backend):
 def test_h4_stationary_tree(backend):
     """Weak Schmidt channels previously lost ~9e-4 Ha on FP32 Metal."""
     from itertools import product
-    from tope.quantum.perc.correlated import molecular_terms, ao_to_mo
-    from tope.quantum.perc.integrals import molecular_integrals
-    from tope.quantum.perc.gradients import device_tree_forces
+    from perc.correlated import molecular_terms, ao_to_mo
+    from perc.integrals import molecular_integrals
+    from perc.gradients import device_tree_forces
 
     xyz = torch.tensor([[0., 0., i*1.5] for i in range(4)], dtype=torch.double)
     states = torch.tensor([s for s in product(range(2), repeat=8)

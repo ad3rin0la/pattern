@@ -1,25 +1,16 @@
 """Finite-chart density-field regression tests, independent of graph extras."""
-from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 import itertools
-import sys
 
 import pytest
 import torch
 
-root = Path(__file__).resolve().parents[1] / 'tope' / 'quantum'
-for name, path in [('_field_q',root),('_field_q.perc',root/'perc'),
-                   ('_field_q.perc.compression',root/'perc'/'compression')]:
-    package=ModuleType(name)
-    package.__path__=[str(path)]
-    sys.modules[name]=package
-
-from _field_q.perc.density_field import (
+from perc.density_field import (
     TensorTrain,SpatialHierarchy,OperatorDNC,JointTemporalModes,DensityField,
     purified_density,conservative_force,variational_energy,restrict,product,
 )
-from _field_q.perc.mps_solver import ProductTerm
-from _field_q.perc.electron_nuclear_ccann import CCANNFeedback
+from perc.mps_solver import ProductTerm
+from perc.electron_nuclear_ccann import CCANNFeedback
 
 
 def ket(bits,coefficient=1):
@@ -150,7 +141,7 @@ def test_temporal_forecast_reuses_certified_cell_channels():
 
 
 def test_orbital_link_exact_fermionic_rotation_and_retrieval():
-    from _field_q.perc.density_transport import OrbitalLink,transport_orbitals
+    from perc.density_transport import OrbitalLink,transport_orbitals
     gen=torch.Generator().manual_seed(12)
     U,_=torch.linalg.qr(torch.randn(4,4,dtype=torch.cdouble,generator=gen))
     link=OrbitalLink.from_overlap(U)
@@ -194,7 +185,7 @@ def test_adaptive_hierarchy_reroutes_dimer_correlations():
 
 
 def test_learned_controller_uses_bounded_observed_refinement():
-    from _field_q.perc.density_control import LearnedRefinement
+    from perc.density_control import LearnedRefinement
     torch.manual_seed(4)
     controller=LearnedRefinement(hidden=8,replay_capacity=4)
     field=DensityField(range(2),1,controller=controller,refinement_budget=1,
@@ -213,7 +204,7 @@ def test_learned_controller_uses_bounded_observed_refinement():
 
 
 def test_moving_frame_force_includes_ao_metric_and_gauge():
-    from _field_q.perc.density_transport import moving_frame_force,orthonormal_frame
+    from perc.density_transport import moving_frame_force,orthonormal_frame
     z=torch.diag(torch.tensor([0.,1.],dtype=torch.double))
     eye=torch.eye(2,dtype=torch.double)
     create=torch.tensor([[0.,0.],[1.,0.]],dtype=torch.double)
@@ -249,9 +240,9 @@ def test_moving_frame_force_includes_ao_metric_and_gauge():
 
 @pytest.mark.parametrize('twoS',[0,2])
 def test_native_su2_density_field_contraction(twoS):
-    from _field_q.perc.compression.spin_tree import orbital_site
-    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
-    from _field_q.perc.density_su2 import spin_tree_train,native_operator_expectation
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.su2_dmrg import SU2TreeDMRG
+    from perc.density_su2 import spin_tree_train,native_operator_expectation
     model=SU2TreeDMRG([orbital_site()]*2,(0,1),(2,twoS,0),cap=2,seed=3)
     state,err=spin_tree_train(model)
     assert err<1e-10
@@ -278,7 +269,7 @@ def test_native_su2_density_field_contraction(twoS):
 
 
 def test_spin_scalar_frame_and_adaptive_ccann():
-    from _field_q.perc.density_transport import OrbitalLink,transport_orbitals
+    from perc.density_transport import OrbitalLink,transport_orbitals
     state=ket('1001').add(ket('0110',-1))
     # Start with real operator memory, then return through a complex gauge.
     state=TensorTrain(tuple(a.real for a in state.cores))
@@ -303,9 +294,9 @@ def test_spin_scalar_frame_and_adaptive_ccann():
 
 
 def test_native_su2_right_subtree_and_ccann():
-    from _field_q.perc.compression.spin_tree import orbital_site
-    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
-    from _field_q.perc.density_su2 import spin_tree_train
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.su2_dmrg import SU2TreeDMRG
+    from perc.density_su2 import spin_tree_train
     model=SU2TreeDMRG([orbital_site()]*3,(0,(1,2)),(3,1,1),cap=2,seed=11)
     state,_=spin_tree_train(model)
     field=DensityField(range(6),3,spin=(1,-1)*3,spin_target=1,
@@ -324,7 +315,7 @@ def test_native_su2_right_subtree_and_ccann():
 
 
 def test_arbitrary_fermionic_permutation_spectator_and_inverse():
-    from _field_q.perc.orbital_ordering import permute_orbitals
+    from perc.orbital_ordering import permute_orbitals
     # Electron modes 0,2,3; middle spectator has three levels.
     basis=torch.eye(2,dtype=torch.cdouble)
     vib=torch.eye(3,dtype=torch.cdouble)
@@ -347,7 +338,7 @@ def test_arbitrary_fermionic_permutation_spectator_and_inverse():
 
 
 def test_unrestricted_adaptive_orbital_reordering():
-    from _field_q.perc.orbital_ordering import ordering_cost
+    from perc.orbital_ordering import ordering_cost
     # Two entangled pairs cross the original interval split: (0,2),(1,3).
     a=ket('1100').add(ket('1001')).add(ket('0110',-1)).add(ket('0011'))
     field=DensityField(range(4),2,adaptive_order=True,adaptive_topology=True,
@@ -363,9 +354,9 @@ def test_unrestricted_adaptive_orbital_reordering():
 
 
 def test_reduced_wigner_matches_magnetic_for_general_complex_mpo():
-    from _field_q.perc.compression.spin_tree import orbital_site
-    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
-    from _field_q.perc.density_su2 import native_operator_expectation
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.su2_dmrg import SU2TreeDMRG
+    from perc.density_su2 import native_operator_expectation
     model=SU2TreeDMRG([orbital_site()]*3,(0,(1,2)),(3,1,1),cap=2,seed=10)
     gen=torch.Generator().manual_seed(15)
     op=TensorTrain(tuple(torch.randn(l,4,r,dtype=torch.cdouble,generator=gen)
@@ -376,9 +367,9 @@ def test_reduced_wigner_matches_magnetic_for_general_complex_mpo():
 
 
 def test_native_reduced_spin_with_noncontiguous_orbitals():
-    from _field_q.perc.compression.spin_tree import orbital_site
-    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
-    from _field_q.perc.density_su2 import native_operator_expectation,spin_tree_train
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.su2_dmrg import SU2TreeDMRG
+    from perc.density_su2 import native_operator_expectation,spin_tree_train
     model=SU2TreeDMRG([orbital_site()]*3,((2,0),1),(3,1,1),cap=2,seed=10)
     state,_=spin_tree_train(model,max_bond=128)
     gen=torch.Generator().manual_seed(7)
@@ -393,7 +384,7 @@ def test_native_reduced_spin_with_noncontiguous_orbitals():
 
 
 def test_coupled_stationary_response_and_relaxed_hessian():
-    from _field_q.perc.coupled_response import optimize_coupled,coupled_response
+    from perc.coupled_response import optimize_coupled,coupled_response
     H=torch.tensor([[4.,1.3],[1.3,2.]],dtype=torch.double)
     B=torch.tensor([[.5,1.],[1.1,-.3]],dtype=torch.double)
     G=torch.tensor([[3.,.2],[.2,2.]],dtype=torch.double)
@@ -412,7 +403,7 @@ def test_coupled_stationary_response_and_relaxed_hessian():
 
 
 def test_coupled_response_rejects_gauge_null_space():
-    from _field_q.perc.coupled_response import optimize_coupled,coupled_response
+    from perc.coupled_response import optimize_coupled,coupled_response
     def energy(R,a,b):return (a+b-R).square().sum()+R.square().sum()
     R=torch.tensor([.3],dtype=torch.double)
     z=torch.zeros(1,dtype=torch.double)
@@ -423,9 +414,9 @@ def test_coupled_response_rejects_gauge_null_space():
 
 
 def test_reduced_wigner_ritz_sweep():
-    from _field_q.perc.compression.spin_tree import orbital_site
-    from _field_q.perc.compression.su2_dmrg import SU2TreeDMRG
-    from _field_q.perc.reduced_spin import reduced_sweep,reduced_expectation
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.su2_dmrg import SU2TreeDMRG
+    from perc.reduced_spin import reduced_sweep,reduced_expectation
     model=SU2TreeDMRG([orbital_site()]*2,(0,1),(2,0,0),cap=2,seed=9)
     # Onsite occupation penalty and a site energy; lowest singlet has one
     # electron on each site. MPO sum with bond two.
@@ -441,7 +432,7 @@ def test_reduced_wigner_ritz_sweep():
 
 
 def test_differentiable_frozen_permutation():
-    from _field_q.perc.orbital_ordering import permute_orbitals
+    from perc.orbital_ordering import permute_orbitals
     t=torch.tensor(.4,dtype=torch.double,requires_grad=True)
     state=ket('110').add(ket('011',t))
     order=(2,1,0)
@@ -453,7 +444,7 @@ def test_differentiable_frozen_permutation():
 
 
 def test_bound_aware_controller_training():
-    from _field_q.perc.density_control import BoundAwareRefinement
+    from perc.density_control import BoundAwareRefinement
     policy=BoundAwareRefinement(hidden=8,replay_capacity=16)
     field=DensityField(range(2),1,controller=policy,refinement_budget=2,
                        memory=OperatorDNC(max_channels=2,max_bond=16))

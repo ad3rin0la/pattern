@@ -3,11 +3,11 @@ on:
   push:
     branches: ['claude/pattern']
     paths:
-      - 'tope/quantum/perc/hierarchical_observables.py'
-      - 'tope/quantum/perc/hierarchical_training.py'
-      - 'tope/quantum/perc/cartesian_response.py'
-      - 'tope/quantum/perc/spin_tensor_reference.py'
-      - 'tope/quantum/perc/electronic_baseline.py'
+      - 'perc/hierarchical_observables.py'
+      - 'perc/hierarchical_training.py'
+      - 'perc/cartesian_response.py'
+      - 'perc/spin_tensor_reference.py'
+      - 'perc/electronic_baseline.py'
       - 'benchmarks/perc_hierarchical_transfer.py'
       - 'tests/test_perc_hierarchical_observables.py'
       - '.github/workflows/perc-hierarchical-observables.yml'

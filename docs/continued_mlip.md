@@ -4,7 +4,7 @@ From the repository root, use a separate instance for each trajectory.
 
 ```python
 import torch
-from tope.quantum.perc.continued_mlip import continued_angular
+from perc.continued_mlip import continued_angular
 
 model = continued_angular("benchmarks/perc_angular", start=.05, stop=.15)
 z = torch.tensor([1, 1])

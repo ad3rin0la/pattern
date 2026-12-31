@@ -2,9 +2,9 @@ import itertools
 import math
 import torch
 import numpy as np
-from tope.quantum.perc.reciprocal_manybody import distinct_mode_product,ReciprocalManyBody
-from tope.quantum.perc.response_rank import audit_jet_ranks
-from tope.quantum.perc.counterpoise_reference import counterpoise_expansion
+from perc.reciprocal_manybody import distinct_mode_product,ReciprocalManyBody
+from perc.response_rank import audit_jet_ranks
+from perc.counterpoise_reference import counterpoise_expansion
 
 def test_reciprocal_distinct_and_force():
     torch.manual_seed(3)
@@ -34,8 +34,8 @@ def test_counterpoise_ghost_basis():
 
 
 def test_shared_rank_and_reciprocal_fit():
-    from tope.quantum.perc.response_rank import shared_jet_rank
-    from tope.quantum.perc.reciprocal_manybody import fit_reciprocal_modes
+    from perc.response_rank import shared_jet_rank
+    from perc.reciprocal_manybody import fit_reciprocal_modes
     j={s:dict(energy=.1*(1+s[0]),forces=np.array([.2,.4]),response=np.array([.3,-.2])) for s in itertools.combinations(range(4),3)}
     result=shared_jet_rank(4,3,j,ranks=(1,2,4,8,16),energy_tol=1e-9,force_tol=1e-9,response_tol=1e-9)
     assert result["required_rank"] is not None

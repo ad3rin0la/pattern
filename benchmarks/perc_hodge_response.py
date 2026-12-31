@@ -12,9 +12,9 @@ import numpy as np
 from scipy import sparse as sp
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc import (AdaptiveComplex,ChainComplex,MatrixFreeHodge,HodgeOperator,PERCSolver,
+from perc import (AdaptiveComplex,ChainComplex,MatrixFreeHodge,HodgeOperator,PERCSolver,
     sparse_chain_reduce,Representation,fit_joint_topology_policy)
-from tope.quantum.perc.hierarchical_response import spring_stiffness
+from perc.hierarchical_response import spring_stiffness
 
 def compare(K,b,c,k,*,omega=0.,damping=None,metrics=None):
     t=time.perf_counter()

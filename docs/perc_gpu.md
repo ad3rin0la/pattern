@@ -3,7 +3,7 @@
 Use the same PyTorch interface on Apple Metal and NVIDIA CUDA.
 
 ```python
-from tope.quantum.perc.execution import Execution, available_devices
+from perc.execution import Execution, available_devices
 
 print(available_devices())
 run = Execution("auto")  # or "cpu", "mps", "cuda", "cuda:0"
@@ -34,7 +34,7 @@ Metal uses CPU FP64 for both local eigendecomposition and the SVD split.
 CUDA uses device FP64. This path is separate from native SU(2) tree sweeps.
 
 ```python
-from tope.quantum.perc.integrals import molecular_integrals
+from perc.integrals import molecular_integrals
 
 mol = molecular_integrals([1, 1], [[0, 0, 0], [0, 0, 1.4]],
                           eri_format="cholesky", execution=run,
@@ -99,8 +99,8 @@ solvers are separate paths.
 ## Analytical nuclear forces
 
 ```python
-from tope.quantum.perc.execution import Execution
-from tope.quantum.perc.gradients import device_rhf_forces, device_tree_forces
+from perc.execution import Execution
+from perc.gradients import device_rhf_forces, device_tree_forces
 
 run = Execution("auto")
 xyz = [[0., 0., 0.], [0., 0., 1.4]]

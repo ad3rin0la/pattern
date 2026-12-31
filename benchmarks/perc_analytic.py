@@ -6,9 +6,9 @@ from time import perf_counter
 import torch
 
 from benchmarks.perc_gpu import energy
-from tope.quantum.perc.execution import Execution, available_devices
-from tope.quantum.perc.gradients import device_rhf_forces, device_tree_forces
-from tope.quantum.perc.integrals import molecular_rhf
+from perc.execution import Execution, available_devices
+from perc.gradients import device_rhf_forces, device_tree_forces
+from perc.integrals import molecular_rhf
 
 
 def coordinates(distance):

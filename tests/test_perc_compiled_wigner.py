@@ -1,11 +1,11 @@
 import math
 import torch
 import pytest
-from tope.quantum.perc.compression.compiled_wigner import CompiledSU2,Environment,BlockMetric,canonical_center,local_response,response_target_bond
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns,pivoted_columns,FactorHamiltonian,one_body_channels
-from tope.quantum.perc.compression.su2_dmrg import ProductTerm
-from tope.quantum.perc.compression.spin_tree import spin_site,orbital_site,chain,balanced
-from tope.quantum.perc.compression.reduced_benchmark_helpers import spin_pair,hubbard,dense,dense_mpo
+from perc.compression.compiled_wigner import CompiledSU2,Environment,BlockMetric,canonical_center,local_response,response_target_bond
+from perc.compression.direct_integrals import IntegralColumns,pivoted_columns,FactorHamiltonian,one_body_channels
+from perc.compression.su2_dmrg import ProductTerm
+from perc.compression.spin_tree import spin_site,orbital_site,chain,balanced
+from perc.compression.reduced_benchmark_helpers import spin_pair,hubbard,dense,dense_mpo
 D=torch.float64
 
 
@@ -66,7 +66,7 @@ def test_two_node():
     z,report=m.two_node_step(ch.tree,h,2,energy_tol=1e-9);assert abs(z.expectation(h)+1.6160254037844386)<1e-9
 
 def test_integrated_driver():
-    from tope.quantum.perc.compression.compiled_wigner import integral_direct_dmrg
+    from perc.compression.compiled_wigner import integral_direct_dmrg
     h=torch.tensor([[0.,-1.],[-1.,0.]],dtype=D);g=torch.zeros((2,)*4,dtype=D);g[0,0,0,0]=g[1,1,1,1]=4
     r=integral_direct_dmrg(IntegralColumns.dense(h,g),[[0.],[1.]],target=(2,0,0),cap=2,compression_caps=(1,),candidate_trees=[(0,1),(1,0)],sweeps=2,rotation_budget=0,two_node_budget=0)
     assert abs(r.energy-(4-math.sqrt(32))/2)<1e-10 and r.model.plan_stats

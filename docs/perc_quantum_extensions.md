@@ -17,7 +17,7 @@ experimental, not a validated production engine.
 ## Examples
 
 ```python
-from tope.quantum.perc import (
+from perc import (
     molecular_rks, molecular_integrals, molecular_rhf, rhf_analytic_forces,
     ao_to_mo, molecular_terms, sector_dmrg, reduced_density_matrices,
     polarizable_rhf

@@ -3,16 +3,16 @@ import math
 import os
 import pytest
 import torch
-from tope.quantum.perc.compression import (
+from perc.compression import (
     smooth_gate,Transition,Resolution,SmoothResolution,torch_energy_forces,
     weights_and_gradients,BlendedERI,ERIFactors,THCFactors,blend_mpo,blend_tt,
     align_factor_block,MPO,TensorTrain,MassHierarchy,lifted_spatial_resolution,
     harmonic_free_energy_correction,verlet_step,switching_work,canonical_step,
     AdaptiveCholeskyRHF,
 )
-from tope.quantum.perc import molecular_integrals,molecular_rhf
-from tope.quantum.perc.native.gaussian import build
-from tope.quantum.perc.compression.cholesky import differentiate_cholesky
+from perc import molecular_integrals,molecular_rhf
+from perc.native.gaussian import build
+from perc.compression.cholesky import differentiate_cholesky
 DT=torch.float64
 
 
@@ -127,7 +127,7 @@ def test_native_rank_transition_force(native):
 
 
 def test_cholesky_directional_derivative():
-    from tope.quantum.perc.compression import pivoted_cholesky
+    from perc.compression import pivoted_cholesky
     A=torch.tensor([[2.,.3,.1],[.3,1.2,.2],[.1,.2,.8]],dtype=DT)
     B=torch.tensor([[.1,.2,0.],[.2,.1,.1],[0.,.1,-.1]],dtype=DT)
     def fit(g):return pivoted_cholesky(2,diagonal=lambda:g.diag(),column=lambda p:g[:,p],fixed_pivots=(0,1),require_converged=False)
@@ -136,7 +136,7 @@ def test_cholesky_directional_derivative():
 
 
 def test_lazy_operator_chart_rank_transition():
-    from tope.quantum.perc.compression import OperatorResolution,SmoothOperatorFamily
+    from perc.compression import OperatorResolution,SmoothOperatorFamily
     v=torch.tensor([1.,2.],dtype=DT);x=torch.tensor([2.,1.],dtype=DT)
     t=TensorTrain.product([v,v]);u=t.add(TensorTrain.product([x,x]))
     seen=[]
@@ -160,8 +160,8 @@ def test_lazy_operator_chart_rank_transition():
 
 
 def test_ccann_body_order_promotion():
-    from tope.quantum.perc import PhysicalCCANN,PhysicalCell
-    from tope.quantum.perc.compression import ccann_resolution
+    from perc import PhysicalCCANN,PhysicalCell
+    from perc.compression import ccann_resolution
     torch.manual_seed(2)
     net=PhysicalCCANN(width=4).double()
     z=torch.tensor([1,1,1])

@@ -1,6 +1,6 @@
 import torch
 import time
-from tope.quantum.perc.correlated import molecular_terms, sector_dmrg
+from perc.correlated import molecular_terms, sector_dmrg
 
 
 def test_multisite_restart():
@@ -27,7 +27,7 @@ def test_multisite_restart():
 
 
 def test_water_force_and_exchange():
-    from tope.quantum.perc.water import water_model
+    from perc.water import water_model
     model = water_model()
     z = torch.tensor([8,1,1])
     x = torch.tensor([[0.,0,0],[.99,0,0],[-.19,.97,0]],dtype=torch.double)
@@ -43,7 +43,7 @@ def test_water_force_and_exchange():
 
 
 def test_active_hydrogen():
-    from tope.quantum.perc.active_mlip import ActiveDMRG
+    from perc.active_mlip import ActiveDMRG
     ref = ActiveDMRG()
     z = torch.tensor([1,1])
     x = torch.tensor([[0.,0,0],[.74,0,0]],dtype=torch.double)

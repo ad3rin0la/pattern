@@ -6,7 +6,7 @@ This reference implementation unifies oriented incidence, a shared adaptive
 coefficient basis, conservation by potential representation, cochain-compatible
 spacetime mesh transfers, matrix-free screened Hodge response, and a balanced
 Schur elimination on fixed-width strips. It is an independent research layer in
-`tope.quantum.perc.stokes`, not a replacement for electronic Hamiltonians,
+`perc.stokes`, not a replacement for electronic Hamiltonians,
 QM/MM force calculations, or the trained CCANN/DNC. The reference backend is
 NumPy/SciPy on CPU.
 
@@ -123,7 +123,7 @@ NumPy execution is not a tested distributed/GPU scheduler.
 
 ```python
 import numpy as np
-from tope.quantum.perc.stokes import (
+from perc.stokes import (
     SpaceTimeComplex, SharedChannels, ConservativeTensorComputer
 )
 

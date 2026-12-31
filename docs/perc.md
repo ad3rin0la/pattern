@@ -1,15 +1,15 @@
 # PERC — Persistent Energetic Response Complex
 
-The experimental `tope.quantum.perc` package accepts effective couplings on
-arbitrary subsets of sites. PERC is the sole namespace for energetic coupling,
-electronic response and native electronic-structure solvers. The separate legacy
-package has been removed; migrate imports to `tope.quantum.perc` and use `PERC`.
+The experimental `perc` package accepts effective couplings on
+arbitrary subsets of sites. Use `perc` for energetic coupling, electronic response
+and native electronic-structure solvers. Older imports continue to work
+through the [compatibility package](../README.md#migrating-from-tope).
 Complete QM/MM and reactive molecular dynamics remain research directions.
 Supply sparse coefficients directly when available,
 or recover every coefficient from a complete binary energy table.
 
 ```python
-from tope.quantum.perc import Coupling, PERC, binary_couplings
+from perc import Coupling, PERC, binary_couplings
 
 sites = (0, 1, 2, 3)
 energies = [0.0] * 15 + [-3.0]  # kJ/mol, bit-mask order
@@ -74,7 +74,7 @@ For the underlying CCNN operations, see the TDL book's
 
 ## Optional independent QM/MM reference adapters
 
-`tope.quantum.perc.qmmm` retains `ElectronicCCANNAdapter`, `Block2Adapter` and
+`perc.qmmm` retains `ElectronicCCANNAdapter`, `Block2Adapter` and
 `QMResult` for independent numerical validation. Install optional PennyLane and
 block2 separately and run `python -m perc_solver_validation` from the repository
 root. The SCF adapter accepts coordinates in bohr and fixed point charges and

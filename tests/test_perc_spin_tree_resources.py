@@ -1,11 +1,11 @@
 import math
 import torch
 import pytest
-from tope.quantum.perc.compression.spin_tree import SpinTree, spin_site, orbital_site, cg, expect
-from tope.quantum.perc.compression.resource_extensions import exact_cartesian_response, response_subspaces, generate_cells, ccann_order_charts, CorrelatedCellHead, smooth_energy
-from tope.quantum.perc.compression.graph_resources import GraphState,candidate_graphs
-from tope.quantum.perc.compression.metal_benchmark import reference
-from tope.quantum.perc.compression import metal_benchmark
+from perc.compression.spin_tree import SpinTree, spin_site, orbital_site, cg, expect
+from perc.compression.resource_extensions import exact_cartesian_response, response_subspaces, generate_cells, ccann_order_charts, CorrelatedCellHead, smooth_energy
+from perc.compression.graph_resources import GraphState,candidate_graphs
+from perc.compression.metal_benchmark import reference
+from perc.compression import metal_benchmark
 from pathlib import Path
 import json
 D=torch.float64

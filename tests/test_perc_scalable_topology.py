@@ -4,7 +4,7 @@ import pytest
 import torch
 from scipy import sparse as sp
 from scipy.sparse.linalg import LinearOperator
-from tope.quantum.perc import (AdaptiveComplex,ChainComplex,HodgeOperator,OperatorMetric,MatrixFreeHodge,
+from perc import (AdaptiveComplex,ChainComplex,HodgeOperator,OperatorMetric,MatrixFreeHodge,
     sparse_chain_reduce,embedded_persistence,sheaf_persistence,ConsistentRestrictionMaps,CellularSheaf,
     device_cancel_pivot,Representation,fit_joint_topology_policy,PERCSolver)
 

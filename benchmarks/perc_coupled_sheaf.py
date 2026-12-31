@@ -12,9 +12,9 @@ import torch
 from scipy.optimize import minimize_scalar
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc import AdaptiveComplex,Representation,EnergeticSheafRepresentation,PERCSolver
-from tope.quantum.perc.integrals import molecular_integrals
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns
+from perc import AdaptiveComplex,Representation,EnergeticSheafRepresentation,PERCSolver
+from perc.integrals import molecular_integrals
+from perc.compression.direct_integrals import IntegralColumns
 
 def run():
     from pyscf import fci,lib

@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
-from tope.quantum.perc.ab_initio import ActiveHamiltonian, tensor
-from tope.quantum.perc.ab_initio.joint import hamiltonian
+from perc.ab_initio import ActiveHamiltonian, tensor
+from perc.ab_initio.joint import hamiltonian
 
 
 class Bridge(unittest.TestCase):
@@ -25,7 +25,7 @@ class Bridge(unittest.TestCase):
         )
 
     def test_hydrogen(self):
-        from tope.quantum.perc.integrals import molecular_integrals
+        from perc.integrals import molecular_integrals
 
         a = ActiveHamiltonian.from_native(
             molecular_integrals([1, 1], [[0.0, 0.0, 0.0], [0.0, 0.0, 1.4]])

@@ -2,15 +2,15 @@
 import unittest
 import numpy as np
 try:
-    from tope.quantum.perc.correlation_field import (ChargeMPO,ChargeMPS,
+    from perc.correlation_field import (ChargeMPO,ChargeMPS,
         solve_correlation_field,_apply,mpo_expectation)
-    from tope.quantum.perc.symmetry_blocks import (CompiledMPO,SweepCache,
+    from perc.symmetry_blocks import (CompiledMPO,SweepCache,
         fusion_recoupling,recouple_reduced,sector_svd)
-    from tope.quantum.perc.block_response import (solve_block_response,
+    from perc.block_response import (solve_block_response,
         density_sources,transfer_sources,ResponseMemory)
-    from tope.quantum.perc.density_fitted_blocks import density_fitted_charge_mpo,one_body_automaton
+    from perc.density_fitted_blocks import density_fitted_charge_mpo,one_body_automaton
 except ModuleNotFoundError as exc:
-    if exc.name!="tope":raise
+    if exc.name!="perc":raise
     from correlation_field import ChargeMPO,ChargeMPS,solve_correlation_field,_apply,mpo_expectation
     from symmetry_blocks import CompiledMPO,SweepCache,fusion_recoupling,recouple_reduced,sector_svd
     from block_response import solve_block_response,density_sources,transfer_sources,ResponseMemory

@@ -16,8 +16,8 @@ Each test pins a specific resolution claim from the design discussion:
 import numpy as np
 import pytest
 
-from tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
-from tope.dynamics import (
+from perc.tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
+from perc.tope.dynamics import (
     FreeEnergyConfig,
     NMAConfig,
     NormalModeAnalysis,
@@ -167,7 +167,7 @@ def test_per_mode_entropy_change_size_invariant():
 # ── #5: DynamicsScorer wires into the engineering engine ─────────────────────
 
 def test_dynamics_scorer_in_engine():
-    from tope.engineering import (
+    from perc.tope.engineering import (
         DynamicsScorer, EngineConfig, EngineeringEngine, Mutation,
         SaturationScan,
     )

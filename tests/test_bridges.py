@@ -28,8 +28,8 @@ against the "right" data.
 import numpy as np
 import pytest
 
-from tope.data.bfactor import BFactorRecord
-from tope.dynamics import (
+from perc.tope.data.bfactor import BFactorRecord
+from perc.tope.dynamics import (
     compare_bridges,
     compute_spectrum,
     diagonal_spd_bridge,
@@ -40,7 +40,7 @@ from tope.dynamics import (
     trace_bond_directed_bridge,
     trace_isotropic_bridge,
 )
-from tope.dynamics.calibration import B_PREFACTOR, KB_KCAL
+from perc.tope.dynamics.calibration import B_PREFACTOR, KB_KCAL
 
 
 # ── Synthetic sheaf sections + metric ────────────────────────────────────────

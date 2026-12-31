@@ -3,15 +3,15 @@
 import torch
 import torch.nn as nn
 
-from tope.data.molecule import MOL_EDGE_FEAT_DIM, MOL_FEAT_DIM, smiles_to_graph
-from tope.models.domain_discovery import (
+from perc.tope.data.molecule import MOL_EDGE_FEAT_DIM, MOL_FEAT_DIM, smiles_to_graph
+from perc.tope.models.domain_discovery import (
     DomainDiscoveryConfig,
     DomainDiscoveryHead,
     permutation_match,
 )
-from tope.models.tope_model import CompleteToPEConfig, CompleteToPEModel
-from tope.training.losses import EnhancedMultiTaskLoss
-from tope.training.domain_evaluation import evaluate_domains
+from perc.tope.models.tope_model import CompleteToPEConfig, CompleteToPEModel
+from perc.tope.training.losses import EnhancedMultiTaskLoss
+from perc.tope.training.domain_evaluation import evaluate_domains
 
 
 def _edges(*pairs):

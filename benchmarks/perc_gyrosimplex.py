@@ -12,12 +12,12 @@ import torch
 from scipy.sparse.linalg import expm_multiply
 
 from benchmarks.perc_en.molecular import pyrazine
-from tope.quantum.perc import (
+from perc import (
     boost, fit_chart, gyro_sum, invariant_mass, kraus_transport, logical_bloch, lorentz_lift,
     project, refine_chart, spin_density,
 )
-from tope.quantum.perc.electron_nuclear import HBAR, Controls, TensorTrain
-from tope.quantum.perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
+from perc.electron_nuclear import HBAR, Controls, TensorTrain
+from perc.electron_nuclear_mpo import MPOHamiltonian, ReuseAdaptiveEN
 
 D = torch.float64
 

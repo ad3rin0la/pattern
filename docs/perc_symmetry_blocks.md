@@ -64,8 +64,8 @@ in orthonormal orbital coordinates; upstream error is separate.
 From the repository root:
 
 ```sh
-OPENBLAS_NUM_THREADS=1 PYTHONPATH=tope/quantum/perc python tests/test_perc_correlation_field.py
-OPENBLAS_NUM_THREADS=1 PYTHONPATH=tope/quantum/perc python tests/test_perc_symmetry_blocks.py
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. python tests/test_perc_correlation_field.py
+OPENBLAS_NUM_THREADS=1 PYTHONPATH=. python tests/test_perc_symmetry_blocks.py
 ```
 
 Dependencies: NumPy, SciPy, SymPy. The standalone CPU tests use the exact

@@ -10,8 +10,8 @@ from pathlib import Path
 import torch
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc import PERCSolver
-from tope.quantum.perc.topology_refinement import GroupedOmissionCalibration
+from perc import PERCSolver
+from perc.topology_refinement import GroupedOmissionCalibration
 
 def geometry(distance):
     return torch.tensor([[0.,0.,0.],[0.,0.,.74],[0.,0.,distance],[0.,0.,distance+.74]],dtype=torch.float64)

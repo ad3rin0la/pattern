@@ -4,12 +4,12 @@ import math
 import pytest
 import torch
 
-from tope.quantum.perc import (
+from perc import (
     AdaptiveComplex, MessagePlan, boost, coherent_density, face_distance,
     fit_chart, gyro_field, gyro_sum, invariant_mass, kraus_transport,
     logical_bloch, lorentz_lift, pauli, project, refine_chart, spin_density,
 )
-from tope.quantum.perc.electron_nuclear import TensorTrain
+from perc.electron_nuclear import TensorTrain
 
 D = torch.float64
 C = torch.complex128

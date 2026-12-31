@@ -1,11 +1,11 @@
 import torch
 import pytest
 
-from tope.quantum.perc import (
+from perc import (
     HigherOrderEmbedding, ReactiveHamiltonian, Block2Adapter,
     ElectronicCCANNAdapter, QMResult,
 )
-from tope.quantum.perc import qmmm
+from perc import qmmm
 
 
 def test_reactive_hamiltonian_and_embedding_support_arbitrary_order():

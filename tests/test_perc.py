@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import torch
 
-from tope.quantum.perc import (
+from perc import (
     PERC, Coupling, QCCANN, binary_couplings, coherent_power, dyson, mix_tones,
     oscillator, push_forward, walk_orders,
 )
@@ -118,9 +118,9 @@ def test_nth_order_tones_merge_coherently_with_gradient(order):
 
 
 def test_canonical_perc_imports():
-    from tope.quantum.perc.complex import PERC as complex_class
-    from tope.quantum.perc.layers import QCCANN as layer
-    from tope.quantum.perc.response import dyson as response
+    from perc.complex import PERC as complex_class
+    from perc.layers import QCCANN as layer
+    from perc.response import dyson as response
 
     assert complex_class is PERC
     assert layer is QCCANN

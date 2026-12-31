@@ -4,12 +4,12 @@ import math
 import numpy as np
 import pytest
 import torch
-from tope.quantum.perc import (Shell, molecular_integrals, molecular_rhf,
+from perc import (Shell, molecular_integrals, molecular_rhf,
                               molecular_rks, rhf_analytic_forces, finite_difference_forces)
-from tope.quantum.perc.integrals import boys
-from tope.quantum.perc.native.gaussian import build, library
-from tope.quantum.perc.compression import fit_thc,select_thc_points,pivoted_cholesky
-from tope.quantum.perc.dft import ao_values
+from perc.integrals import boys
+from perc.native.gaussian import build, library
+from perc.compression import fit_thc,select_thc_points,pivoted_cholesky
+from perc.dft import ao_values
 
 DT=torch.float64
 R=torch.tensor([[0.,0.,0.],[.2,.1,1.4]],dtype=DT)

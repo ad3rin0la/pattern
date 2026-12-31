@@ -12,7 +12,7 @@ def generate(frames):
     import numpy as np
     import torch
     from pyscf import gto,scf,mp,lib
-    from tope.quantum.perc.electronic_cochains import electronic_cochains
+    from perc.electronic_cochains import electronic_cochains
     lib.num_threads(1)
     B=1.8897261254578281;HA=27.211386245988
     systems=[
@@ -73,8 +73,8 @@ def main():
     a=p.parse_args()
     if a.isolated:isolate()
     import torch
-    from tope.quantum.perc.multifidelity_potential import MultimodalPERC
-    from tope.quantum.perc.pareto_training import train_multimodal,validate_rows
+    from perc.multifidelity_potential import MultimodalPERC
+    from perc.pareto_training import train_multimodal,validate_rows
     torch.set_num_threads(1)
     rows,failures=([json.loads(l) for l in a.data.read_text().splitlines() if l.strip()],[]) if a.data else generate(a.frames)
     if a.write_data:a.write_data.write_text("\n".join(map(json.dumps,rows))+"\n")

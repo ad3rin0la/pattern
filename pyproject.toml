@@ -3,9 +3,9 @@ requires = ["setuptools>=65.0", "wheel", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tope"
+name = "perc"
 version = "0.1.0"
-description = "ToPE: Topological Pattern Recognition for Enzymes - Structure-to-function prediction via persistent sheaf Laplacians and topological deep learning"
+description = "PERC: Persistent Energetic Response Complex for molecular energetics and adaptive physical modeling"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
@@ -13,6 +13,9 @@ authors = [
     {name = "Derin Fasipe"}
 ]
 keywords = [
+    "electronic structure",
+    "molecular simulation",
+    "tensor networks",
     "computational biology",
     "topological data analysis",
     "enzyme catalysis",
@@ -42,6 +45,13 @@ dependencies = [
     "numpy>=1.24,<2.0",
     "torch>=2.0",
     "opt-einsum>=3.3",
+    "scipy>=1.11",
+    "sympy>=1.12",
+    "networkx>=3.0",
+]
+
+[project.optional-dependencies]
+tope = [
     "torch-geometric>=2.4",
     "torch-scatter>=2.1",
     "torch-sparse>=0.6",
@@ -55,15 +65,8 @@ dependencies = [
 
     # Structure parsing
     "biopython>=1.83",
-
-    # Scientific computing
-    "scipy>=1.11",
     "scikit-learn>=1.3",
-    "sympy>=1.12",
-    "networkx>=3.0",
 ]
-
-[project.optional-dependencies]
 reference = [
     "pyscf>=2.3",
 ]
@@ -95,7 +98,7 @@ viz = [
     "plotly>=5.0",
 ]
 all = [
-    "tope[dev,sasa,tda,docs,viz]",
+    "perc[tope,reference,dev,sasa,tda,docs,viz]",
 ]
 
 [project.urls]
@@ -105,29 +108,30 @@ Repository = "https://github.com/ad3rin0la/pattern"
 Issues = "https://github.com/ad3rin0la/pattern/issues"
 
 [project.scripts]
-tope-train = "tope.training.cli:main"
-tope-curate = "tope.data.cli:curate"
-tope-predict = "tope.models.cli:predict"
-tope-ingest-topec = "tope.data.cli:ingest_topec"
+tope-train = "perc.tope.training.cli:main"
+tope-curate = "perc.tope.data.cli:curate"
+tope-predict = "perc.tope.models.cli:predict"
+tope-ingest-topec = "perc.tope.data.cli:ingest_topec"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["tope*"]
+include = ["perc", "perc.*", "tope", "tope_pymol_plugin", "tope_pymol_plugin.*"]
 
 [tool.setuptools.package-data]
-tope = [
+tope_pymol_plugin = ["README.md"]
+perc = [
+    "csrc/*.cpp",
+    "native/*.cpp",
+    "compression/*.cpp",
+    "compression/*.json",
+    "compression/*.md",
+    "compression/*.txt",
+]
+"perc.tope" = [
     "data/voip_tables/*.json",
     "data/ec_hierarchy/*.yaml",
     "*.txt",
     "*.md",
-    "csrc/*.cpp",
-    "quantum/perc/native/*.cpp",
-    "quantum/perc/compression/*.cpp",
-    "quantum/perc/compression/*.json",
-    "quantum/perc/compression/*.md",
-    "quantum/perc/compression/*.json",
-    "quantum/perc/compression/*.md",
-    "quantum/perc/compression/*.txt",
 ]
 
 [tool.black]
@@ -162,7 +166,7 @@ ignore = [
 ]
 
 [tool.ruff.isort]
-known-first-party = ["tope"]
+known-first-party = ["perc", "tope"]
 
 [tool.mypy]
 python_version = "3.9"
@@ -174,4 +178,4 @@ disallow_untyped_defs = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-v --tb=short --cov=tope --cov-report=term"
+addopts = "-v --tb=short --cov=perc --cov=tope --cov-report=term"

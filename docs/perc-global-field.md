@@ -30,8 +30,8 @@ validated locally. No changes to the base branch or experimental branches.
 ## Shared interfaces
 
 ```python
-from tope.quantum.perc.global_field import GlobalFieldEngine, GlobalCCANN
-from tope.quantum.perc.mlip import PERCCCANN, PERCMLIP, PERCEN
+from perc.global_field import GlobalFieldEngine, GlobalCCANN
+from perc.mlip import PERCCCANN, PERCMLIP, PERCEN
 engine = GlobalFieldEngine()
 model = PERCCCANN(global_field=GlobalCCANN(width=32, engine=engine)).double()
 # Train via model.loss on valid reference samples first.

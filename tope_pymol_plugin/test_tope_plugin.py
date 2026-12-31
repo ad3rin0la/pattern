@@ -172,7 +172,7 @@ class TestLiveRunSkipped(unittest.TestCase):
     def test_tope_import_check(self):
         """run_tope_live raises ImportError if ToPE not installed."""
         try:
-            import tope  # noqa: F401
+            import perc.tope  # noqa: F401
             self.skipTest("ToPE is installed — skipping ImportError check.")
         except ImportError:
             pass

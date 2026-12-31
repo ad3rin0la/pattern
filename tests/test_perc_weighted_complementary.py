@@ -3,12 +3,12 @@ from itertools import product
 import numpy as np
 import torch
 import pytest
-from tope.quantum.perc.compression.weighted_complementary import (WeightedSU2,weighted_tree,dense_audit,build_weighted,GroupedWigner,orbital_information,screen_integrals,screened_weighted_search,adaptive_weighted_dmrg)
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns,pivoted_columns
-from tope.quantum.perc.compression.spin_tree import orbital_site,balanced,chain
-from tope.quantum.perc.compression.recursive_hamiltonian import RecursiveHamiltonian
-from tope.quantum.perc.compression.complementary import complementary_cut,dense_audit as old_dense
-from tope.quantum.perc.compression.su2_dmrg import ProductTerm,D
+from perc.compression.weighted_complementary import (WeightedSU2,weighted_tree,dense_audit,build_weighted,GroupedWigner,orbital_information,screen_integrals,screened_weighted_search,adaptive_weighted_dmrg)
+from perc.compression.direct_integrals import IntegralColumns,pivoted_columns
+from perc.compression.spin_tree import orbital_site,balanced,chain
+from perc.compression.recursive_hamiltonian import RecursiveHamiltonian
+from perc.compression.complementary import complementary_cut,dense_audit as old_dense
+from perc.compression.su2_dmrg import ProductTerm,D
 
 @pytest.fixture(scope='session')
 def kernel(tmp_path_factory):
@@ -60,15 +60,15 @@ def test_streamed_local_action(kernel):
     s=hubbard(2);m=WeightedSU2([orbital_site()]*2,(0,1),(2,0,0),2,native_kernel=kernel,max_action_jobs=2,batch_jobs=2);e=m.sweep(s,2);assert abs(e-(.1+(2-math.sqrt(20))/2))<1e-9;assert m.plan_stats[-1]['streamed_actions']>0
 
 def test_reordered_orbital_information(kernel):
-    from tope.quantum.perc.compression.metal_benchmark import mutual
+    from perc.compression.metal_benchmark import mutual
     s=hubbard(3);m=WeightedSU2([orbital_site()]*3,(2,(0,1)),(2,0,0),2,native_kernel=kernel);m.sweep(s,3)
     H=dense_audit(weighted_tree(s,balanced(range(3)),kernel));ids=[i for i in range(64) if i.bit_count()==2 and (i&0b101010).bit_count()==1];_,u=torch.linalg.eigh(H[ids][:,ids]);v=torch.zeros(64,dtype=D);v[ids]=u[:,0];torch.testing.assert_close(orbital_information(m),mutual(v,3),atol=1e-8,rtol=1e-8)
 
 def test_warm_rank_precompiled(kernel):
-    from tope.quantum.perc.compression.weighted_complementary import warm_rank
+    from perc.compression.weighted_complementary import warm_rank
     s=hubbard(4);t=balanced(range(4));H=weighted_tree(s,t,kernel);m=WeightedSU2([orbital_site()]*4,t,(4,0,0),1,native_kernel=kernel);e=m.sweep(H,2);z=warm_rank(m,2,noise=0.);assert abs(z.expectation(H)-e)<1e-10
     z=warm_rank(m,2);e2=z.sweep(H,3);assert e2<=e+1e-9
 
 def test_lru_cache_recompute(kernel):
-    from tope.quantum.perc.compression.weighted_complementary import WeightedEnvironment
+    from perc.compression.weighted_complementary import WeightedEnvironment
     s=hubbard(3);t=balanced(range(3));m=WeightedSU2([orbital_site()]*3,t,(2,0,0),2,native_kernel=kernel);a=weighted_tree(s,t,kernel);e=WeightedEnvironment(m,a);ref=e.value();max_message=max(e._size(x) for x in (*e.up.values(),*e.down.values()));z=WeightedEnvironment(m,a,max_cached_elements=max_message+1);assert abs(z.value()-ref)<1e-10;assert z.evicted_messages>0;assert z.peak_cached_elements<=max_message+1

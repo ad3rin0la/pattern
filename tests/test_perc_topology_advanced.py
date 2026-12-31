@@ -1,7 +1,7 @@
 import pytest
 import torch
-from tope.quantum.perc import PERCSolver,AdaptiveComplex,Representation,LogRidge,incidence_apply,grouped_bilinear
-from tope.quantum.perc.topology_learning import representation_features
+from perc import PERCSolver,AdaptiveComplex,Representation,LogRidge,incidence_apply,grouped_bilinear
+from perc.topology_learning import representation_features
 
 def test_learned_policy_audits():
     c=AdaptiveComplex.build(2)
@@ -25,9 +25,9 @@ def test_device_contractions(device):
     torch.testing.assert_close(B[0].cpu(),((L[0]@R[0])-(L[1]@R[1])).cpu())
 
 def test_local_transport_dense_audit():
-    from tope.quantum.perc.compression.su2_dmrg import SU2TreeDMRG
-    from tope.quantum.perc.compression.spin_tree import orbital_site
-    from tope.quantum.perc.compression.state_transport import dense_tree_state
+    from perc.compression.su2_dmrg import SU2TreeDMRG
+    from perc.compression.spin_tree import orbital_site
+    from perc.compression.state_transport import dense_tree_state
     model=SU2TreeDMRG([orbital_site()]*4,((0,1),(2,3)),(4,0,0),cap=2)
     old=dense_tree_state(model)
     m,r=PERCSolver().transport_state(model,((3,1),(0,2)),local=True,max_multiplicity=128)

@@ -53,7 +53,7 @@ numpy
 For **live inference** (optional — load-mode works without this):
 
 ```
-tope            # the ToPE package itself
+perc[tope]      # PERC with the ToPE feature
 torch >= 2.0
 torch-geometric
 rdkit
@@ -64,7 +64,7 @@ Install ToPE in the same environment as PyMOL:
 
 ```bash
 conda activate pymol-env
-pip install -e /path/to/tope
+pip install -e '/path/to/pattern[tope]'
 ```
 
 ---

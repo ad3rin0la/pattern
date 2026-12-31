@@ -6,9 +6,9 @@ from time import perf_counter
 
 import torch
 
-from tope.quantum.perc.execution import Execution, available_devices
-from tope.quantum.perc.integrals import molecular_integrals
-from tope.quantum.perc.mps_solver import ProductTerm, fermion_string, two_site_dmrg
+from perc.execution import Execution, available_devices
+from perc.integrals import molecular_integrals
+from perc.mps_solver import ProductTerm, fermion_string, two_site_dmrg
 
 
 def hamiltonian(distance, run=None):

@@ -3,7 +3,7 @@ on:
   push:
     branches: ['claude/pattern']
     paths:
-      - 'tope/quantum/perc/observable_*.py'
+      - 'perc/observable_*.py'
       - 'benchmarks/perc_observable_transfer.py'
       - 'tests/test_perc_observable_potential.py'
       - '.github/workflows/perc-observable.yml'

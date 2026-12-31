@@ -1,11 +1,11 @@
 import math,time
 import torch
 import pytest
-from tope.quantum.perc.compression.reduced_benchmark_helpers import spin_pair,hubbard,dense,I,X,Z
-from tope.quantum.perc.compression.spin_tree import spin_site,orbital_site,chain,balanced,cg
-from tope.quantum.perc.compression.su2_dmrg import ProductTerm,_MPO,group_spinorbital_terms
-from tope.quantum.perc.compression.reduced_engine import (recouple6,recouple9,reduced_expectation,MatrixFreeSU2,ReorderedSU2,rotate_right,observable_truncate,adaptive_reduced_dmrg,molecular_reduced_dmrg,reorder_mpo)
-from tope.quantum.perc.compression.native_blocks import NativeGram,build_native
+from perc.compression.reduced_benchmark_helpers import spin_pair,hubbard,dense,I,X,Z
+from perc.compression.spin_tree import spin_site,orbital_site,chain,balanced,cg
+from perc.compression.su2_dmrg import ProductTerm,_MPO,group_spinorbital_terms
+from perc.compression.reduced_engine import (recouple6,recouple9,reduced_expectation,MatrixFreeSU2,ReorderedSU2,rotate_right,observable_truncate,adaptive_reduced_dmrg,molecular_reduced_dmrg,reorder_mpo)
+from perc.compression.native_blocks import NativeGram,build_native
 D=torch.float64
 
 def test_wigner_recoupling():

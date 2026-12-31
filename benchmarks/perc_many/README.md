@@ -3,7 +3,7 @@
 Use double precision in angstrom and eV. From the repository root
 
 ```python
-from tope.quantum.perc.mlip import PERCMLIP
+from perc.mlip import PERCMLIP
 engine = PERCMLIP.from_many_body("benchmarks/perc_many/many.json", ms=1)
 # neutral H3 with N_alpha - N_beta = 1
 energy, forces = engine.evaluate(z, positions)

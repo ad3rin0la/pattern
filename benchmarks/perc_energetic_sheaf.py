@@ -12,7 +12,7 @@ import numpy as np
 import torch
 from perc_cpu import isolate
 isolate()
-from tope.quantum.perc import (AdaptiveComplex,Representation,EnergeticSheafModel,
+from perc import (AdaptiveComplex,Representation,EnergeticSheafModel,
     fit_energetic_sheaf,PERCSolver)
 
 EDGES=((0,1),(0,2),(1,2))

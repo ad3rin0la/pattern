@@ -1,7 +1,7 @@
 """Fixed-chart exact integral / orbital / nonlinear environment force audit."""
 import torch
 import pytest
-from tope.quantum.perc import coupled_molecular_forces
+from perc import coupled_molecular_forces
 D=torch.double
 def environment(r,X,mol):
     d=torch.linalg.vector_norm(r[1]-r[0])

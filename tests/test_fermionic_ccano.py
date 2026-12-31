@@ -1,14 +1,5 @@
 import torch
-import importlib.util
-import sys
-from pathlib import Path
-
-_CC_ATTENTION_PATH = Path(__file__).resolve().parents[1] / "tope" / "models" / "cc_attention.py"
-_SPEC = importlib.util.spec_from_file_location("cc_attention_under_test", _CC_ATTENTION_PATH)
-cc_attention = importlib.util.module_from_spec(_SPEC)
-assert _SPEC.loader is not None
-sys.modules[_SPEC.name] = cc_attention
-_SPEC.loader.exec_module(cc_attention)
+from perc.tope.models import cc_attention
 
 (
     CCAttentionBlock,

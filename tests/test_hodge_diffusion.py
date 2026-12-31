@@ -5,7 +5,7 @@ import math
 import pytest
 import torch
 
-from tope.models.hodge_diffusion import (
+from perc.tope.models.hodge_diffusion import (
     CoupledTorsionHarmonics,
     ElectronicHodgeDiffusion,
     HodgeDiffusionConfig,
@@ -15,7 +15,7 @@ from tope.models.hodge_diffusion import (
     torus_heat_decay,
     validate_boundary_operators,
 )
-from tope.quantum.electronic_complex import (
+from perc.quantum.electronic_complex import (
     ElectronicComplexConfig,
     ElectronicComplexEncoder,
 )

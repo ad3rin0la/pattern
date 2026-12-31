@@ -1,13 +1,13 @@
 # Native PERC molecular integrals
 
-`tope.quantum.perc.integrals` generates overlap, kinetic, electron–nuclear
+`perc.integrals` generates overlap, kinetic, electron–nuclear
 attraction and electron repulsion integrals using normalized contracted
 Cartesian Gaussian basis functions and McMurchie–Davidson Hermite recurrences.
 Boys functions use SciPy special functions; the molecular integral algorithms
 are implemented here, without external quantum-chemistry solvers.
 
 ```python
-from tope.quantum.perc import molecular_integrals, molecular_rhf, BOHR_PER_ANGSTROM
+from perc import molecular_integrals, molecular_rhf, BOHR_PER_ANGSTROM
 R = [[0.,0.,0.], [0.,0.,0.74*BOHR_PER_ANGSTROM]]
 ints = molecular_integrals([1,1], R)
 result = molecular_rhf([1,1], R)

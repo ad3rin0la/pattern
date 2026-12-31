@@ -1,10 +1,10 @@
 import torch
 import pytest
-from tope.quantum.perc.electronic_cochains import electronic_cochains,cell_cochains
-from tope.quantum.perc.multimodal_encoder import candidate_cells
-from tope.quantum.perc.modality_fusion import TensorModalFusion
-from tope.quantum.perc.multifidelity_potential import MultimodalPERC
-from tope.quantum.perc.pareto_training import projected_step,train_multimodal,validate_rows
+from perc.electronic_cochains import electronic_cochains,cell_cochains
+from perc.multimodal_encoder import candidate_cells
+from perc.modality_fusion import TensorModalFusion
+from perc.multifidelity_potential import MultimodalPERC
+from perc.pareto_training import projected_step,train_multimodal,validate_rows
 
 def test_electronic_gauge():
     torch.manual_seed(2)
@@ -81,8 +81,8 @@ def test_masked_training_and_leakage():
     with pytest.raises(ValueError):validate_rows(rows)
 
 def test_physical_policy_matches_candidate_jet():
-    from tope.quantum.perc.multimodal_resolution import MultimodalCandidateScores,modal_candidate_jet,modal_physical_policy,calibrated_modal_margin
-    from tope.quantum.perc.compression.smooth_resolution import Resolution,torch_energy_forces
+    from perc.multimodal_resolution import MultimodalCandidateScores,modal_candidate_jet,modal_physical_policy,calibrated_modal_margin
+    from perc.compression.smooth_resolution import Resolution,torch_energy_forces
     torch.manual_seed(3)
     z=torch.tensor([1,1]);R=torch.tensor([[0.,0.,0.],[0.,0.,.8]])
     cells=((0,1),);D=torch.tensor([[2,4,0,64,0,2],[3,8,1,64,1,4]])

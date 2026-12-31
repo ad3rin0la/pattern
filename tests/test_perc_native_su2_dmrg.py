@@ -1,8 +1,8 @@
 import math
 import torch
-from tope.quantum.perc.compression.spin_tree import spin_site, orbital_site, balanced, chain
-from tope.quantum.perc.compression.su2_dmrg import SU2TreeDMRG, ProductTerm, adaptive_su2_dmrg, molecular_su2_dmrg, _prepare
-from tope.quantum.perc.compression.reduced_benchmark_helpers import D, I, spin_pair, hubbard, dense, jw
+from perc.compression.spin_tree import spin_site, orbital_site, balanced, chain
+from perc.compression.su2_dmrg import SU2TreeDMRG, ProductTerm, adaptive_su2_dmrg, molecular_su2_dmrg, _prepare
+from perc.compression.reduced_benchmark_helpers import D, I, spin_pair, hubbard, dense, jw
 
 def test_spin():
     n=4;h=sum((spin_pair(n,i,i+1) for i in range(n-1)),[]);s2=[ProductTerm(.75*n,(I,)*n)]+[ProductTerm(2*t.coefficient,t.operators) for i in range(n) for j in range(i+1,n) for t in spin_pair(n,i,j)]
@@ -26,8 +26,8 @@ def test_nonlocal():
 
 def test_parity_reorder():
     # compare every grouped product term transformed by arbitrary orbital swap
-    from tope.quantum.perc.compression.spin_tree import _permutation
-    from tope.quantum.perc.compression.su2_dmrg import group_spinorbital_terms
+    from perc.compression.spin_tree import _permutation
+    from perc.compression.su2_dmrg import group_spinorbital_terms
     sites=[orbital_site()]*3;order=(2,0,1);idx,sign=_permutation(sites,order)
     for t in group_spinorbital_terms(hubbard(3)):
         c,w=_prepare([t],sites,order);v=ProductTerm(float(c[0]),tuple(w[i][0] for i in order));ref=dense([t]);a=ref[idx][:,idx]*sign[:,None]*sign[None,:]
@@ -41,7 +41,7 @@ def test_truncation_audit():
     assert r.errors['energy']<=1e-9
 
 def test_mpo_direct():
-    from tope.quantum.perc.compression.su2_dmrg import _MPO
+    from perc.compression.su2_dmrg import _MPO
     n=4;h=sum((spin_pair(n,i,i+1) for i in range(n-1)),[]);k=len(h)
     a=torch.stack([t.coefficient*t.operators[0] for t in h])[None];b=[]
     for i in range(1,n-1):

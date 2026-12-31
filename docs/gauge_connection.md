@@ -1,6 +1,6 @@
 # Electronic gauge connection
 
-`tope.quantum.gauge_connection` aligns electronic representations before
+`perc.quantum.gauge_connection` aligns electronic representations before
 step-to-step prediction, compression, replay comparison, or residual coding.
 It handles three distinct redundancies:
 
@@ -10,7 +10,7 @@ It handles three distinct redundancies:
   Procrustes transport.
 
 ```python
-from tope.quantum import (
+from perc.quantum import (
     GaugeDiagnostics,
     GaugeTriggerPolicy,
     align_orbitals,

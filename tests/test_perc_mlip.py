@@ -1,6 +1,6 @@
 import unittest
 import torch
-from tope.quantum.perc.mlip import PERCMLIP, PERCCCANN, PERCEN, ACCELERATION
+from perc.mlip import PERCMLIP, PERCCCANN, PERCEN, ACCELERATION
 
 
 class TestMLIP(unittest.TestCase):

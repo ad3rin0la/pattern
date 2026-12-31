@@ -2,9 +2,9 @@ import json
 from pathlib import Path
 import unittest
 import torch
-from tope.quantum.perc.dmrg_teacher import DMRGTeacher
-from tope.quantum.perc.hydrogen import HydrogenCCANN
-from tope.quantum.perc.mlip import PERCMLIP
+from perc.dmrg_teacher import DMRGTeacher
+from perc.hydrogen import HydrogenCCANN
+from perc.mlip import PERCMLIP
 
 
 class TestTeacher(unittest.TestCase):

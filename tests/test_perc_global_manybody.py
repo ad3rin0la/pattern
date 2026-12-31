@@ -3,15 +3,15 @@ import itertools
 import numpy as np
 import pytest
 import torch
-from tope.quantum.perc.global_complex import GlobalComplex
-from tope.quantum.perc.global_tensor_operators import hierarchical_channels,tt_distinct_contract,tucker_distinct_contract,HierarchicalOperator
-from tope.quantum.perc.global_manybody import global_channels,dense_global_channels,fragment_increments
-from tope.quantum.perc.global_cumulants import connected_cumulant,reconstruct,set_partitions
-from tope.quantum.perc.hierarchical_response import HierarchicalResponse,nonlinear_response,aggregation
-from tope.quantum.perc.hierarchical_incidence import hasse_edges
-from tope.quantum.perc.adaptive_range import GlobalChart,AdaptiveGlobalRange,calibrate_global_margin
-from tope.quantum.perc.global_error_audit import GlobalTolerance,global_audit
-from tope.quantum.perc.multifidelity_potential import MultimodalPERC
+from perc.global_complex import GlobalComplex
+from perc.global_tensor_operators import hierarchical_channels,tt_distinct_contract,tucker_distinct_contract,HierarchicalOperator
+from perc.global_manybody import global_channels,dense_global_channels,fragment_increments
+from perc.global_cumulants import connected_cumulant,reconstruct,set_partitions
+from perc.hierarchical_response import HierarchicalResponse,nonlinear_response,aggregation
+from perc.hierarchical_incidence import hasse_edges
+from perc.adaptive_range import GlobalChart,AdaptiveGlobalRange,calibrate_global_margin
+from perc.global_error_audit import GlobalTolerance,global_audit
+from perc.multifidelity_potential import MultimodalPERC
 
 def system():
     R=torch.tensor([[0.,0.,0.],[1.,0.,0.],[4.5,0.,0.],[8.,0.,0.],[9.,1.,0.],[13.,0.,0.]],dtype=torch.double)
@@ -99,7 +99,7 @@ def test_multimodal_global_six_body():
 
 
 def test_distant_cluster_response():
-    from tope.quantum.perc.nonlocal_modal_fusion import GlobalManyBodyFusion
+    from perc.nonlocal_modal_fusion import GlobalManyBodyFusion
     torch.manual_seed(9)
     R=torch.tensor([[0.,0.,0.],[9.,0.,0.],[18.,0.,0.]],dtype=torch.double,requires_grad=True)
     c=GlobalComplex.from_groups([(0,),(1,),(2,)],3)

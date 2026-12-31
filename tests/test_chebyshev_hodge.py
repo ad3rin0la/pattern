@@ -4,7 +4,7 @@ import warnings
 import pytest
 import torch
 
-from tope.models.hodge_diffusion import HodgeDiffusionConfig, HodgeHeatDiffusion, hodge_laplacian
+from perc.tope.models.hodge_diffusion import HodgeDiffusionConfig, HodgeHeatDiffusion, hodge_laplacian
 
 
 def triangle():

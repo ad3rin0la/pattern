@@ -1,7 +1,7 @@
 import torch
-from tope.quantum.perc.hyperspherical import balanced,harmonic_labels,evaluate,recouple
-from tope.quantum.perc.hyperspherical_tensor import AngularTree,AngularMPO,analytic_recoupling,degree_block
-from tope.quantum.perc.hyperspherical_dynamics import (
+from perc.hyperspherical import balanced,harmonic_labels,evaluate,recouple
+from perc.hyperspherical_tensor import AngularTree,AngularMPO,analytic_recoupling,degree_block
+from perc.hyperspherical_dynamics import (
     block_action,lowest_states,stationary_chart_energy,cusp_weak_form,CovariantRadial,
     hybrid_quadrature_ritz)
 
@@ -75,7 +75,7 @@ def test_cusp_hybrid_and_radial():
 
 
 def test_tt_round_and_residual():
-    from tope.quantum.perc.hyperspherical_tensor import tt_round,tt_overlap,tt_residual
+    from perc.hyperspherical_tensor import tt_round,tt_overlap,tt_residual
     a=torch.arange(1.,5.,dtype=D).reshape(1,2,2)
     b=torch.arange(2.,6.,dtype=D).reshape(2,2,1)
     v=torch.einsum("aib,bjc->ij",a,b).flatten()

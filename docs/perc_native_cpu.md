@@ -8,7 +8,7 @@ OpenMP-enabled GCC or an appropriately configured compiler for multicore.
 FP64, s through g Cartesian functions; no periodic/ECP/spherical support.
 Build explicitly (no import-time compilation):
 
-    python -m tope.quantum.perc.native.gaussian --openmp
+    python -m perc.native.gaussian --openmp
 
 Then use molecular_integrals(...,backend="cpp"), molecular_rhf,
 molecular_rks or rhf_analytic_forces with the same backend keyword.
@@ -34,10 +34,9 @@ Validation and profiling:
     python benchmarks/perc_cpu.py --isolated --system water --openmp --threads 4 --repeat 3
     python -m pstats perc.prof
 
-The isolated harness bypasses unrelated top-level ToPE imports; full
-package import/installation tests remain separate. Benchmark reports raw
-timings, energies, errors, thread count and OpenMP availability; does not
-invent measurements. Compare identical hardware, precision, tolerances,
+The `--isolated` check verifies that importing the real PERC package leaves
+the optional ToPE application unloaded. The benchmark reports raw timings,
+energies, errors, thread count and OpenMP availability. Compare identical hardware, precision, tolerances,
 compiler and thread count. No peak memory claim from parameter sizes.
 
 Tests cover Boys functions over a broad argument range, s/p/d contracted

@@ -1,9 +1,9 @@
 import torch
 
-from tope.models.bidirectional_physics import (
+from perc.tope.models.bidirectional_physics import (
     BidirectionalPhysicsConfig, BidirectionalPhysicsToPE, mutation_epistasis,
 )
-from tope.training.bidirectional_losses import BidirectionalPhysicsLoss
+from perc.tope.training.bidirectional_losses import BidirectionalPhysicsLoss
 
 
 def _graph(cfg):

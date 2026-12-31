@@ -1,5 +1,5 @@
 import json, torch
-from tope.quantum.perc.many_body import ManyBody
+from perc.many_body import ManyBody
 torch.set_default_dtype(torch.double)
 torch.set_num_threads(1)
 weights={"atoms":{}}

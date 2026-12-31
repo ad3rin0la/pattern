@@ -1,7 +1,7 @@
 """Cost accounting and safety checks for event-driven optional work."""
 import pytest
 
-from tope.models.cost_aware import CostAwareConfig, CostAwareGate, WorkEstimate
+from perc.tope.models.cost_aware import CostAwareConfig, CostAwareGate, WorkEstimate
 
 
 def _gate(**updates):

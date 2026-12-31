@@ -10,10 +10,10 @@ from time import perf_counter
 import numpy as np
 from scipy.special import erf
 try:
-    from tope.quantum.perc.physical_instruction import PhysicalInstructionEngine
-    from tope.quantum.perc.block_response import density_sources,transfer_sources
+    from perc.physical_instruction import PhysicalInstructionEngine
+    from perc.block_response import density_sources,transfer_sources
 except ModuleNotFoundError as exc:
-    if exc.name!="tope":raise
+    if exc.name!="perc":raise
     from physical_instruction import PhysicalInstructionEngine
     from block_response import density_sources,transfer_sources
 

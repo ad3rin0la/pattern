@@ -9,10 +9,10 @@ from perc_cpu import isolate
 isolate()
 import numpy as np
 import torch
-from tope.quantum.perc.counterpoise_reference import counterpoise_jets,counterpoise_expansion
-from tope.quantum.perc.response_rank import audit_jet_ranks,correlation_ranks,shared_jet_rank
-from tope.quantum.perc.global_cumulants import connected_cumulant
-from tope.quantum.perc.periodic_reference import periodic_jet
+from perc.counterpoise_reference import counterpoise_jets,counterpoise_expansion
+from perc.response_rank import audit_jet_ranks,correlation_ranks,shared_jet_rank
+from perc.global_cumulants import connected_cumulant
+from perc.periodic_reference import periodic_jet
 
 def fci_correlations(spacing):
     from pyscf import gto,scf,ao2mo,fci

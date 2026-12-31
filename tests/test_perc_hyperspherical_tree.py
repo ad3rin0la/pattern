@@ -1,11 +1,11 @@
 import math
 import torch
-from tope.quantum.perc.hyperspherical import balanced,harmonic_dimension
-from tope.quantum.perc.hyperspherical_tree import (
+from perc.hyperspherical import balanced,harmonic_dimension
+from perc.hyperspherical_tree import (
     AngularTree,AngularOperator,ProductAngularTerm,random_tree,multistate_ritz)
-from tope.quantum.perc.hyperspherical_recoupling import (
+from perc.hyperspherical_recoupling import (
     association,planar_rotation,reassociate_root)
-from tope.quantum.perc.hyperspherical_dynamics import (
+from perc.hyperspherical_dynamics import (
     block_action,lowest_states,stationary_chart_energy,cusp_weak_form,
     project_complement,CovariantRadial)
 
@@ -79,7 +79,7 @@ def test_cusp_weak_form_and_complement():
     assert torch.allclose(T.mT@S@T,torch.eye(2,dtype=D),atol=1e-9)
 
 def test_covariant_radial_action_and_propagation():
-    from tope.quantum.perc.hyperspherical_channels import radial_hamiltonian
+    from perc.hyperspherical_channels import radial_hamiltonian
     grid=torch.linspace(.1,1.,10,dtype=D)
     U=torch.zeros((len(grid),2,2),dtype=D)
     U[:,0,1]=U[:,1,0]=.1
@@ -102,7 +102,7 @@ def test_covariant_radial_action_and_propagation():
 
 
 def test_shared_angular_operator_and_local_sweep():
-    from tope.quantum.perc.hyperspherical_tree import SharedAngularOperator,local_ritz_sweep,nodes
+    from perc.hyperspherical_tree import SharedAngularOperator,local_ritz_sweep,nodes
     t=((0,1),2)
     s=random_tree(t,2,rank=1,seed=13)
     f=lambda u:u
@@ -120,7 +120,7 @@ def test_shared_angular_operator_and_local_sweep():
 
 def test_aligned_coulomb_beta_moment():
     from scipy.special import betaln
-    from tope.quantum.perc.hyperspherical_tree import coulomb_subtree_term,SharedAngularOperator
+    from perc.hyperspherical_tree import coulomb_subtree_term,SharedAngularOperator
     A=balanced(range(3));B=balanced(range(3,6));t=(A,B)
     s=random_tree(t,0,rank=1,seed=9)
     radius=torch.tensor(2.,dtype=D,requires_grad=True)
@@ -132,7 +132,7 @@ def test_aligned_coulomb_beta_moment():
 
 
 def test_general_plane_rotation():
-    from tope.quantum.perc.hyperspherical_recoupling import rotate_plane
+    from perc.hyperspherical_recoupling import rotate_plane
     t=balanced(range(5))
     s=random_tree(t,3,rank=2,seed=16)
     x=torch.randn(30,5,dtype=D,generator=torch.Generator().manual_seed(16))

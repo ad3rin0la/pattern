@@ -34,10 +34,10 @@ demonstrated by that review.
 ## Usage
 
 ```python
-from tope.quantum.perc.hyperspherical import (
+from perc.hyperspherical import (
     jacobi_coordinates, jacobi_rotation, balanced, recouple, spectral_features
 )
-from tope.quantum.perc.hyperspherical_embedding import (
+from perc.hyperspherical_embedding import (
     solve_hybrid, force_environment, SpectralResolution
 )
 

@@ -9,8 +9,8 @@ pairing heuristic or the spectral sign convention is upside-down.
 import numpy as np
 import pytest
 
-from tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
-from tope.dynamics import predict_delta_g_unfold, FreeEnergyConfig, NMAConfig
+from perc.tope.data.active_site import ActiveSite, AtomRecord, ResidueRecord
+from perc.tope.dynamics import predict_delta_g_unfold, FreeEnergyConfig, NMAConfig
 
 
 def _alpha_helix_coords(n_res: int = 20) -> np.ndarray:

@@ -3,12 +3,12 @@ import pytest
 import torch
 import json
 from pathlib import Path
-from tope.quantum.perc.compression.operator_schmidt import (gram_environments, schmidt_cut, collective_tree, collective_dense, compress_tree, choose_rank, WorkspaceLimit, SchmidtSU2, ProjectedEnvironment, ProjectedSU2, prune_state_sectors,joint_schmidt_search, charge_labels)
-from tope.quantum.perc.compression.weighted_complementary import weighted_tree, dense_audit, WeightedEnvironment, GroupedWigner, build_weighted, WeightedSU2
-from tope.quantum.perc.compression.direct_integrals import IntegralColumns
-from tope.quantum.perc.compression.spin_tree import balanced,orbital_site
-from tope.quantum.perc.compression.su2_dmrg import D
-from tope.quantum.perc.compression.metal_benchmark import unpack
+from perc.compression.operator_schmidt import (gram_environments, schmidt_cut, collective_tree, collective_dense, compress_tree, choose_rank, WorkspaceLimit, SchmidtSU2, ProjectedEnvironment, ProjectedSU2, prune_state_sectors,joint_schmidt_search, charge_labels)
+from perc.compression.weighted_complementary import weighted_tree, dense_audit, WeightedEnvironment, GroupedWigner, build_weighted, WeightedSU2
+from perc.compression.direct_integrals import IntegralColumns
+from perc.compression.spin_tree import balanced,orbital_site
+from perc.compression.su2_dmrg import D
+from perc.compression.metal_benchmark import unpack
 
 @pytest.fixture(scope='session')
 def kernel(tmp_path_factory):
@@ -18,7 +18,7 @@ def source(n):
     gen=torch.Generator().manual_seed(61+n);h=torch.randn(n,n,generator=gen,dtype=D);h=(h+h.T)/2;L=torch.randn(3,n,n,generator=gen,dtype=D)*.1;L=(L+L.transpose(1,2))/2;return IntegralColumns.dense(h,torch.einsum('xpq,xrs->pqrs',L,L),.2)
 
 def metal():
-    row=json.loads(Path(__import__('tope.quantum.perc.compression.metal_benchmark',fromlist=['__file__']).__file__).with_name('metal_integrals.json').read_text())[0];h,g=unpack(row);return IntegralColumns.dense(h,g,0.)
+    row=json.loads(Path(__import__('perc.compression.metal_benchmark',fromlist=['__file__']).__file__).with_name('metal_integrals.json').read_text())[0];h,g=unpack(row);return IntegralColumns.dense(h,g,0.)
 
 def test_physical_spectrum(kernel):
     H=weighted_tree(source(3),balanced(range(3)),kernel);G,E=gram_environments(H);A=dense_audit(H);n=3;l,r=H.children[-1];dl=4;dr=16
@@ -68,7 +68,7 @@ def test_joint_audit(kernel):
     assert any(x.get('stage')=='collective' and not x['feasible'] for x in rows)
 
 def test_pair_fixed_particle_bound(kernel):
-    from tope.quantum.perc.compression.pair_schmidt import pair_collective
+    from perc.compression.pair_schmidt import pair_collective
     H=weighted_tree(metal(),balanced(range(4)),kernel);A=dense_audit(H)
     for N in (4,6):
         Z,r=pair_collective(H,electrons=N,budget=.01,force=True);B=collective_dense(Z);ids=[i for i in range(256) if i.bit_count()==N]
@@ -85,18 +85,18 @@ def test_pair_fixed_particle_bound(kernel):
         assert float((B@P-P@B).norm())<1e-10
 
 def test_pair_native_reordered(kernel):
-    from tope.quantum.perc.compression.pair_schmidt import pair_collective
+    from perc.compression.pair_schmidt import pair_collective
     s=metal();H=weighted_tree(s,((3,1),(2,0)),kernel);Z,r=pair_collective(H,electrons=4,budget=0.,force=True);assert r['accepted']
     A=dense_audit(H);assert float((A-collective_dense(Z)).norm())<1e-10
     m=SchmidtSU2([orbital_site()]*4,H.tree,(4,0,0),2,native_kernel=kernel);assert abs(m.expectation(H)-m.expectation(Z))<1e-10;e=m.sweep(Z,2);assert abs(e-m.expectation(H))<1e-10
 
 def test_exact_sparse_pair_zeros(kernel):
-    from tope.quantum.perc.compression.pair_schmidt import pair_collective
+    from perc.compression.pair_schmidt import pair_collective
     h=torch.zeros(4,4,dtype=D);g=torch.zeros((4,)*4,dtype=D)
     for i in range(4):g[i,i,i,i]=1.
     s=IntegralColumns.dense(h,g,.1);H=weighted_tree(s,balanced(range(4)),kernel);Z,r=pair_collective(H,electrons=4,budget=.1,force=True);assert r['accepted'] and r['bound']<1e-12;assert float((dense_audit(H)-collective_dense(Z)).norm())<1e-10
 
 def test_selective_growth(kernel):
-    from tope.quantum.perc.compression.selective_rank import grow_selective
+    from perc.compression.selective_rank import grow_selective
     s=metal();H=weighted_tree(s,balanced(range(4)),kernel);m=SchmidtSU2([orbital_site()]*4,H.tree,(4,0,0),1,native_kernel=kernel);e=m.sweep(H,2);old=m.resources([[0.],[1.],[2.],[3.]])['reduced_parameters'];z,r=grow_selective(m,cap=4,local_limit=64,total_limit=old+8,noise=0.);assert r['additions'];assert r['final']['parameters']<=old+8;assert abs(z.expectation(H)-e)<1e-10
     z,r=grow_selective(m,cap=4,local_limit=64,total_limit=old+8);en=z.sweep(H,2);assert en<=e+1e-8

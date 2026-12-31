@@ -1,6 +1,6 @@
 # PERC compressed-operator architecture
 
-Native algorithms under tope/quantum/perc/compression. The goal is to
+Native algorithms under perc/compression. The goal is to
 operate in compressed representations, not to build a dense tensor and
 then archive it. These are reference implementations; no large-scale
 speedup or accuracy has been measured by this change.
@@ -23,8 +23,8 @@ speedup or accuracy has been measured by this change.
 ## Compressed native electronic structure
 
 ```python
-from tope.quantum.perc import molecular_integrals, molecular_rhf, ao_to_mo, sector_dmrg
-from tope.quantum.perc.compression import factorized_molecular_mpo, rdm_element
+from perc import molecular_integrals, molecular_rhf, ao_to_mo, sector_dmrg
+from perc.compression import factorized_molecular_mpo, rdm_element
 z = [1, 1]
 R = [[0., 0., 0.], [0., 0., 1.4]]  # bohr
 ints = molecular_integrals(z,R,eri_format="cholesky",cholesky_tolerance=1e-9)
@@ -58,7 +58,7 @@ accurate energies, especially in unseen geometries.
 ## Arbitrary-order and Hasse networks
 
 ```python
-from tope.quantum.perc.compression import tt_from_sparse, HasseNetwork
+from perc.compression import tt_from_sparse, HasseNetwork
 tt,err = tt_from_sparse((3,)*6,[((0,)*6,2.),((1,)*6,-3.)],max_rank=8)
 net = HasseNetwork([(0,),(1,),(0,1)])
 ```

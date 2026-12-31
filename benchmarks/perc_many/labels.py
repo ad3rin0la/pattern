@@ -1,4 +1,4 @@
-from tope.quantum.perc.spin_teacher import SpinTeacher
+from perc.spin_teacher import SpinTeacher
 from reference import fci
 import json,torch
 torch.set_num_threads(1)

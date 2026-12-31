@@ -1,7 +1,7 @@
 import numpy as np, torch, json
 from itertools import combinations
-from tope.quantum.perc.mlip import PERCMLIP, EV_PER_HARTREE, BOHR_PER_ANGSTROM
-from tope.quantum.perc.integrals import molecular_integrals
+from perc.mlip import PERCMLIP, EV_PER_HARTREE, BOHR_PER_ANGSTROM
+from perc.integrals import molecular_integrals
 
 def fci(x,z,ms):
     n=len(x)
